@@ -241,6 +241,30 @@ chips also work from the keyboard (Tab, then Enter).
 
 Two senders add two chips, and a row must match both.
 
+**Heatmaps select too.** `selects=` on a `CalendarHeatmap` makes each day with data a
+target: it selects the rows of that day, midnight to midnight in the calendar's time zone,
+by the `date` column of the same name. On a `TimeHeatmap`, a cell selects the rows that
+share its parts, every Monday at 09:00 for instance. With `group=`, a cell also matches its
+group's column. `on_click="rows"` still opens the day's rows as well.
+
+```{briefing-example}
+:title: A calendar day keeps its runs in a table
+:height: 760
+
+import briefing as bf
+
+runs = bf.datasets.load("collection_log")
+bf.save(
+    bf.Briefing(
+        "Click a day: the table keeps that day's runs. Shift+click adds days.",
+        bf.lab.CalendarHeatmap(runs, date="run_at", value="rows", selects="runs"),
+        bf.DataTable(runs, name="runs"),
+    ),
+    "calendar-select.html",
+    name="Runs",
+)
+```
+
 ```{briefing-example}
 :title: A profile that selects rows in a DataDive and a table
 :height: 1100

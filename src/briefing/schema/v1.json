@@ -2789,6 +2789,27 @@
           ],
           "default": true
         },
+        "selects": {
+          "description": "The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a day then selects its rows there, by the `date` column of the same name (and its group's, with `group`). Shift+click adds a day; click it again, or press Esc, to clear.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
         "name": {
           "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
           "anyOf": [
@@ -3040,6 +3061,27 @@
             }
           ],
           "default": true
+        },
+        "selects": {
+          "description": "The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a cell then selects its rows there (every Monday at 09:00, say), by the `date` column of the same name.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
         },
         "name": {
           "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",

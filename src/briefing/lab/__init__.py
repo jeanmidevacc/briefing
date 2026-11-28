@@ -85,7 +85,7 @@ register_renderer(RecInspector, _render_recs_block, js_asset=_RECS_JS, css_asset
 # script and styles ship only with a block that sets selects=.
 _SELECT_JS = (files("briefing.lab") / "static" / "select.js").read_text(encoding="utf-8")
 _SELECT_CSS = (files("briefing.lab") / "static" / "select.css").read_text(encoding="utf-8")
-for _sender in (DataProfile, DataCompare):
+for _sender in (DataProfile, DataCompare, CalendarHeatmap, TimeHeatmap):
     register_assets(_sender, lambda block: bool(block.selects), js=_SELECT_JS, css=_SELECT_CSS)
 
 
@@ -97,8 +97,8 @@ _CALENDAR_JS = (files("briefing.lab") / "static" / "calendar.js").read_text(enco
 register_renderer(CalendarHeatmap, _render_calendar_block, js_asset=_CALENDAR_JS)
 
 
-def _render_timeheatmap_block(block: TimeHeatmap, _: IdGen) -> str:
-    return render_timeheatmap(block)
+def _render_timeheatmap_block(block: TimeHeatmap, idgen: IdGen) -> str:
+    return render_timeheatmap(block, idgen)
 
 
 # The time-pattern grid shares the calendar's script: sizing, tooltips, the rows panel (#111).

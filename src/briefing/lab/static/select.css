@@ -11,6 +11,10 @@
   vector-effect: non-scaling-stroke;
 }
 [data-bf-unselectable] { cursor: help; }
+/* A heatmap's own cell, when it selects rows: it keeps its colour and gains an outline. */
+[data-bf-hit] { cursor: pointer; }
+[data-bf-hit]:focus-visible { outline: none; stroke: var(--bf-text); stroke-width: 1.5; }
+[data-bf-hit][aria-pressed="true"] { stroke: var(--bf-accent); stroke-width: 2; }
 .bf-dd__chip--select { border-color: var(--bf-accent); }
 .bf-dd__chip--select .bf-dd__chip-from { color: var(--bf-muted); font-weight: 400; }
 .bf-sel__chips { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }

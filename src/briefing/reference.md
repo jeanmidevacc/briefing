@@ -314,6 +314,7 @@ GitHub-style calendar heatmap: one cell per day, weeks as columns.
 - `end`: text. The last day shown; `None` ends at the last day with data or an event. Rows after it are left out, with a warning. Calendars with the same `start` and `end` line up week for week.
 - `group_order`: a list of texts. Group names to draw first, in this order (e.g. `["Worldwide", "United States"]`); other groups follow by name. Needs `group`; a name that isn't a group is an error.
 - `legend`: true or false, default `true`. `False` hides this block's legend (show one Legend instead).
+- `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a day then selects its rows there, by the `date` column of the same name (and its group's, with `group`). Shift+click adds a day; click it again, or press Esc, to clear.
 
 ### lab.TimeHeatmap
 
@@ -332,6 +333,7 @@ When something usually happens: a grid that crosses two units of one date column
 - `on_click`: one of "rows". `"rows"` lists the rows behind a cell in a panel when it is clicked (up to `ROWS_PER_CELL` per cell); `None` for none.
 - `group_order`: a list of texts. Group names to draw first, in this order (e.g. `["Worldwide", "United States"]`); other groups follow by name. Needs `group`; a name that isn't a group is an error.
 - `legend`: true or false, default `true`. `False` hides this block's legend (show one Legend instead).
+- `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a cell then selects its rows there (every Monday at 09:00, say), by the `date` column of the same name.
 
 ## Decks
 

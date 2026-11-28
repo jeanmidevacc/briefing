@@ -178,8 +178,75 @@ def _scale(block: Heatmap, values: list[float]) -> Callable[[float], tuple[str, 
 # ── drawing ───────────────────────────────────────────────────────────────────
 
 
-def _clickable(block: Heatmap) -> str:
-    return ' role="button" tabindex="0"' if block.on_click == "rows" else ""
+def _clickable(block: Heatmap, hit: bool = False) -> str:
+    """A cell is a button when it opens its rows (on_click="rows") or selects them elsewhere (#238)."""
+    return ' role="button" tabindex="0"' if block.on_click == "rows" or hit else ""
+
+
+class Cells:
+    """Which cells of a heatmap select rows in a DataDive or a DataTable (``selects=``, #238), and how.
+
+    A cell's test reads the ``date`` column of the same name in the receiver: a day's range in
+    the calendar's time zone, or a TimeHeatmap cell's wall-clock parts; with ``group``, the
+    group's column too. A receiver that lacks one of them (or holds it as another kind), or
+    a time zone a browser can't name, leaves every cell unselectable, and the chart says why.
+    """
+
+    def __init__(self, block: Heatmap, idgen: IdGen | None, stamps: t.Any) -> None:
+        self.block, self.targets, self.why = block, None, None
+        self.group_kind, self.zone, self.tz = "categorical", None, getattr(stamps.dt, "tz", None)
+        self.originals: dict[str, t.Any] = {}
+        if not block.selects or idgen is None:
+            return
+        from briefing.lab._select import Targets, check_selects, group_why, zone
+
+        self.targets = Targets(block, check_selects(block.selects, type(block).__name__), idgen)
+        group_problem, self.group_kind = group_why(self.targets, block.df, block.group)
+        self.why = self.targets.why_not(block.date, "datetime") or group_problem
+        self.zone = zone(stamps)
+        if self.zone is None and self.why is None:
+            self.why = f"The time zone of {block.date!r} has no name a browser knows; convert it with tz=."
+        if block.group is not None:
+            self.originals = {str(v): v for v in block.df[block.group].dropna().unique().tolist()}
+
+    @property
+    def on(self) -> bool:
+        return self.targets is not None and self.why is None
+
+    def sender(self, noun: str) -> str:
+        from briefing.lab._select import sender_attrs
+
+        return sender_attrs(self.targets, noun, self.block)
+
+    def chart(self) -> str:
+        """The attributes of one group's grid: what its cells select, or why they can't."""
+        if self.targets is None:
+            return ""
+        if self.why is not None:
+            return f' title="{_html.escape(self.why)}" data-bf-unselectable'
+        test = _html.escape('{"kind": "cells"}')  # each cell carries its own test
+        return f' data-bf-column="{_html.escape(self.block.date)}" data-bf-test="{test}"'
+
+    def cell(self, test: dict[str, t.Any], pick: str, label: str, group: str | None) -> str:
+        from briefing.lab._select import cell_attrs, with_group
+
+        if group is not None and self.block.group is not None:
+            test = with_group(test, self.block.group, self.originals.get(group, group), self.group_kind)
+            label = f"{label} · {group}"
+        return cell_attrs(pick, label, test)
+
+    def day(self, day: dt.date) -> dict[str, t.Any]:
+        """The rows of *day*, midnight to midnight where the calendar counted them."""
+        return {"kind": "range", "column": self.block.date, "min": self._ms(day),
+                "max": self._ms(day + dt.timedelta(days=1))}
+
+    def _ms(self, day: dt.date) -> int:
+        import pandas as pd
+
+        stamp = pd.Timestamp(day)
+        if self.tz is not None:
+            stamp = stamp.tz_localize(self.tz, ambiguous=True, nonexistent="shift_forward")
+        return int(stamp.value // 1_000_000)
 
 
 def _group_attr(block: Heatmap, group: str | None) -> str:
@@ -215,6 +282,8 @@ def _days_svg(
     colour: Callable[[float], tuple[str, str]],
     target: Callable[[dt.date], float | None],
     events: list[_Event],
+    cells: Cells | None = None,
+    group: str | None = None,
 ) -> str:
     shift = 0 if block.week_start == "monday" else 1  # row of a date = (weekday + shift) % 7
     grid_start = first - dt.timedelta(days=(first.weekday() + shift) % 7)
@@ -288,8 +357,10 @@ def _days_svg(
             cls.append("bf-cal__day--event")
         fill_attr = f' fill="{fill}"' if fill else ""
         style = single.style if single is not None else ""
+        hit = cells is not None and cells.on and value is not None  # a day with rows selects them (#238)
+        select = cells.cell(cells.day(day), day.isoformat(), day.isoformat(), group) if cells and hit else ""
         parts.append(f'<rect class="{" ".join(cls)}" x="{x}" y="{y}" width="{_CELL}" height="{_CELL}" rx="2"'
-                     f'{fill_attr}{style}{_clickable(block)} data-date="{day.isoformat()}">'
+                     f'{fill_attr}{style}{_clickable(block, hit)}{select} data-date="{day.isoformat()}">'
                      f"<title>{_html.escape(tip)}</title></rect>")
         day += dt.timedelta(days=1)
 
@@ -376,7 +447,7 @@ def _edge(day: str | None) -> dt.date | None:
     return dt.date.fromisoformat(day) if day else None
 
 
-def _days_view(block: CalendarHeatmap) -> str:
+def _days_view(block: CalendarHeatmap, cells: Cells | None = None) -> str:
     stamps = _stamps(block)
     daily = _aggregate(block, {"_day": stamps.dt.date})
     all_days = [d for days in daily.values() for d in days]
@@ -393,8 +464,9 @@ def _days_view(block: CalendarHeatmap) -> str:
     calendars = []
     for group, data in daily.items():
         title = f'<div class="bf-cal__group">{_html.escape(group)}</div>' if group is not None else ""
-        svg = _days_svg(block, first, last, data, colour, _targets(block, group), events)
-        calendars.append(f'<div class="bf-cal__calendar"{_group_attr(block, group)}>{title}'
+        svg = _days_svg(block, first, last, data, colour, _targets(block, group), events, cells, group)
+        chart = cells.chart() if cells is not None else ""
+        calendars.append(f'<div class="bf-cal__calendar"{_group_attr(block, group)}{chart}>{title}'
                          f'<div class="bf-cal__scroll">{svg}</div></div>')
     legend = _legend(block, values, colour, events, targets=block.expected is not None) if block.legend else ""
     return "".join(calendars) + legend
@@ -427,7 +499,8 @@ def _rows_data(block: CalendarHeatmap) -> str:
 def render_calendar(block: CalendarHeatmap, idgen: IdGen | None = None) -> str:
     """Render a :class:`~briefing.lab.CalendarHeatmap` block to HTML with inline SVG."""
     extra = _PANEL + _rows_data(block) if block.on_click == "rows" else ""
-    return f'<figure class="bf-block bf-calendar">{_days_view(block)}{extra}</figure>'
+    cells = Cells(block, idgen, _stamps(block))
+    return f'<figure class="bf-block bf-calendar"{cells.sender("calendar")}>{_days_view(block, cells)}{extra}</figure>'
 
 
 __all__ = ["GITHUB", "render_calendar"]
