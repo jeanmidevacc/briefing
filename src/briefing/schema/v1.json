@@ -81,6 +81,9 @@
           "$ref": "#/$defs/lab.RecInspector"
         },
         {
+          "$ref": "#/$defs/lab.Threshold"
+        },
+        {
           "$ref": "#/$defs/lab.CalendarHeatmap"
         },
         {
@@ -2520,6 +2523,82 @@
         "type",
         "history",
         "recs"
+      ],
+      "additionalProperties": false
+    },
+    "lab.Threshold": {
+      "description": "Choose a yes-or-no model's threshold: what each threshold costs in false alarms and misses.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "lab.Threshold"
+        },
+        "predictions": {
+          "description": "One row per example: any dataframe briefing accepts, with `score` and `label`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/table"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "selects": {
+          "description": "The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a cell of the confusion matrix then selects its rows there, by their `score` and `label` columns, and the selection follows the slider.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Tab or dropdown label when the block is inside a `Select`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "predictions"
       ],
       "additionalProperties": false
     },

@@ -197,6 +197,8 @@
       if (e.detail && e.detail.source === source) clear(true);
     });
     senders.push(clear);
+    // A sender whose targets change with its own controls (Threshold's slider) sends again.
+    block.briefingSelect = { resend: function () { if (state.chart && state.picks.length) send(); } };
   }
 
   // ── a DataTable as a receiver ──

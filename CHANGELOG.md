@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bf.datasets.load("evals")` (#239): a library assistant's evaluation, as `cases`, `scores`
   and `predictions`, with planted patterns for the evaluation blocks to find: `v2` better
   overall but worse on children's books, mostly French and short; a calibrated `score`.
+- `bf.lab.Threshold` (#240): choose a yes-or-no model's threshold. A slider (and the arrow
+  keys) moves it; the confusion matrix, precision, recall, F1 and accuracy, the
+  precision–recall and ROC curves and the scores' histograms by label follow, and a button
+  jumps to the best F1. Fixed columns `score` (0 to 1) and `label`. With `selects=`, a cell
+  of the matrix selects its rows in a DataDive or a DataTable, and follows the slider.
 
 ## [0.11.0] - 2026-11-28
 

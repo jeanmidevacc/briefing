@@ -294,6 +294,13 @@ Recommendations next to what each user did, one column per model.
 - `recs` (required): a table {"columns": [...], "rows": [[...]]}. What each model recommends: `user`, `item`, `rank` (a number, 1 first) and `model`.
 - `items`: a table {"columns": [...], "rows": [[...]]}. The catalogue, optional: `item` and `title`. Items without a title show their id.
 
+### lab.Threshold
+
+Choose a yes-or-no model's threshold: what each threshold costs in false alarms and misses.
+
+- `predictions` (required): a table {"columns": [...], "rows": [[...]]}. One row per example: any dataframe briefing accepts, with `score` and `label`.
+- `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a cell of the confusion matrix then selects its rows there, by their `score` and `label` columns, and the selection follows the slider.
+
 ### lab.CalendarHeatmap
 
 GitHub-style calendar heatmap: one cell per day, weeks as columns.

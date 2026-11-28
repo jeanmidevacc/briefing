@@ -66,6 +66,12 @@ FRAME_BLOCKS: dict[str, Callable[[pd.DataFrame], Block]] = {
 }
 
 
+def _predictions() -> pd.DataFrame:
+    """Threshold's frame (#240): scores in steps of 1/64 (exact in binary), labels more often true high up."""
+    scores = [((i * 37) % 65) / 64 for i in range(130)]
+    return pd.DataFrame({"score": scores, "label": [s > 0.35 and i % 4 != 0 for i, s in enumerate(scores)]})
+
+
 def _recs_frames() -> dict[str, t.Any]:
     """RecInspector's frames (#18): three models; seen and shared items; a user without history, one
     without a list from a model; an item without a title, one not in the catalogue; ties in time."""
@@ -296,6 +302,8 @@ SCENARIOS: dict[str, Build] = {
         sort="distance",
     )),
     "recinspector": lambda _: bf.Briefing(bf.lab.RecInspector(**_recs_frames())),
+    "threshold": lambda _: bf.Briefing(  # #240: a seeded frame, and a cell selecting rows in a table
+        bf.lab.Threshold(_predictions(), selects="examples"), bf.DataTable(_predictions(), name="examples")),
     "linked-selection": lambda _: bf.Briefing(
         bf.Page(
             # Columns whose dtypes pandas 2 and 3 name alike (DataProfile prints them).
