@@ -36,6 +36,18 @@
         return v >= t.min && (both ? v <= t.max : v < t.max);
       };
     }
+    if (t.kind === 'parts') {
+      // Every Monday at 09:00, say: the date's wall-clock parts, in the heatmap's time zone.
+      var units = Object.keys(t.parts || {});
+      return function (i) {
+        var v = values[i];
+        if (v === null || v === undefined) return false;
+        var wall = wallClock(v, t);
+        if (!wall) return false;
+        for (var u = 0; u < units.length; u++) if (part(wall, units[u]) !== t.parts[units[u]]) return false;
+        return true;
+      };
+    }
     if (t.kind === 'bin') {
       // The value's bin, found exactly as Python binned it (same minimum, maximum, scale, bins).
       var unit = t.unit || 1, s = t.scale, low = t.min * s, span = t.max * s - t.min * s;
@@ -47,6 +59,44 @@
         if (t.min === t.max) return t.bin === 0;
         return Math.min(Math.floor((v * s - low) / span * t.bins), t.bins - 1) === t.bin;
       };
+    }
+    return null;
+  }
+
+  // A date's wall clock: in the time zone t.tz (an IANA name), or at t.offset minutes from UTC.
+  var zones = {};
+  function wallClock(ms, t) {
+    if (t.tz) {
+      var format = zones[t.tz];
+      if (format === undefined) {
+        try {
+          format = new Intl.DateTimeFormat('en-US', { timeZone: t.tz, hourCycle: 'h23', year: 'numeric',
+                                                      month: 'numeric', day: 'numeric', hour: 'numeric' });
+        } catch (e) { format = null; }  // a name this browser doesn't know: nothing matches
+        zones[t.tz] = format;
+      }
+      if (!format) return null;
+      var got = {};
+      format.formatToParts(new Date(ms)).forEach(function (p) { got[p.type] = +p.value; });
+      return { year: got.year, month: got.month, day: got.day, hour: got.hour % 24 };
+    }
+    var d = new Date(ms + (t.offset || 0) * 60000);
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours() };
+  }
+
+  // One unit of a wall clock, as TimeHeatmap counts it (weekday 0 is Monday; ISO weeks).
+  function part(w, unit) {
+    if (unit === 'hour') return w.hour;
+    if (unit === 'day') return w.day;
+    if (unit === 'month') return w.month;
+    if (unit === 'year') return w.year;
+    if (unit === 'quarter') return Math.floor((w.month - 1) / 3) + 1;
+    var date = new Date(Date.UTC(w.year, w.month - 1, w.day)), weekday = (date.getUTCDay() + 6) % 7;
+    if (unit === 'weekday') return weekday;
+    if (unit === 'week') {
+      var thursday = new Date(date.getTime() + (3 - weekday) * 86400000);
+      var first = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+      return Math.floor((thursday - first) / 86400000 / 7) + 1;
     }
     return null;
   }
@@ -63,6 +113,8 @@
 
   // ── the senders ──
   var senders = [];  // every sender's clear(), for Esc
+  // A chart's targets: invisible ones over its bars, or a heatmap's own cells.
+  var HITS = '.bf-sel__hit, [data-bf-hit]';
 
   function testOf(chart, hit) {
     var own = hit.getAttribute('data-bf-test');  // a cell's own test (a calendar day…)
@@ -84,10 +136,10 @@
     try { targets = JSON.parse(block.getAttribute('data-bf-selects')); } catch (e) { return; }
     var state = { chart: null, picks: [] };  // the chart whose bars are selected, and which
 
-    function hitsOf(chart) { return chart ? chart.querySelectorAll('.bf-sel__hit') : []; }
+    function hitsOf(chart) { return chart ? chart.querySelectorAll(HITS) : []; }
 
     function mark() {
-      block.querySelectorAll('.bf-sel__hit').forEach(function (hit) {
+      block.querySelectorAll(HITS).forEach(function (hit) {
         var on = !!state.chart && state.chart.contains(hit) && state.picks.indexOf(hit.getAttribute('data-bf-pick')) >= 0;
         hit.setAttribute('aria-pressed', on ? 'true' : 'false');
       });

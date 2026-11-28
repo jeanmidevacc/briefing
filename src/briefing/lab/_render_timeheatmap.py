@@ -20,6 +20,7 @@ from briefing.lab._render_calendar import (
     _MONTHS,
     _PANEL,
     _WEEKDAYS,
+    Cells,
     _aggregate,
     _clickable,
     _fmt,
@@ -30,6 +31,7 @@ from briefing.lab._render_calendar import (
     _svg_open,
     _what,
 )
+from briefing.renderers.registry import IdGen
 from briefing.renderers.script_json import script_json
 
 if t.TYPE_CHECKING:
@@ -62,7 +64,8 @@ def _period(stamps: t.Any, level: int) -> t.Any:
     """An id for each timestamp's period at *level*: its hour, day, ISO week, month, quarter or year."""
     dt = stamps.dt
     if level == 0:
-        return dt.floor("h")
+        # In UTC: the hour a DST change repeats is two hours, and flooring it locally is ambiguous.
+        return dt.tz_convert("UTC").dt.floor("h") if dt.tz is not None else dt.floor("h")
     if level == 1:
         return dt.normalize()
     if level == 2:
@@ -81,7 +84,9 @@ def _range(stamps: t.Any, hourly: bool) -> t.Any:
 
     known = stamps.dropna()
     unit = "h" if hourly else "D"
-    first, last = known.min().floor(unit), known.max().floor(unit)
+    # A DST change can make the hour (or midnight) to floor to ambiguous or missing: take the earlier.
+    first, last = (stamp.floor(unit, ambiguous=True, nonexistent="shift_forward")
+                   for stamp in (known.min(), known.max()))
     return pd.Series(pd.date_range(first, last, freq=unit))
 
 
@@ -165,6 +170,8 @@ def _grid_svg(
     occurs: dict[tuple[int, int], int],
     possible: set[tuple[int, int]] | None,
     colour: Callable[[float], tuple[str, str]],
+    select: Cells | None = None,
+    group: str | None = None,
 ) -> str:
     left = max(24, _CHAR * max(len(_label(block.rows, r)) for r in rows) + 8)
     every = max(1, math.ceil((_CHAR * max(len(_label(block.columns, c)) for c in columns) + 4) / _STEP))
@@ -201,11 +208,20 @@ def _grid_svg(
                     tip = (f"{place} · {_fmt(shown)} {what} on average · "
                            f"{_fmt(total)} over {n} {period}{'' if n == 1 else 's'}")
             fill_attr = f' fill="{fill}"' if fill else ""
+            hit = select is not None and select.on and key in cells  # a cell with rows selects them (#238)
+            mark = select.cell(_parts_test(block, select, row, column), f"{row}-{column}", place, group) \
+                if select is not None and hit else ""
             parts.append(f'<rect class="{" ".join(cls)}" x="{left + j * _STEP}" y="{y}" width="{_CELL}" '
-                         f'height="{_CELL}" rx="2"{fill_attr}{_clickable(block)} data-cell="{row}-{column}">'
+                         f'height="{_CELL}" rx="2"{fill_attr}{_clickable(block, hit)}{mark} data-cell="{row}-{column}">'
                          f"<title>{_html.escape(tip)}</title></rect>")
     parts.append("</svg>")
     return "".join(parts)
+
+
+def _parts_test(block: TimeHeatmap, select: Cells, row: int, column: int) -> dict[str, t.Any]:
+    """The rows of one cell, every Monday at 09:00 say: their date's wall-clock parts (#238)."""
+    return {"kind": "parts", "column": block.date, "parts": {block.rows: row, block.columns: column},
+            **(select.zone or {})}
 
 
 def _rows_data(block: TimeHeatmap, stamps: t.Any) -> str:
@@ -214,7 +230,7 @@ def _rows_data(block: TimeHeatmap, stamps: t.Any) -> str:
 
     df = block.df.assign(_r=_unit(stamps, block.rows), _c=_unit(stamps, block.columns)).dropna(subset=["_r", "_c"])
     cells: dict[str, dict[str, t.Any]] = {}
-    for key, rows in df.groupby(["_r", "_c"] + ([block.group] if block.group else []), sort=True):
+    for key, rows in df.groupby(["_r", "_c"] + ([block.group] if block.group else []), sort=True, observed=True):
         parts: tuple[t.Any, ...] = key if isinstance(key, tuple) else (key,)
         name = "|".join(["c", f"{int(parts[0])}-{int(parts[1])}"] + ([str(parts[2])] if block.group else []))
         head = rows[block.df.columns].head(block.ROWS_PER_CELL)
@@ -224,9 +240,10 @@ def _rows_data(block: TimeHeatmap, stamps: t.Any) -> str:
     return f'<script type="application/json" class="bf-cal__rows">{payload}</script>'
 
 
-def render_timeheatmap(block: TimeHeatmap) -> str:
+def render_timeheatmap(block: TimeHeatmap, idgen: IdGen | None = None) -> str:
     """Render a :class:`~briefing.lab.TimeHeatmap` block to HTML with inline SVG."""
     stamps = _stamps(block)
+    select = Cells(block, idgen, stamps)
     if stamps.dropna().empty:
         return '<div class="bf-block bf-placeholder">⚠ TimeHeatmap: no dates to display.</div>'
     keys = {"_r": _unit(stamps, block.rows), "_c": _unit(stamps, block.columns)}
@@ -250,13 +267,14 @@ def render_timeheatmap(block: TimeHeatmap) -> str:
     grids = []
     for group, cells in groups.items():
         title = f'<div class="bf-cal__group">{_html.escape(group)}</div>' if group is not None else ""
-        svg = _grid_svg(block, rows, columns, cells, occurs, possible, colour)
-        grids.append(f'<div class="bf-cal__calendar"{_group_attr(block, group)}>{title}'
+        svg = _grid_svg(block, rows, columns, cells, occurs, possible, colour, select, group)
+        grids.append(f'<div class="bf-cal__calendar"{_group_attr(block, group)}{select.chart()}>{title}'
                      f'<div class="bf-cal__scroll">{svg}</div></div>')
     blank = possible is not None and any((r, c) not in possible for r in rows for c in columns)
     legend = _legend(block, values, colour, [], targets=False, blank=blank) if block.legend else ""
     extra = _PANEL + _rows_data(block, stamps) if block.on_click == "rows" else ""
-    return f'<figure class="bf-block bf-calendar bf-timeheatmap">{"".join(grids)}{legend}{extra}</figure>'
+    return (f'<figure class="bf-block bf-calendar bf-timeheatmap"{select.sender("heatmap")}>'
+            f'{"".join(grids)}{legend}{extra}</figure>')
 
 
 __all__ = ["render_timeheatmap"]

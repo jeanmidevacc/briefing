@@ -135,3 +135,15 @@ def test_no_dates_is_a_placeholder() -> None:
     empty = pd.DataFrame({"day": pd.to_datetime(pd.Series([None, None]))})
     html = bf.stringify(bf.lab.TimeHeatmap(empty, date="day", rows="weekday", columns="month"))
     assert re.search(r"TimeHeatmap: no dates to display", html)
+
+
+def test_an_hour_axis_in_a_time_zone_crosses_dst_changes() -> None:
+    # Regression (#238): flooring local hours raised on the hour a DST change repeats.
+    from briefing.lab._render_calendar import _stamps
+    from briefing.lab._render_timeheatmap import _occurrences
+
+    stamps = pd.date_range("2026-11-01 03:00", "2026-11-01 08:00", freq="30min", tz="UTC")  # 1:00 twice in New York
+    block = bf.lab.TimeHeatmap(pd.DataFrame({"at": stamps}), date="at", rows="weekday", columns="hour",
+                               tz="America/New_York")
+    bf.stringify(bf.Briefing(block))
+    assert _occurrences(block, _stamps(block))[(6, 1)] == 2  # Sunday 01:00 happened twice

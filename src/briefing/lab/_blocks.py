@@ -548,6 +548,10 @@ class CalendarHeatmap(Block):
             ``["Worldwide", "United States"]``); other groups follow by name.
             Needs ``group``; a name that isn't a group is an error.
         legend: ``False`` hides this block's legend (show one :class:`~briefing.Legend` instead).
+        selects: The ``name`` of a :class:`DataDive` or a :class:`~briefing.DataTable` in the
+            same page (or a list of names): clicking a day then selects its rows there, by
+            the ``date`` column of the same name (and its group's, with ``group``).
+            Shift+click adds a day; click it again, or press Esc, to clear.
         name: Stable block id (letters, digits, ``_`` and ``-``), its link in the report (``#page/name``).
         label: Tab or dropdown label when the block is inside a ``Select``.
 
@@ -585,10 +589,15 @@ class CalendarHeatmap(Block):
         end: str | dt.date | None = None,
         group_order: list[str] | None = None,
         legend: bool = True,
+        selects: str | list[str] | None = None,
         name: BlockId | None = None,
         label: str | None = None,
     ) -> None:
+        from briefing.lab._select import check_selects
+
+        check_selects(selects, "CalendarHeatmap")
         super().__init__(name=name, label=label)
+        self.selects = selects
         frame = to_pandas(df, block="CalendarHeatmap")
         for role, column in (("date", date), ("value", value), ("group", group)):
             if column is not None and column not in frame.columns:
@@ -660,6 +669,9 @@ class TimeHeatmap(Block):
             ``["Worldwide", "United States"]``); other groups follow by name.
             Needs ``group``; a name that isn't a group is an error.
         legend: ``False`` hides this block's legend (show one :class:`~briefing.Legend` instead).
+        selects: The ``name`` of a :class:`DataDive` or a :class:`~briefing.DataTable` in the
+            same page (or a list of names): clicking a cell then selects its rows there (every
+            Monday at 09:00, say), by the ``date`` column of the same name.
         name: Stable block id (letters, digits, ``_`` and ``-``), its link in the report (``#page/name``).
         label: Tab or dropdown label when the block is inside a ``Select``.
 
@@ -692,10 +704,15 @@ class TimeHeatmap(Block):
         on_click: str | None = None,
         group_order: list[str] | None = None,
         legend: bool = True,
+        selects: str | list[str] | None = None,
         name: BlockId | None = None,
         label: str | None = None,
     ) -> None:
+        from briefing.lab._select import check_selects
+
+        check_selects(selects, "TimeHeatmap")
         super().__init__(name=name, label=label)
+        self.selects = selects
         frame = to_pandas(df, block="TimeHeatmap")
         for role, column in (("date", date), ("value", value), ("group", group)):
             if column is not None and column not in frame.columns:
