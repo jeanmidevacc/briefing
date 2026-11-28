@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-28
+
 ### Added
 
 - Linked selection reaches a `DataTable` (#238): `selects=` on a `DataProfile` or a
@@ -764,7 +766,8 @@ First public release.
   inherits its base's renderer.
 - Ships inline type hints (`py.typed`). Python 3.11+.
 
-[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/jeanmidevacc/briefing/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/jeanmidevacc/briefing/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/jeanmidevacc/briefing/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/jeanmidevacc/briefing/compare/v0.8.0...v0.8.1
