@@ -302,6 +302,10 @@ SCENARIOS: dict[str, Build] = {
         sort="distance",
     )),
     "recinspector": lambda _: bf.Briefing(bf.lab.RecInspector(**_recs_frames())),
+    "slicecompare": lambda _: bf.Briefing(  # #241: the evals sample, a slice selecting cases in a table
+        bf.lab.SliceCompare(bf.datasets.load("evals", n=120).cases, bf.datasets.load("evals", n=120).scores,
+                            min_size=20, selects="cases"),
+        bf.DataTable(bf.datasets.load("evals", n=120).cases, name="cases")),
     "threshold": lambda _: bf.Briefing(  # #240: a seeded frame, and a cell selecting rows in a table
         bf.lab.Threshold(_predictions(), selects="examples"), bf.DataTable(_predictions(), name="examples")),
     "linked-selection": lambda _: bf.Briefing(

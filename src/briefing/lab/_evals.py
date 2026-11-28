@@ -23,6 +23,11 @@ if t.TYPE_CHECKING:
     import pandas as pd
 
 PREDICTIONS = ("score", "label")
+CASES = ("case",)
+SCORES = ("case", "model", "metric", "value")
+
+#: What one evaluation block holds: models side by side, metrics to switch between, cases.
+MAX_MODELS, MAX_METRICS, MAX_CASES = 4, 8, 100_000
 
 
 def check_columns(frame: pd.DataFrame, block: str, argument: str, needed: tuple[str, ...]) -> None:
@@ -83,4 +88,80 @@ def check_predictions(frame: pd.DataFrame, block: str = "Threshold") -> tuple[np
     return values, labels
 
 
-__all__ = ["PREDICTIONS", "check_columns", "check_predictions"]
+def _ids(series: pd.Series, column: str, argument: str, block: str) -> list[str]:
+    """A column of ids as text (``7``, ``7.0`` and ``"7"`` alike), none missing."""
+    from briefing.lab._recs import key
+
+    out = [key(v) for v in series.tolist()]
+    missing = sum(v is None for v in out)
+    if missing:
+        raise _missing(missing, column, argument, block)
+    return t.cast(list[str], out)
+
+
+def _shown(values: t.Iterable[str]) -> str:
+    items = list(values)
+    return ", ".join(map(repr, items[:3])) + (" …" if len(items) > 3 else "")
+
+
+def check_cases(frame: pd.DataFrame, block: str) -> tuple[list[str], pd.DataFrame]:
+    """The case ids of a ``cases`` frame (unique, as text), and the frame with text column names."""
+    check_columns(frame, block, "cases", CASES)
+    frame = frame.rename(columns=str)
+    if frame.empty:
+        raise BriefingError(f"{block} 'cases' is empty: it needs one row per test case.")
+    if len(frame) > MAX_CASES:
+        raise BriefingError(f"{block} takes up to {MAX_CASES:,} cases; 'cases' has {len(frame):,}. Sample them first.")
+    ids = _ids(frame["case"], "case", "cases", block)
+    seen: set[str] = set()
+    twice: list[str] = []
+    for case in ids:
+        if case in seen:
+            twice.append(case)
+        seen.add(case)
+    if twice:
+        raise BriefingError(f"{block} 'cases' lists some cases more than once: {_shown(dict.fromkeys(twice))}.")
+    return ids, frame
+
+
+def check_scores(frame: pd.DataFrame, cases: list[str], block: str) -> pd.DataFrame:
+    """A ``scores`` frame as text ids and float values, every case known, no (case, model, metric) twice."""
+    import pandas as pd
+
+    check_columns(frame, block, "scores", SCORES)
+    frame = frame.rename(columns=str)
+    if frame.empty:
+        raise BriefingError(f"{block} 'scores' is empty: it needs one row per case, model and metric.")
+    out = pd.DataFrame({
+        "case": _ids(frame["case"], "case", "scores", block),
+        "model": _ids(frame["model"], "model", "scores", block),
+        "metric": _ids(frame["metric"], "metric", "scores", block),
+    })
+    value = frame["value"]
+    if not pd.api.types.is_numeric_dtype(value) or pd.api.types.is_bool_dtype(value):
+        raise BriefingError(f"{block} 'scores' column 'value' holds numbers, not {value.dtype}.")
+    if value.isna().any():
+        raise _missing(int(value.isna().sum()), "value", "scores", block)
+    out["value"] = value.to_numpy(dtype=float)
+    unknown = sorted(set(out["case"]) - set(cases))
+    if unknown:
+        raise BriefingError(f"{block} 'scores' has cases that 'cases' doesn't list: {_shown(unknown)}.")
+    twice = out.duplicated(["case", "model", "metric"])
+    if twice.any():
+        first = out[twice].iloc[0]
+        raise BriefingError(
+            f"{block} 'scores' has {int(twice.sum()):,} rows that repeat a case, model and metric, such as "
+            f"{first['case']!r}, {first['model']!r}, {first['metric']!r}: keep one value for each."
+        )
+    for what, limit in (("model", MAX_MODELS), ("metric", MAX_METRICS)):
+        found = list(dict.fromkeys(out[what]))
+        if len(found) > limit:
+            raise BriefingError(
+                f"{block} shows up to {limit} {what}s; 'scores' has {len(found)}: {_shown(found)}. "
+                f"Keep the ones to compare, such as scores[scores.{what}.isin([...])]."
+            )
+    return out
+
+
+__all__ = ["CASES", "MAX_CASES", "MAX_METRICS", "MAX_MODELS", "PREDICTIONS", "SCORES", "check_cases",
+           "check_columns", "check_predictions", "check_scores"]
