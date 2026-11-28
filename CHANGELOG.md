@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bf.datasets.load("evals")` gains `responses` (each answer, in Markdown, over two runs, with
   the judge's rationale) and `sources` (the links each answer cites) (#239). The other tables
   keep the same rows.
+- `bf.lab.ResponseCompare` (#242): answers side by side. A list of test cases, searchable
+  (prompts and answers) and sorted by the largest score gap to the baseline; the case
+  picked shows its prompt and each model's answer, with score chips, the sites of the links
+  it cites and the judge's rationale. Answers are untrusted: Markdown with raw HTML escaped,
+  images as text, and only http(s) links. With runs, each model's latest shows.
 
 ## [0.12.0] - 2026-11-28
 

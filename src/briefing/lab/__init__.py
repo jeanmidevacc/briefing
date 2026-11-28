@@ -7,6 +7,7 @@ so it stays small and dependency-free:
 * :class:`DataCompare` — datasets compared column by column (train and test…).
 * :class:`DataDive` — Facets Dive-style interactive dot explorer.
 * :class:`RecInspector` — recommendations next to each user's history, one column per model.
+* :class:`ResponseCompare` — answers side by side, with their scores and sources.
 * :class:`SliceCompare` — where a model does worse: its mean on each slice of the test cases.
 * :class:`Threshold` — choose a yes-or-no model's threshold: its confusion matrix, metrics and curves.
 * :class:`CalendarHeatmap` — GitHub-style calendar of daily activity.
@@ -40,6 +41,7 @@ from briefing.lab._blocks import (
     DataProfile,
     Legend,
     RecInspector,
+    ResponseCompare,
     SliceCompare,
     Threshold,
     TimeHeatmap,
@@ -49,6 +51,7 @@ from briefing.lab._render_compare import render_compare
 from briefing.lab._render_datadive import render_datadive
 from briefing.lab._render_profile import render_profile
 from briefing.lab._render_recs import render_recs
+from briefing.lab._render_responses import render_responses
 from briefing.lab._render_slices import render_slices
 from briefing.lab._render_threshold import render_threshold
 from briefing.lab._render_timeheatmap import render_timeheatmap
@@ -105,6 +108,15 @@ _SLICES_JS = (files("briefing.lab") / "static" / "slices.js").read_text(encoding
 register_renderer(SliceCompare, _render_slices_block, js_asset=_SLICES_JS, css_asset=_SLICES_CSS)
 
 
+def _render_responses_block(block: ResponseCompare, _: IdGen) -> str:
+    return render_responses(block)
+
+
+_RESPONSES_CSS = (files("briefing.lab") / "static" / "responses.css").read_text(encoding="utf-8")
+_RESPONSES_JS = (files("briefing.lab") / "static" / "responses.js").read_text(encoding="utf-8")
+register_renderer(ResponseCompare, _render_responses_block, js_asset=_RESPONSES_JS, css_asset=_RESPONSES_CSS)
+
+
 # Linked selection (#21): a profile's or a comparison's bars select rows in a DataDive. Their
 # script and styles ship only with a block that sets selects=.
 _SELECT_JS = (files("briefing.lab") / "static" / "select.js").read_text(encoding="utf-8")
@@ -134,5 +146,5 @@ def _render_legend_block(block: Legend, _: IdGen) -> str:
 
 register_renderer(Legend, _render_legend_block)  # no script: a legend is static (#177)
 
-__all__ = ["CalendarHeatmap", "DataCompare", "DataDive", "DataProfile", "Legend", "RecInspector", "SliceCompare",
-           "Threshold", "TimeHeatmap"]
+__all__ = ["CalendarHeatmap", "DataCompare", "DataDive", "DataProfile", "Legend", "RecInspector", "ResponseCompare",
+           "SliceCompare", "Threshold", "TimeHeatmap"]

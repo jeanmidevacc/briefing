@@ -1,4 +1,4 @@
-# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, SliceCompare, CalendarHeatmap, TimeHeatmap
+# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, SliceCompare, ResponseCompare, CalendarHeatmap, TimeHeatmap
 
 `briefing.lab` holds richer, more specialised blocks. They plug into the same
 report and follow the theme, and their JavaScript is inlined only in reports that
@@ -418,6 +418,42 @@ bf.save(
 
 With `selects=`, clicking a slice's name selects its cases in a `DataDive` or a
 `DataTable`, by the slice's column.
+
+## `ResponseCompare`: answers side by side
+
+Judging AI systems means reading their answers case by case, next to each other.
+`ResponseCompare` lists the test cases on one side and shows the one you pick on the other:
+its prompt, then each model's answer in a column, with its scores as chips, the sites of the
+links it cites, and the judge's rationale, folded.
+
+- **The list** searches prompts and answers, and sorts by the largest score gap between a
+  model and the baseline on a metric (the first metric, when there are scores). Click a
+  case, or move through the list with the arrow keys.
+- **Runs:** with a `run` column, each case shows each model's latest run, with that run's
+  links.
+- **Untrusted text:** answers are model output, so their Markdown renders with raw HTML
+  escaped, images as text, and links only to `http` and `https` addresses, opening in a
+  new tab. Every case's view is rendered in Python and travels packed; `max_size` counts it.
+
+Its frames have fixed columns: `cases` (`case`, an optional `prompt`), `responses` (`case`,
+`model`, `response`; optional `run` and `rationale`), and optionally `scores` (`case`,
+`model`, `metric`, `value`) and `sources` (`case`, `model`, `url`; optional `title`, `run`).
+Up to 4 models, 2,000 cases and 10 runs.
+
+```{briefing-example}
+:title: Two versions' answers, case by case
+:height: 640
+
+import briefing as bf
+
+evals = bf.datasets.load("evals")
+bf.save(
+    bf.lab.ResponseCompare(evals.cases, evals.responses, scores=evals.scores, sources=evals.sources,
+                           baseline="v1"),
+    "answers.html",
+    name="Answers",
+)
+```
 
 ## `CalendarHeatmap`: one cell per day
 

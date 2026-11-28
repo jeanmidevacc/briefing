@@ -411,6 +411,69 @@ class SliceCompare(Block):
         self.result = _slices.compute(ids, frame, checked, baseline, min_size)
 
 
+class ResponseCompare(Block):
+    """Answers side by side: each test case's prompt, then every model's answer, scores and sources.
+
+    A list of the cases on one side, searchable (prompts and answers) and sorted by the largest
+    score gap between a model and the baseline; the case picked on the other: its prompt, then
+    up to 4 answers in columns, each with its metric chips, the links it cites (their sites,
+    opening in a new tab) and the judge's rationale, folded. Arrow keys move through the list.
+
+    Answers are model output, so they are untrusted: their Markdown renders with raw HTML
+    escaped, images as text, and links only to ``http`` and ``https`` addresses. Every case's
+    view is rendered in Python and travels packed; the size budget (``max_size``) counts it.
+
+    The frames have fixed column names (``bf.datasets.load("evals")`` has all four):
+
+    - ``cases``: ``case``, and an optional ``prompt``;
+    - ``responses``: ``case``, ``model``, ``response``; optional ``run`` and ``rationale``.
+      With runs, each case shows each model's latest;
+    - ``scores`` (optional): ``case``, ``model``, ``metric``, ``value``;
+    - ``sources`` (optional): ``case``, ``model``, ``url``; optional ``title`` and ``run``.
+
+    Up to 4 models, 2,000 cases and 10 runs.
+
+    Args:
+        cases: One row per test case: any dataframe briefing accepts.
+        responses: One row per case, model (and run): the answer, in Markdown.
+        scores: One row per case, model and metric, for the chips and the sort by gap.
+        sources: One row per link an answer cites.
+        baseline: The model the others are compared with; by default the first in ``responses``.
+        name: Stable block id (letters, digits, ``_`` and ``-``), its link in the report (``#page/name``).
+        label: Tab or dropdown label when the block is inside a ``Select``.
+
+    Example::
+
+        evals = bf.datasets.load("evals")
+        bf.lab.ResponseCompare(evals.cases, evals.responses, scores=evals.scores, sources=evals.sources)
+    """
+
+    embed_noun: t.ClassVar[str | None] = "answers"
+    packs_data: t.ClassVar[bool] = True
+
+    def __init__(
+        self,
+        cases: pd.DataFrame | t.Any,
+        responses: pd.DataFrame | t.Any,
+        scores: pd.DataFrame | t.Any | None = None,
+        sources: pd.DataFrame | t.Any | None = None,
+        baseline: str | None = None,
+        name: BlockId | None = None,
+        label: str | None = None,
+    ) -> None:
+        from briefing.lab import _responses
+
+        if baseline is not None and not isinstance(baseline, str):
+            raise BriefingError(f"ResponseCompare 'baseline' is a model's name, not {baseline!r}.")
+        super().__init__(name=name, label=label)
+        self.cases = to_pandas(cases, block="ResponseCompare")
+        self.responses = to_pandas(responses, block="ResponseCompare")
+        self.scores = None if scores is None else to_pandas(scores, block="ResponseCompare")
+        self.sources = None if sources is None else to_pandas(sources, block="ResponseCompare")
+        self.baseline = baseline
+        self.comparison = _responses.compare(self.cases, self.responses, self.scores, self.sources, baseline)
+
+
 class DataDive(Block):
     """Interactive dot explorer — similar to Google's Facets Dive.
 

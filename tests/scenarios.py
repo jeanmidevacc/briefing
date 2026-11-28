@@ -302,6 +302,10 @@ SCENARIOS: dict[str, Build] = {
         sort="distance",
     )),
     "recinspector": lambda _: bf.Briefing(bf.lab.RecInspector(**_recs_frames())),
+    "responsecompare": lambda _: bf.Briefing(bf.lab.ResponseCompare(  # #242: runs, scores, sources, a baseline
+        bf.datasets.load("evals", n=40).cases, bf.datasets.load("evals", n=40).responses,
+        scores=bf.datasets.load("evals", n=40).scores, sources=bf.datasets.load("evals", n=40).sources,
+        baseline="v1")),
     "slicecompare": lambda _: bf.Briefing(  # #241: the evals sample, a slice selecting cases in a table
         bf.lab.SliceCompare(bf.datasets.load("evals", n=120).cases, bf.datasets.load("evals", n=120).scores,
                             min_size=20, selects="cases"),
@@ -377,6 +381,11 @@ ESCAPE_SCENARIOS: dict[str, Callable[[], tuple[bf.Briefing, str]]] = {
         history=pd.DataFrame({"user": [PAYLOAD], "item": [PAYLOAD], "timestamp": [PAYLOAD]}),
         recs=pd.DataFrame({"user": [PAYLOAD] * 2, "item": [PAYLOAD] * 2, "rank": [1, 1], "model": [PAYLOAD, "b"]}),
         items=pd.DataFrame({"item": [PAYLOAD], "title": [PAYLOAD]}))), "R"),
+    "responsecompare": lambda: (bf.Briefing(bf.lab.ResponseCompare(
+        pd.DataFrame({"case": [PAYLOAD], "prompt": [PAYLOAD]}),
+        pd.DataFrame({"case": [PAYLOAD], "model": [PAYLOAD], "response": [PAYLOAD], "rationale": [PAYLOAD]}),
+        scores=pd.DataFrame({"case": [PAYLOAD], "model": [PAYLOAD], "metric": [PAYLOAD], "value": [1.0]}),
+        sources=pd.DataFrame({"case": [PAYLOAD], "model": [PAYLOAD], "url": [PAYLOAD], "title": [PAYLOAD]}))), "R"),
     "image-caption-alt": lambda: (bf.Briefing(bf.Image(RED_SVG, caption=PAYLOAD, alt=PAYLOAD)), "R"),
     "attachment-label": lambda: (bf.Briefing(bf.Attachment(b"x", filename="x.txt", label=PAYLOAD)), "R"),
     "banner-alt": lambda: (bf.Briefing(tabs(bf.Banner("x", image=RED_SVG, alt=PAYLOAD, label=PAYLOAD),
