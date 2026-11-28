@@ -1,4 +1,4 @@
-# The lab: DataProfile, DataCompare, DataDive, RecInspector, CalendarHeatmap, TimeHeatmap
+# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, CalendarHeatmap, TimeHeatmap
 
 `briefing.lab` holds richer, more specialised blocks. They plug into the same
 report and follow the theme, and their JavaScript is inlined only in reports that
@@ -340,6 +340,43 @@ bf.save(
 In this dataset neither model recommends what a user already watched, so nothing is marked
 **seen**; the popularity model's median popularity shows how much more it leans on the
 films everyone watches.
+
+## `Threshold`: choose a classifier's threshold
+
+A yes-or-no model (churn, fraud, moderation, an LLM judge's pass mark) gives each example
+a score, and a threshold turns scores into decisions. `Threshold` shows what each
+threshold costs:
+- **a slider** from 0 to 1, by mouse or arrow keys, and a button that jumps to the best F1;
+- **the confusion matrix** at the threshold, each count with its share of its actual class;
+- **precision, recall, F1 and accuracy**;
+- **the precision–recall and ROC curves**, with the current point;
+- **the scores' histograms** by label, with the threshold's line.
+
+Its frame has fixed columns: `score`, from 0 to 1, and `label`, what actually happened
+(`True` or `False`, or 1 and 0). An example is predicted yes when its score is at least
+the threshold. Every metric is computed in Python at 101 thresholds, so the report stays a
+few KB however many examples there are.
+
+```{briefing-example}
+:title: A judge's pass mark, threshold by threshold
+:height: 760
+
+import briefing as bf
+
+predictions = bf.datasets.load("evals").predictions   # score, label, and case, model, language
+bf.save(
+    bf.Briefing(
+        "Click a cell of the matrix: the table keeps its answers, and follows the slider.",
+        bf.lab.Threshold(predictions, selects="answers"),
+        bf.DataTable(predictions, name="answers"),
+    ),
+    "threshold.html",
+    name="Pass mark",
+)
+```
+
+With `selects=`, a cell of the matrix selects its rows in a `DataDive` or a `DataTable`
+(by their `score` and `label` columns), and the selection follows the slider.
 
 ## `CalendarHeatmap`: one cell per day
 

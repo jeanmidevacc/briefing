@@ -293,6 +293,59 @@ class RecInspector(Block):
         self.inspection = _recs.inspect(self.history, self.recs, self.items)
 
 
+class Threshold(Block):
+    """Choose a yes-or-no model's threshold: what each threshold costs in false alarms and misses.
+
+    A slider moves the threshold from 0 to 1 (arrow keys too); at each, the confusion matrix
+    (counts, and each count's share of its actual class), precision, recall, F1 and accuracy.
+    The precision–recall and ROC curves mark the current point, and the scores' histograms,
+    by label, show the threshold's line. A button jumps to the threshold with the best F1.
+    Every metric is computed in Python at 101 thresholds: the report carries a few KB,
+    whatever the number of rows.
+
+    The frame has fixed column names; other columns are ignored:
+
+    - ``score``: a number from 0 to 1, such as ``model.predict_proba(X)[:, 1]``;
+    - ``label``: what actually happened, ``True`` or ``False`` (or 1 and 0).
+
+    An example is predicted positive when its score is at least the threshold.
+
+    Args:
+        predictions: One row per example: any dataframe briefing accepts, with ``score`` and
+            ``label``.
+        selects: The ``name`` of a :class:`DataDive` or a :class:`~briefing.DataTable` in the
+            same page (or a list of names): clicking a cell of the confusion matrix then
+            selects its rows there, by their ``score`` and ``label`` columns, and the
+            selection follows the slider.
+        name: Stable block id (letters, digits, ``_`` and ``-``), its link in the report (``#page/name``).
+        label: Tab or dropdown label when the block is inside a ``Select``.
+
+    Example::
+
+        bf.lab.Threshold(predictions)
+        bf.lab.Threshold(test.assign(score=model.predict_proba(X)[:, 1], label=y), selects="examples")
+    """
+
+    embed_noun: t.ClassVar[str | None] = "threshold"
+
+    def __init__(
+        self,
+        predictions: pd.DataFrame | t.Any,
+        selects: str | list[str] | None = None,
+        name: BlockId | None = None,
+        label: str | None = None,
+    ) -> None:
+        from briefing.lab import _evals, _threshold
+        from briefing.lab._select import check_selects
+
+        check_selects(selects, "Threshold")
+        super().__init__(name=name, label=label)
+        self.predictions = to_pandas(predictions, block="Threshold")
+        self.selects = selects
+        scores, labels = _evals.check_predictions(self.predictions)
+        self.metrics = _threshold.compute(scores, labels)
+
+
 class DataDive(Block):
     """Interactive dot explorer — similar to Google's Facets Dive.
 

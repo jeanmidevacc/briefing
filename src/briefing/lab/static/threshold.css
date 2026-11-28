@@ -1,0 +1,55 @@
+/* briefing lab: Threshold (#240). Inlined only in reports, fragments and decks that hold one,
+   after report.css. */
+.bf-threshold { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.bf-thr__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.85rem; }
+.bf-thr__control { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.bf-thr__slider { width: 14rem; max-width: 50vw; accent-color: var(--bf-accent); }
+.bf-thr__value { font-variant-numeric: tabular-nums; min-width: 2.5rem; }
+.bf-thr__best { font: inherit; font-size: 0.8rem; color: var(--bf-accent); background: var(--bf-bg); border: 1px solid var(--bf-accent); border-radius: 999px; padding: 0.1rem 0.6rem; cursor: pointer; }
+.bf-thr__best:disabled { color: var(--bf-muted); border-color: var(--bf-border); cursor: default; }
+.bf-thr__summary { margin-left: auto; color: var(--bf-muted); font-size: 0.8rem; }
+.bf-thr__body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 2rem; }
+.bf-thr__matrix { border-collapse: separate; border-spacing: 0.25rem; font-size: 0.8rem; }
+.bf-thr__matrix th { color: var(--bf-muted); font-weight: 400; padding: 0.2rem 0.4rem; text-align: right; }
+.bf-thr__matrix thead th { text-align: center; }
+.bf-thr__cell {
+  min-width: 6.5rem;
+  padding: 0.45rem 0.6rem;
+  text-align: center;
+  border-radius: 0.375rem;
+  background: var(--bf-surface);
+  border: 1px solid var(--bf-border);
+  font-variant-numeric: tabular-nums;
+}
+.bf-thr__cell--tp, .bf-thr__cell--tn { box-shadow: inset 0 0 0 2px rgba(0, 161, 110, 0.35); }
+.bf-thr__cell--fp, .bf-thr__cell--fn { box-shadow: inset 0 0 0 2px rgba(220, 38, 38, 0.3); }
+.bf-thr__count { display: block; font-size: 1.15rem; }
+.bf-thr__rate { color: var(--bf-muted); }
+.bf-thr__cell[data-bf-hit] { cursor: pointer; }
+.bf-thr__cell[data-bf-hit]:hover, .bf-thr__cell[data-bf-hit]:focus-visible { border-color: var(--bf-accent); outline: none; }
+.bf-thr__cell[aria-pressed="true"] { border-color: var(--bf-accent); background: var(--bf-bg); box-shadow: inset 0 0 0 2px var(--bf-accent); }
+.bf-thr__metrics { display: grid; grid-template-columns: repeat(2, auto); gap: 0.3rem 1.5rem; margin: 0; font-size: 0.85rem; }
+.bf-thr__metrics div { display: flex; flex-direction: column; }
+.bf-thr__metrics dt { color: var(--bf-muted); font-size: 0.75rem; }
+.bf-thr__metrics dd { margin: 0; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bf-thr__charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+@media (max-width: 760px) { .bf-thr__charts { grid-template-columns: minmax(0, 1fr); } }
+.bf-thr__hist-box { margin: 0; }
+.bf-thr__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bf-thr__axis { stroke: var(--bf-border); stroke-width: 1; }
+.bf-thr__chance { stroke: var(--bf-border); stroke-dasharray: 3 3; }
+.bf-thr__curve { fill: none; stroke: var(--bf-accent); stroke-width: 1.5; }
+.bf-thr__point { fill: var(--bf-bg); stroke: var(--bf-text); stroke-width: 2; }
+.bf-thr__point[hidden] { display: none; }
+.bf-thr__line { stroke: var(--bf-text); stroke-width: 1.5; stroke-dasharray: 4 2; }
+.bf-thr__bar--yes { fill: var(--bf-accent); }
+.bf-thr__bar--no { fill: var(--bf-muted); opacity: 0.55; }
+.bf-thr__tick, .bf-thr__title { font-size: 8px; fill: var(--bf-muted); }
+.bf-thr__legend { display: flex; align-items: center; gap: 0.35rem; justify-content: center; font-size: 0.72rem; color: var(--bf-muted); }
+.bf-thr__key { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 0.15rem; }
+.bf-thr__key--yes { background: var(--bf-accent); }
+.bf-thr__key--no { background: var(--bf-muted); opacity: 0.55; margin-left: 0.5rem; }
+
+@media print {
+  .bf-thr__slider, .bf-thr__best { display: none; }  /* the threshold shown prints */
+}
