@@ -7,6 +7,7 @@ so it stays small and dependency-free:
 * :class:`DataCompare` — datasets compared column by column (train and test…).
 * :class:`DataDive` — Facets Dive-style interactive dot explorer.
 * :class:`RecInspector` — recommendations next to each user's history, one column per model.
+* :class:`SliceCompare` — where a model does worse: its mean on each slice of the test cases.
 * :class:`Threshold` — choose a yes-or-no model's threshold: its confusion matrix, metrics and curves.
 * :class:`CalendarHeatmap` — GitHub-style calendar of daily activity.
 * :class:`TimeHeatmap` — when something usually happens: weekday by hour, month by year…
@@ -39,6 +40,7 @@ from briefing.lab._blocks import (
     DataProfile,
     Legend,
     RecInspector,
+    SliceCompare,
     Threshold,
     TimeHeatmap,
 )
@@ -47,6 +49,7 @@ from briefing.lab._render_compare import render_compare
 from briefing.lab._render_datadive import render_datadive
 from briefing.lab._render_profile import render_profile
 from briefing.lab._render_recs import render_recs
+from briefing.lab._render_slices import render_slices
 from briefing.lab._render_threshold import render_threshold
 from briefing.lab._render_timeheatmap import render_timeheatmap
 from briefing.renderers.registry import IdGen, register_assets, register_renderer
@@ -93,11 +96,20 @@ _THRESHOLD_JS = (files("briefing.lab") / "static" / "threshold.js").read_text(en
 register_renderer(Threshold, _render_threshold_block, js_asset=_THRESHOLD_JS, css_asset=_THRESHOLD_CSS)
 
 
+def _render_slices_block(block: SliceCompare, idgen: IdGen) -> str:
+    return render_slices(block, idgen)
+
+
+_SLICES_CSS = (files("briefing.lab") / "static" / "slices.css").read_text(encoding="utf-8")
+_SLICES_JS = (files("briefing.lab") / "static" / "slices.js").read_text(encoding="utf-8")
+register_renderer(SliceCompare, _render_slices_block, js_asset=_SLICES_JS, css_asset=_SLICES_CSS)
+
+
 # Linked selection (#21): a profile's or a comparison's bars select rows in a DataDive. Their
 # script and styles ship only with a block that sets selects=.
 _SELECT_JS = (files("briefing.lab") / "static" / "select.js").read_text(encoding="utf-8")
 _SELECT_CSS = (files("briefing.lab") / "static" / "select.css").read_text(encoding="utf-8")
-for _sender in (DataProfile, DataCompare, CalendarHeatmap, TimeHeatmap, Threshold):
+for _sender in (DataProfile, DataCompare, CalendarHeatmap, TimeHeatmap, Threshold, SliceCompare):
     register_assets(_sender, lambda block: bool(block.selects), js=_SELECT_JS, css=_SELECT_CSS)
 
 
@@ -122,5 +134,5 @@ def _render_legend_block(block: Legend, _: IdGen) -> str:
 
 register_renderer(Legend, _render_legend_block)  # no script: a legend is static (#177)
 
-__all__ = ["CalendarHeatmap", "DataCompare", "DataDive", "DataProfile", "Legend", "RecInspector", "Threshold",
-           "TimeHeatmap"]
+__all__ = ["CalendarHeatmap", "DataCompare", "DataDive", "DataProfile", "Legend", "RecInspector", "SliceCompare",
+           "Threshold", "TimeHeatmap"]

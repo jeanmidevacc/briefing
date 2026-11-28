@@ -301,6 +301,16 @@ Choose a yes-or-no model's threshold: what each threshold costs in false alarms 
 - `predictions` (required): a table {"columns": [...], "rows": [[...]]}. One row per example: any dataframe briefing accepts, with `score` and `label`.
 - `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a cell of the confusion matrix then selects its rows there, by their `score` and `label` columns, and the selection follows the slider.
 
+### lab.SliceCompare
+
+Where a model does worse: its mean on each slice of the test cases, next to the others'.
+
+- `cases` (required): a table {"columns": [...], "rows": [[...]]}. One row per test case: any dataframe briefing accepts.
+- `scores` (required): a table {"columns": [...], "rows": [[...]]}. One row per case, model and metric.
+- `baseline`: text. The model the others are compared with; by default the first in `scores`.
+- `min_size`: a whole number, default `30`. Slices with fewer cases are left out: their means would be noise.
+- `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a slice's name then selects its cases there, by the slice's column.
+
 ### lab.CalendarHeatmap
 
 GitHub-style calendar heatmap: one cell per day, weeks as columns.

@@ -346,6 +346,71 @@ class Threshold(Block):
         self.metrics = _threshold.compute(scores, labels)
 
 
+class SliceCompare(Block):
+    """Where a model does worse: its mean on each slice of the test cases, next to the others'.
+
+    A slice is one value of one column of ``cases``: ``language = fr``, ``words = 3``. Numbers
+    and dates are cut into 8 equal bins (whole numbers with few values, one slice each), and
+    categories keep their 20 most common values, the rest as "other". Each row shows a slice's
+    size and each model's mean, a dot with its 95 % interval (a seeded bootstrap: the same on
+    every run), next to a dashed line at the model's overall mean. Sort by the lowest mean, the
+    largest drop from the baseline, the furthest from the overall mean, or size; search the
+    slices, raise the minimum size, switch the metric and the models shown. Every number is
+    computed in Python: the report carries the slices, not the cases.
+
+    The frames have fixed column names (``bf.datasets.load("evals")`` has both):
+
+    - ``cases``: ``case``, an optional ``prompt``, and any other column is a slice column;
+    - ``scores``: ``case``, ``model``, ``metric`` and ``value``, one row per case, model and metric.
+
+    Up to 4 models, 8 metrics and 100,000 cases.
+
+    Args:
+        cases: One row per test case: any dataframe briefing accepts.
+        scores: One row per case, model and metric.
+        baseline: The model the others are compared with; by default the first in ``scores``.
+        min_size: Slices with fewer cases are left out: their means would be noise.
+        selects: The ``name`` of a :class:`DataDive` or a :class:`~briefing.DataTable` in the
+            same page (or a list of names): clicking a slice's name then selects its cases
+            there, by the slice's column.
+        name: Stable block id (letters, digits, ``_`` and ``-``), its link in the report (``#page/name``).
+        label: Tab or dropdown label when the block is inside a ``Select``.
+
+    Example::
+
+        evals = bf.datasets.load("evals")
+        bf.lab.SliceCompare(evals.cases, evals.scores, baseline="v1")
+    """
+
+    embed_noun: t.ClassVar[str | None] = "slices"
+
+    def __init__(
+        self,
+        cases: pd.DataFrame | t.Any,
+        scores: pd.DataFrame | t.Any,
+        baseline: str | None = None,
+        min_size: int = 30,
+        selects: str | list[str] | None = None,
+        name: BlockId | None = None,
+        label: str | None = None,
+    ) -> None:
+        from briefing.lab import _evals, _slices
+        from briefing.lab._select import check_selects
+
+        check_selects(selects, "SliceCompare")
+        if isinstance(min_size, bool) or not isinstance(min_size, int) or min_size < 1:
+            raise BriefingError(f"SliceCompare 'min_size' is a whole number of cases, 1 or more; not {min_size!r}.")
+        if baseline is not None and not isinstance(baseline, str):
+            raise BriefingError(f"SliceCompare 'baseline' is a model's name, not {baseline!r}.")
+        super().__init__(name=name, label=label)
+        self.cases = to_pandas(cases, block="SliceCompare")
+        self.scores = to_pandas(scores, block="SliceCompare")
+        self.baseline, self.min_size, self.selects = baseline, min_size, selects
+        ids, frame = _evals.check_cases(self.cases, "SliceCompare")
+        checked = _evals.check_scores(self.scores, ids, "SliceCompare")
+        self.result = _slices.compute(ids, frame, checked, baseline, min_size)
+
+
 class DataDive(Block):
     """Interactive dot explorer — similar to Google's Facets Dive.
 

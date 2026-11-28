@@ -1,4 +1,4 @@
-# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, CalendarHeatmap, TimeHeatmap
+# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, SliceCompare, CalendarHeatmap, TimeHeatmap
 
 `briefing.lab` holds richer, more specialised blocks. They plug into the same
 report and follow the theme, and their JavaScript is inlined only in reports that
@@ -377,6 +377,47 @@ bf.save(
 
 With `selects=`, a cell of the matrix selects its rows in a `DataDive` or a `DataTable`
 (by their `score` and `label` columns), and the selection follows the slider.
+
+## `SliceCompare`: where a model does worse
+
+An average hides where a model fails: a new version can be better overall and worse for
+one kind of query. `SliceCompare` cuts the test cases into slices (`language = fr`,
+`words = 3`) and shows each model's mean on each slice. Each mean is a dot with its 95 %
+interval (a seeded bootstrap: the same on every run), next to a dashed line at the
+model's overall mean.
+
+- **Slices:** one per value of each column of `cases` other than `case` and `prompt`.
+  Numbers and dates are cut into 8 bins (a few whole numbers, one slice each); categories
+  keep their 20 most common values, the rest as "other". Slices smaller than `min_size`
+  (30 cases) are left out, and the page says how many.
+- **Sort** by the largest drop from the baseline (the first model, or `baseline=`), the
+  lowest mean, the furthest from the overall mean, or size, for the model you pick.
+- **Search** the slices, raise the minimum size, switch the metric, hide models.
+
+Its frames have fixed columns: `cases` (`case`, an optional `prompt`, then the slice
+columns) and `scores` (`case`, `model`, `metric`, `value`), as in `bf.datasets.load("evals")`.
+Up to 4 models, 8 metrics and 100,000 cases; the report carries the slices, not the cases.
+
+```{briefing-example}
+:title: Two versions, slice by slice
+:height: 640
+
+import briefing as bf
+
+evals = bf.datasets.load("evals")
+bf.save(
+    bf.Briefing(
+        "v2 is better overall, but children's books drop. Click a slice: the table keeps its queries.",
+        bf.lab.SliceCompare(evals.cases, evals.scores, baseline="v1", selects="queries"),
+        bf.DataTable(evals.cases, name="queries"),
+    ),
+    "slices.html",
+    name="Slices",
+)
+```
+
+With `selects=`, clicking a slice's name selects its cases in a `DataDive` or a
+`DataTable`, by the slice's column.
 
 ## `CalendarHeatmap`: one cell per day
 

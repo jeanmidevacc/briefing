@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   precision–recall and ROC curves and the scores' histograms by label follow, and a button
   jumps to the best F1. Fixed columns `score` (0 to 1) and `label`. With `selects=`, a cell
   of the matrix selects its rows in a DataDive or a DataTable, and follows the slider.
+- `bf.lab.SliceCompare` (#241): where a model does worse. One row per slice of the test
+  cases (a value of a column of `cases`; numbers and dates in bins), each model's mean as a
+  dot with a seeded 95 % bootstrap interval, next to its overall mean. Sort by the largest
+  drop from the baseline, the lowest mean, the furthest from the overall mean or size; search,
+  a minimum size, metric and model switches. Fixed columns: `cases` (`case`, then slice
+  columns) and `scores` (`case`, `model`, `metric`, `value`). With `selects=`, a slice selects
+  its cases.
 
 ## [0.11.0] - 2026-11-28
 
