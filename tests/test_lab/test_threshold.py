@@ -93,10 +93,10 @@ def test_the_page_carries_aggregates_whatever_the_rows() -> None:
     (_SMALL.rename(columns={"score": "proba"}), r"needs the columns score, label; it has proba, label. Rename"),
     (_SMALL.iloc[:0], "'predictions' is empty"),
     (_SMALL.assign(score=["a", "b", "c", "d"]), "column 'score' holds numbers from 0 to 1"),
-    (_SMALL.assign(score=[0.1, None, 0.2, 0.3]), "1 row without a score; drop them first"),
+    (_SMALL.assign(score=t.cast(t.Any, [0.1, None, 0.2, 0.3])), "1 row without a score; drop them first"),
     (_SMALL.assign(score=[0.1, 1.5, 0.2, -1.0]), "2 scores outside 0 to 1"),
     (_SMALL.assign(label=["yes", "no", "yes", "no"]), "column 'label' holds True or False"),
-    (_SMALL.assign(label=[True, None, False, True]), "1 row without a label"),
+    (_SMALL.assign(label=t.cast(t.Any, [True, None, False, True])), "1 row without a label"),
     (_SMALL.assign(label=[0, 2, 1, 0]), "column 'label' holds True or False"),
 ])
 def test_the_predictions_are_checked(frame: pd.DataFrame, message: str) -> None:
