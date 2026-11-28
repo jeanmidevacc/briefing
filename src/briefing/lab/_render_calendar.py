@@ -88,10 +88,10 @@ def _aggregate(block: Heatmap, keys: dict[str, t.Any]) -> dict[str | None, dict[
     df = df.dropna(subset=list(keys))
     by = ([block.group] if block.group else []) + list(keys)
     if block.value is None:
-        series = df.groupby(by, sort=True).size()
+        series = df.groupby(by, sort=True, observed=True).size()
     else:
         values = pd.to_numeric(df[block.value], errors="coerce")
-        series = df.assign(_v=values).dropna(subset=["_v"]).groupby(by, sort=True)["_v"].agg(block.agg)
+        series = df.assign(_v=values).dropna(subset=["_v"]).groupby(by, sort=True, observed=True)["_v"].agg(block.agg)
     out: dict[str | None, dict[t.Any, float]] = {}
     for key, v in series.items():
         parts = key if isinstance(key, tuple) else (key,)
@@ -486,7 +486,7 @@ def _rows_data(block: CalendarHeatmap) -> str:
     df = df[df["_day"].notna()]
     columns = [str(c) for c in block.df.columns]
     cells: dict[str, dict[str, t.Any]] = {}
-    for key, rows in df.groupby(["_day"] + ([block.group] if block.group else []), sort=True):
+    for key, rows in df.groupby(["_day"] + ([block.group] if block.group else []), sort=True, observed=True):
         parts: tuple[t.Any, ...] = key if isinstance(key, tuple) else (key,)
         name = "|".join(["d", parts[0].isoformat()] + ([str(parts[-1])] if block.group else []))
         head = rows[block.df.columns].head(block.ROWS_PER_CELL)

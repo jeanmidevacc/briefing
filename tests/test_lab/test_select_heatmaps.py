@@ -125,3 +125,11 @@ def test_without_selects_a_heatmap_is_unchanged() -> None:
     soup = _soup(bf.lab.CalendarHeatmap(_DF, date="when"), bf.lab.TimeHeatmap(_DF, date="when", rows="weekday",
                                                                                 columns="hour"))
     assert soup.select("[data-bf-hit], [data-bf-selects], [data-bf-column]") == []
+
+
+def test_a_categorical_group_leaves_days_without_rows_empty_on_every_pandas() -> None:
+    # Regression (#238): pandas 2 grouped every category, so a group's days without rows read "0 rows".
+    frame = _DF.assign(team=pd.Categorical(_DF["team"]))
+    soup = _soup(bf.lab.CalendarHeatmap(frame, date="when", group="team", on_click="rows"))
+    b_days = soup.select('.bf-cal__calendar[data-group="b"] rect.bf-cal__day')
+    assert [attr(r, "data-date") for r in b_days if "bf-cal__day--empty" not in attr(r, "class")] == ["2026-01-05"]

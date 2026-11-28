@@ -230,7 +230,7 @@ def _rows_data(block: TimeHeatmap, stamps: t.Any) -> str:
 
     df = block.df.assign(_r=_unit(stamps, block.rows), _c=_unit(stamps, block.columns)).dropna(subset=["_r", "_c"])
     cells: dict[str, dict[str, t.Any]] = {}
-    for key, rows in df.groupby(["_r", "_c"] + ([block.group] if block.group else []), sort=True):
+    for key, rows in df.groupby(["_r", "_c"] + ([block.group] if block.group else []), sort=True, observed=True):
         parts: tuple[t.Any, ...] = key if isinstance(key, tuple) else (key,)
         name = "|".join(["c", f"{int(parts[0])}-{int(parts[1])}"] + ([str(parts[2])] if block.group else []))
         head = rows[block.df.columns].head(block.ROWS_PER_CELL)

@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A `TimeHeatmap` with `tz=` and an hour axis no longer fails on data across the autumn DST
   change, whose repeated hour it couldn't place (#238).
+- With pandas 2, a `CalendarHeatmap` or `TimeHeatmap` grouped by a categorical column drew a
+  group's days without rows as zeros, not as "no data" (#238).
 
 ## [0.10.0] - 2026-11-26
 
