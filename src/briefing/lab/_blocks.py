@@ -474,6 +474,56 @@ class ResponseCompare(Block):
         self.comparison = _responses.compare(self.cases, self.responses, self.scores, self.sources, baseline)
 
 
+class RankTracker(Block):
+    """Rankings over time: a bump chart of the top positions, and how much the order changed.
+
+    One line per item through the top positions, date by date (or run by run): entering the
+    top is marked ○ and leaving it ×. Above, how much the order changed from one step to the
+    next, ``1 − RBO`` (rank-biased overlap, Webber, Moffat and Zobel 2010, extrapolated, with
+    ``p = 0.9``: the top weighs most); the three largest reshuffles are flagged. Hover or
+    focus an item to follow its line; its card gives its best, median and worst rank, how
+    many steps it spent in the top, and its ``url``. Computed in Python: only the items
+    that reach the top are drawn.
+
+    The frame has fixed column names: ``date`` (or ``run``), ``item``, ``rank`` (1 first),
+    and an optional ``url``; other columns are ignored. Up to 400 steps and a top 20.
+
+    Args:
+        ranks: One row per step and item: any dataframe briefing accepts.
+        top: The positions drawn, 1 to 20.
+        selects: The ``name`` of a :class:`DataDive` or a :class:`~briefing.DataTable` in the
+            same page (or a list of names): clicking an item then selects its rows there, by
+            their ``item`` column.
+        name: Stable block id (letters, digits, ``_`` and ``-``), its link in the report (``#page/name``).
+        label: Tab or dropdown label when the block is inside a ``Select``.
+
+    Example::
+
+        bf.lab.RankTracker(search_results, top=10)   # date, item, rank, url
+    """
+
+    embed_noun: t.ClassVar[str | None] = "rankings"
+
+    def __init__(
+        self,
+        ranks: pd.DataFrame | t.Any,
+        top: int = 10,
+        selects: str | list[str] | None = None,
+        name: BlockId | None = None,
+        label: str | None = None,
+    ) -> None:
+        from briefing.lab import _ranks
+        from briefing.lab._select import check_selects
+
+        check_selects(selects, "RankTracker")
+        if isinstance(top, bool) or not isinstance(top, int) or not 1 <= top <= _ranks.MAX_TOP:
+            raise BriefingError(f"RankTracker 'top' is a whole number from 1 to {_ranks.MAX_TOP}, not {top!r}.")
+        super().__init__(name=name, label=label)
+        self.ranks = to_pandas(ranks, block="RankTracker")
+        self.top, self.selects = top, selects
+        self.tracking = _ranks.track(self.ranks, top)
+
+
 class DataDive(Block):
     """Interactive dot explorer — similar to Google's Facets Dive.
 

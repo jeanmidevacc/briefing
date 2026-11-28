@@ -1,0 +1,56 @@
+/* briefing lab: RankTracker (#243). Inlined only in reports, fragments and decks that hold one,
+   after report.css. */
+/* Item k is drawn in --bf-rt-(k mod 10): the theme's accent, then hues apart from it. */
+.bf-ranktracker {
+  --bf-rt-0: var(--bf-accent);
+  --bf-rt-1: #ee5e23;
+  --bf-rt-2: #00a16e;
+  --bf-rt-3: #b56ae7;
+  --bf-rt-4: #9f0051;
+  --bf-rt-5: #a44d00;
+  --bf-rt-6: #6c4bcc;
+  --bf-rt-7: #005b8b;
+  --bf-rt-8: #d03d8f;
+  --bf-rt-9: #5f7f00;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.bf-rt__item[data-c="0"] { --bf-rt-color: var(--bf-rt-0); }
+.bf-rt__item[data-c="1"] { --bf-rt-color: var(--bf-rt-1); }
+.bf-rt__item[data-c="2"] { --bf-rt-color: var(--bf-rt-2); }
+.bf-rt__item[data-c="3"] { --bf-rt-color: var(--bf-rt-3); }
+.bf-rt__item[data-c="4"] { --bf-rt-color: var(--bf-rt-4); }
+.bf-rt__item[data-c="5"] { --bf-rt-color: var(--bf-rt-5); }
+.bf-rt__item[data-c="6"] { --bf-rt-color: var(--bf-rt-6); }
+.bf-rt__item[data-c="7"] { --bf-rt-color: var(--bf-rt-7); }
+.bf-rt__item[data-c="8"] { --bf-rt-color: var(--bf-rt-8); }
+.bf-rt__item[data-c="9"] { --bf-rt-color: var(--bf-rt-9); }
+
+.bf-rt__scroll { overflow-x: auto; max-width: 100%; }
+.bf-rt__svg { display: block; overflow: visible; }
+.bf-rt__line { fill: none; stroke: var(--bf-rt-color); stroke-width: 2.5; stroke-linejoin: round; }
+.bf-rt__hit { fill: none; stroke: transparent; stroke-width: 12; }
+.bf-rt__dot { fill: var(--bf-rt-color); }
+.bf-rt__enter { fill: var(--bf-bg); stroke: var(--bf-rt-color); stroke-width: 2; }
+.bf-rt__leave { fill: none; stroke: var(--bf-rt-color); stroke-width: 2; stroke-linecap: round; }
+.bf-rt__name { font-size: 11px; fill: var(--bf-rt-color); font-weight: 600; }
+.bf-rt__rank, .bf-rt__step, .bf-rt__band-title { font-size: 10px; fill: var(--bf-muted); font-variant-numeric: tabular-nums; }
+.bf-rt__change { fill: var(--bf-muted); opacity: 0.45; }
+.bf-rt__change--flag { fill: #dc2626; opacity: 0.85; }
+.bf-rt__item { cursor: pointer; outline: none; transition: opacity 0.12s; }
+.bf-ranktracker.is-following .bf-rt__item:not(.is-on) { opacity: 0.12; }
+.bf-rt__item.is-on .bf-rt__line { stroke-width: 4; }
+.bf-rt__item:focus-visible .bf-rt__name { text-decoration: underline; }
+.bf-rt__item[aria-pressed="true"] .bf-rt__line { stroke-width: 4.5; }
+.bf-rt__item[aria-pressed="true"] .bf-rt__name { text-decoration: underline; }
+.bf-rt__card { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: baseline; font-size: 0.82rem; color: var(--bf-muted); min-height: 1.4rem; }
+.bf-rt__card b { color: var(--bf-text); }
+.bf-rt__card-name a { color: var(--bf-accent); }
+.bf-rt__notes { margin: 0; font-size: 0.75rem; color: var(--bf-muted); }
+
+@media print {
+  .bf-rt__scroll { overflow: visible; }
+  .bf-rt__card { display: none; }
+}

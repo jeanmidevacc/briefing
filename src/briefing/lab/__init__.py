@@ -7,6 +7,7 @@ so it stays small and dependency-free:
 * :class:`DataCompare` — datasets compared column by column (train and test…).
 * :class:`DataDive` — Facets Dive-style interactive dot explorer.
 * :class:`RecInspector` — recommendations next to each user's history, one column per model.
+* :class:`RankTracker` — rankings over time: a bump chart of the top, and how much the order changed.
 * :class:`ResponseCompare` — answers side by side, with their scores and sources.
 * :class:`SliceCompare` — where a model does worse: its mean on each slice of the test cases.
 * :class:`Threshold` — choose a yes-or-no model's threshold: its confusion matrix, metrics and curves.
@@ -40,6 +41,7 @@ from briefing.lab._blocks import (
     DataDive,
     DataProfile,
     Legend,
+    RankTracker,
     RecInspector,
     ResponseCompare,
     SliceCompare,
@@ -50,6 +52,7 @@ from briefing.lab._render_calendar import render_calendar, render_legend
 from briefing.lab._render_compare import render_compare
 from briefing.lab._render_datadive import render_datadive
 from briefing.lab._render_profile import render_profile
+from briefing.lab._render_ranks import render_ranks
 from briefing.lab._render_recs import render_recs
 from briefing.lab._render_responses import render_responses
 from briefing.lab._render_slices import render_slices
@@ -117,11 +120,20 @@ _RESPONSES_JS = (files("briefing.lab") / "static" / "responses.js").read_text(en
 register_renderer(ResponseCompare, _render_responses_block, js_asset=_RESPONSES_JS, css_asset=_RESPONSES_CSS)
 
 
+def _render_ranks_block(block: RankTracker, idgen: IdGen) -> str:
+    return render_ranks(block, idgen)
+
+
+_RANKS_CSS = (files("briefing.lab") / "static" / "ranks.css").read_text(encoding="utf-8")
+_RANKS_JS = (files("briefing.lab") / "static" / "ranks.js").read_text(encoding="utf-8")
+register_renderer(RankTracker, _render_ranks_block, js_asset=_RANKS_JS, css_asset=_RANKS_CSS)
+
+
 # Linked selection (#21): a profile's or a comparison's bars select rows in a DataDive. Their
 # script and styles ship only with a block that sets selects=.
 _SELECT_JS = (files("briefing.lab") / "static" / "select.js").read_text(encoding="utf-8")
 _SELECT_CSS = (files("briefing.lab") / "static" / "select.css").read_text(encoding="utf-8")
-for _sender in (DataProfile, DataCompare, CalendarHeatmap, TimeHeatmap, Threshold, SliceCompare):
+for _sender in (DataProfile, DataCompare, CalendarHeatmap, TimeHeatmap, Threshold, SliceCompare, RankTracker):
     register_assets(_sender, lambda block: bool(block.selects), js=_SELECT_JS, css=_SELECT_CSS)
 
 
@@ -146,5 +158,5 @@ def _render_legend_block(block: Legend, _: IdGen) -> str:
 
 register_renderer(Legend, _render_legend_block)  # no script: a legend is static (#177)
 
-__all__ = ["CalendarHeatmap", "DataCompare", "DataDive", "DataProfile", "Legend", "RecInspector", "ResponseCompare",
-           "SliceCompare", "Threshold", "TimeHeatmap"]
+__all__ = ["CalendarHeatmap", "DataCompare", "DataDive", "DataProfile", "Legend", "RankTracker", "RecInspector",
+           "ResponseCompare", "SliceCompare", "Threshold", "TimeHeatmap"]

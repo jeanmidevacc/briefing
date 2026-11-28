@@ -321,6 +321,14 @@ Answers side by side: each test case's prompt, then every model's answer, scores
 - `sources`: a table {"columns": [...], "rows": [[...]]}. One row per link an answer cites.
 - `baseline`: text. The model the others are compared with; by default the first in `responses`.
 
+### lab.RankTracker
+
+Rankings over time: a bump chart of the top positions, and how much the order changed.
+
+- `ranks` (required): a table {"columns": [...], "rows": [[...]]}. One row per step and item: any dataframe briefing accepts.
+- `top`: a whole number, default `10`. The positions drawn, 1 to 20.
+- `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking an item then selects its rows there, by their `item` column.
+
 ### lab.CalendarHeatmap
 
 GitHub-style calendar heatmap: one cell per day, weeks as columns.

@@ -136,7 +136,7 @@ Sending stays yours: `message` is a standard `EmailMessage` for SMTP, the Gmail 
   columns, links cells and downloads as CSV.
 - **Lab blocks** for custom, interactive views: `DataProfile`, `DataCompare`, `DataDive`,
   `RecInspector`, `Threshold`, `SliceCompare`, `ResponseCompare`,
-  `CalendarHeatmap`, `TimeHeatmap`.
+  `RankTracker`, `CalendarHeatmap`, `TimeHeatmap`.
 - **Embeds:** `bf.stringify(block, full_html=False)` gives one self-contained `<div>` for a docs
   site, a notebook or a wiki, like Plotly's `to_html(full_html=False)`.
 - **What changed since last time:** `bf.diff("yesterday.json", report)` is a report of the numbers,
