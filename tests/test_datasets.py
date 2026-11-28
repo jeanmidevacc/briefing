@@ -21,6 +21,8 @@ CHECKSUMS = {
     ("evals", "cases"): "65f1762905f4b3b4",
     ("evals", "scores"): "b1c3c5e9528cb30d",
     ("evals", "predictions"): "d38789d6bd3747c3",
+    ("evals", "responses"): "b8fccf2cdd184288",
+    ("evals", "sources"): "9605e4d38ed6394f",
     ("recsys", "history"): "95f75bd5f3835abc",
     ("recsys", "recs"): "392c8fc20b66d236",
     ("recsys", "catalog"): "ff9cefafb1fd04d4",
@@ -227,3 +229,18 @@ def test_evals_plants_its_patterns() -> None:
     high, low = predictions[predictions["score"] > 0.8], predictions[predictions["score"] < 0.3]
     assert high["label"].mean() > 0.75 and low["label"].mean() < 0.35
     assert set(data.scores["case"]) == set(data.cases["case"]) == set(data.predictions["case"])
+
+
+def test_evals_answers_cite_and_change_as_planted() -> None:
+    data = bf.datasets.load("evals")
+    answers = data.responses.pivot_table(index=["case", "model"], columns="run", values="response", aggfunc="first")
+    changed = (answers[1] != answers[2]).groupby(level="model").mean()
+    assert changed["v1"] == 0 and 0.2 < changed["v2"] < 0.45
+    citing = data.sources[["case", "model", "run"]].drop_duplicates().groupby("model").size() / (2 * len(data.cases))
+    assert citing["v1"] < 0.3 < 0.7 < citing["v2"]
+    keys = set(map(tuple, data.responses[["case", "model", "run"]].to_numpy().tolist()))
+    assert set(map(tuple, data.sources[["case", "model", "run"]].to_numpy().tolist())) <= keys
+    assert data.sources["url"].str.match(r"^https://[a-z]+\.example\.(org|com|net)/").all()
+    grades = data.scores[data.scores["metric"] == "grade"].set_index(["case", "model"])["value"]
+    first = data.responses[data.responses["run"] == 1].set_index(["case", "model"])
+    assert (first["rationale"].str.startswith("Doesn't answer") == (grades.reindex(first.index) == 0)).all()
