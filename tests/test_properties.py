@@ -17,6 +17,7 @@ from collections.abc import Callable
 import pandas as pd
 import pytest
 from hypothesis import assume, given
+from hypothesis import strategies as st
 
 import briefing as bf
 from briefing.blocks.base import Block
@@ -99,3 +100,31 @@ def test_datadive_renders_any_frame(df: pd.DataFrame) -> None:
 @given(a=dataframes(), b=dataframes(), name=texts.filter(lambda s: s.strip() and s != "b"))
 def test_datacompare_renders_any_two_frames(a: pd.DataFrame, b: pd.DataFrame, name: str) -> None:
     _check(lambda: bf.lab.DataCompare({name: a, "b": b}))
+
+
+_HOSTILE = st.lists(st.sampled_from([
+    "<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "[x](javascript:alert(1))", "<b>", "</div>",
+    "<!--", "**bold", "[ok](https://example.org)", "![i](https://example.org/i.png)", "\n\n- item", "<iframe>",
+    "<a href='javascript:x'>a</a>", "`code", "<style>body{}</style>", "&lt;", "\u0000",
+]), max_size=10).map("".join)
+
+
+@given(answers=st.lists(st.one_of(_HOSTILE, texts), min_size=2, max_size=4), prompt=texts, url=st.one_of(
+    st.sampled_from(["javascript:alert(1)", "https://example.org/a", "data:text/html,x", "//evil", ""]), texts))
+def test_responsecompare_keeps_hostile_answers_inert(answers: list[str], prompt: str, url: str) -> None:
+    # Answers are model output (#242): whatever they hold, the page and every packed view stay inert.
+    from tests.test_lab.test_responses import views
+
+    cases = pd.DataFrame({"case": ["c1", "c2"], "prompt": [prompt, "second"]})
+    responses = pd.DataFrame({"case": ["c1", "c1", "c2", "c2"][: len(answers)],
+                              "model": ["m1", "m2", "m1", "m2"][: len(answers)], "response": answers})
+    sources = pd.DataFrame({"case": ["c1"], "model": ["m1"], "url": [url], "title": [prompt]})
+    block = bf.lab.ResponseCompare(cases, responses, sources=sources)
+    _check(lambda: block)
+    for view in views(bf.stringify(bf.Briefing(block))):
+        soup = parse_report(f"<div>{view}</div>")
+        assert not soup.select("script, style, iframe, img, object, embed")
+        for tag in soup.find_all(True):
+            assert not [a for a in tag.attrs if a.lower().startswith("on")], tag
+        for link in soup.select("a[href]"):
+            assert str(link["href"]).lower().startswith(("http://", "https://")), link

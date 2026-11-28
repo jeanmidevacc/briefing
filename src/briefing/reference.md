@@ -311,6 +311,16 @@ Where a model does worse: its mean on each slice of the test cases, next to the 
 - `min_size`: a whole number, default `30`. Slices with fewer cases are left out: their means would be noise.
 - `selects`: text or a list of texts. The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking a slice's name then selects its cases there, by the slice's column.
 
+### lab.ResponseCompare
+
+Answers side by side: each test case's prompt, then every model's answer, scores and sources.
+
+- `cases` (required): a table {"columns": [...], "rows": [[...]]}. One row per test case: any dataframe briefing accepts.
+- `responses` (required): a table {"columns": [...], "rows": [[...]]}. One row per case, model (and run): the answer, in Markdown.
+- `scores`: a table {"columns": [...], "rows": [[...]]}. One row per case, model and metric, for the chips and the sort by gap.
+- `sources`: a table {"columns": [...], "rows": [[...]]}. One row per link an answer cites.
+- `baseline`: text. The model the others are compared with; by default the first in `responses`.
+
 ### lab.CalendarHeatmap
 
 GitHub-style calendar heatmap: one cell per day, weeks as columns.

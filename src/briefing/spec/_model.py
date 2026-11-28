@@ -36,6 +36,7 @@ from briefing.lab._blocks import (
     DataProfile,
     Legend,
     RecInspector,
+    ResponseCompare,
     SliceCompare,
     Threshold,
     TimeHeatmap,
@@ -72,6 +73,7 @@ _TYPES: tuple[tuple[str, type[Block]], ...] = (
     ("lab.RecInspector", RecInspector),
     ("lab.Threshold", Threshold),
     ("lab.SliceCompare", SliceCompare),
+    ("lab.ResponseCompare", ResponseCompare),
     ("lab.CalendarHeatmap", CalendarHeatmap),
     ("lab.TimeHeatmap", TimeHeatmap),
 )

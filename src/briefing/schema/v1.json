@@ -87,6 +87,9 @@
           "$ref": "#/$defs/lab.SliceCompare"
         },
         {
+          "$ref": "#/$defs/lab.ResponseCompare"
+        },
+        {
           "$ref": "#/$defs/lab.CalendarHeatmap"
         },
         {
@@ -2717,6 +2720,118 @@
         "type",
         "cases",
         "scores"
+      ],
+      "additionalProperties": false
+    },
+    "lab.ResponseCompare": {
+      "description": "Answers side by side: each test case's prompt, then every model's answer, scores and sources.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "lab.ResponseCompare"
+        },
+        "cases": {
+          "description": "One row per test case: any dataframe briefing accepts.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/table"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "responses": {
+          "description": "One row per case, model (and run): the answer, in Markdown.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/table"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "scores": {
+          "description": "One row per case, model and metric, for the chips and the sort by gap.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/table"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "sources": {
+          "description": "One row per link an answer cites.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/table"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "baseline": {
+          "description": "The model the others are compared with; by default the first in `responses`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Tab or dropdown label when the block is inside a `Select`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "cases",
+        "responses"
       ],
       "additionalProperties": false
     },
