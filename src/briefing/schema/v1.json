@@ -90,6 +90,9 @@
           "$ref": "#/$defs/lab.ResponseCompare"
         },
         {
+          "$ref": "#/$defs/lab.RankTracker"
+        },
+        {
           "$ref": "#/$defs/lab.CalendarHeatmap"
         },
         {
@@ -2832,6 +2835,94 @@
         "type",
         "cases",
         "responses"
+      ],
+      "additionalProperties": false
+    },
+    "lab.RankTracker": {
+      "description": "Rankings over time: a bump chart of the top positions, and how much the order changed.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "lab.RankTracker"
+        },
+        "ranks": {
+          "description": "One row per step and item: any dataframe briefing accepts.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/table"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "top": {
+          "description": "The positions drawn, 1 to 20.",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": 10
+        },
+        "selects": {
+          "description": "The `name` of a DataDive or a DataTable in the same page (or a list of names): clicking an item then selects its rows there, by their `item` column.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Tab or dropdown label when the block is inside a `Select`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "ranks"
       ],
       "additionalProperties": false
     },

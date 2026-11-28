@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `bf.lab.RankTracker` (#243): rankings over time. A bump chart of the top positions (○ where
+  an item enters, × where it leaves), and above it how much the order changed from one step
+  to the next, `1 − RBO` (rank-biased overlap, extrapolated, `p = 0.9`), with the largest
+  reshuffles flagged. Hover or focus an item to follow it and read its card (best, median and
+  worst rank, time in the top, link). Fixed columns `date` (or `run`), `item`, `rank`, and
+  an optional `url`. With `selects=`, an item selects its rows.
+
 ## [0.13.0] - 2026-11-28
 
 ### Added

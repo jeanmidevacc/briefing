@@ -1,4 +1,4 @@
-# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, SliceCompare, ResponseCompare, CalendarHeatmap, TimeHeatmap
+# The lab: DataProfile, DataCompare, DataDive, RecInspector, Threshold, SliceCompare, ResponseCompare, RankTracker, CalendarHeatmap, TimeHeatmap
 
 `briefing.lab` holds richer, more specialised blocks. They plug into the same
 report and follow the theme, and their JavaScript is inlined only in reports that
@@ -454,6 +454,45 @@ bf.save(
     name="Answers",
 )
 ```
+
+## `RankTracker`: rankings over time
+
+Search results, top-N lists, leaderboards and a recommender's top items change position
+over time, and a line chart of ranks with dozens of items is unreadable. `RankTracker`
+draws the top positions as a bump chart: one line per item, ○ where it enters the top and
+× where it leaves. Above it, how much the order changed from one step to the next:
+`1 − RBO`, rank-biased overlap (Webber, Moffat and Zobel, 2010, extrapolated, with
+`p = 0.9`), so a swap at the top weighs more than one at the bottom. The three largest
+reshuffles are flagged.
+
+Hover or focus an item (Tab moves through them) to follow its line while the others fade.
+Its card gives its best, median and worst rank, how long it stayed in the top, and its
+`url`.
+
+Its frame has fixed columns: `date` (or `run`), `item`, `rank` (1 first) and an optional
+`url`. Up to 400 steps and a top 20; only the items that reach the top are drawn.
+
+```{briefing-example}
+:title: A search's top 10 over a month
+:height: 520
+
+import numpy as np
+import pandas as pd
+import briefing as bf
+
+rng = np.random.default_rng(3)
+sites = [f"site{i}.example.org" for i in range(25)]
+strength = rng.normal(0, 1, len(sites))
+rows = []
+for day, date in enumerate(pd.date_range("2026-10-01", periods=30)):
+    noise = strength + rng.normal(0, 2.5 if day == 17 else 0.6, len(sites))  # a shake-up on Oct 18
+    rows += [{"date": date, "item": sites[i], "rank": r + 1, "url": f"https://{sites[i]}/"}
+             for r, i in enumerate(np.argsort(-noise)[:15])]
+bf.save(bf.lab.RankTracker(pd.DataFrame(rows), top=10), "ranks.html", name="Search ranks")
+```
+
+With `selects=`, clicking an item (or Enter on it) selects its rows in a `DataDive` or a
+`DataTable`, by their `item` column.
 
 ## `CalendarHeatmap`: one cell per day
 

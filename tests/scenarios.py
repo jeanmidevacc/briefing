@@ -66,6 +66,18 @@ FRAME_BLOCKS: dict[str, Callable[[pd.DataFrame], Block]] = {
 }
 
 
+def _rankings() -> pd.DataFrame:
+    """RankTracker's frame (#243): ten days of a top 6 that shuffles a little each day, a lot on day 6."""
+    names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"]
+    rows = []
+    for day in range(10):
+        shift = 3 if day == 6 else day % 2
+        order = names[shift:] + names[:shift]
+        rows += [{"date": pd.Timestamp("2026-03-01") + pd.Timedelta(days=day), "item": item, "rank": r + 1,
+                  "url": f"https://{item}.example.org/"} for r, item in enumerate(order[:6])]
+    return pd.DataFrame(rows)
+
+
 def _predictions() -> pd.DataFrame:
     """Threshold's frame (#240): scores in steps of 1/64 (exact in binary), labels more often true high up."""
     scores = [((i * 37) % 65) / 64 for i in range(130)]
@@ -302,6 +314,8 @@ SCENARIOS: dict[str, Build] = {
         sort="distance",
     )),
     "recinspector": lambda _: bf.Briefing(bf.lab.RecInspector(**_recs_frames())),
+    "ranktracker": lambda _: bf.Briefing(  # #243: entries, exits, a one-step visit, an item selecting rows
+        bf.lab.RankTracker(_rankings(), top=4, selects="rows"), bf.DataTable(_rankings(), name="rows")),
     "responsecompare": lambda _: bf.Briefing(bf.lab.ResponseCompare(  # #242: runs, scores, sources, a baseline
         bf.datasets.load("evals", n=40).cases, bf.datasets.load("evals", n=40).responses,
         scores=bf.datasets.load("evals", n=40).scores, sources=bf.datasets.load("evals", n=40).sources,

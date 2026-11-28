@@ -35,6 +35,7 @@ from briefing.lab._blocks import (
     DataDive,
     DataProfile,
     Legend,
+    RankTracker,
     RecInspector,
     ResponseCompare,
     SliceCompare,
@@ -74,6 +75,7 @@ _TYPES: tuple[tuple[str, type[Block]], ...] = (
     ("lab.Threshold", Threshold),
     ("lab.SliceCompare", SliceCompare),
     ("lab.ResponseCompare", ResponseCompare),
+    ("lab.RankTracker", RankTracker),
     ("lab.CalendarHeatmap", CalendarHeatmap),
     ("lab.TimeHeatmap", TimeHeatmap),
 )
