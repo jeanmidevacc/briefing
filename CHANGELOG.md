@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-28
+
 ### Added
 
 - `bf.datasets.load("evals")` gains `responses` (each answer, in Markdown, over two runs, with
@@ -797,7 +799,8 @@ First public release.
   inherits its base's renderer.
 - Ships inline type hints (`py.typed`). Python 3.11+.
 
-[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/jeanmidevacc/briefing/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/jeanmidevacc/briefing/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/jeanmidevacc/briefing/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/jeanmidevacc/briefing/compare/v0.9.0...v0.10.0
