@@ -218,14 +218,19 @@ judge's grade. Its column names are the ones the evaluation blocks expect.
 | `cases` | test query | `case` (`q0001`…), `prompt`, and slice columns: `language` (`en` or `fr`), `category`, `words` (the prompt's length) |
 | `scores` | query, model and metric | `case`, `model` (`v1` or `v2`), `metric` (`ndcg@10`, 0 to 1; `grade`, the judge's 0 to 3), `value` |
 | `predictions` | query and model | `case`, `model`, `language`, `score` (a calibrated chance, 0 to 1, that the answer passes) and `label` (the judge's verdict: a grade of 2 or more) |
+| `responses` | query, model and run | `case`, `model`, `run` (1 or 2), `response` (the answer, in Markdown) and `rationale` (the judge's reason for its grade) |
+| `sources` | link an answer cites | `case`, `model`, `run`, `url` and `title` |
 
 Planted, for the blocks to find:
 
 - `v2` is better overall, on both metrics;
 - but worse on queries about children's books, which are mostly French and mostly short;
-- `score` is calibrated: of the answers scored about 0.8, about 80 % pass.
+- `score` is calibrated: of the answers scored about 0.8, about 80 % pass;
+- `v1` rarely cites a source and `v2` usually does;
+- `v1` answers the same on both runs, and about a third of `v2`'s answers change on the second.
 
-The prompts are made of a few template words: no real model output, no real organisation.
+The prompts and answers are made of template words: no real model output, no real
+organisation, and links only to example.org-style sites.
 
 ```{briefing-example}
 :title: Two versions, and where the newer one does worse

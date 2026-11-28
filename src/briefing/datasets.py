@@ -338,8 +338,11 @@ def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     (``v1``, the baseline, or ``v2``), ``metric`` (``ndcg@10`` from 0 to 1, or the judge's
     ``grade`` from 0 to 3) and ``value``. ``predictions``: ``case``, ``model``, ``language``, a
     calibrated ``score`` (0 to 1) that the answer passes, and ``label``, the judge's verdict
-    (a grade of 2 or more). Planted: ``v2`` is better overall, but worse on French queries
-    about children's books, which are mostly short.
+    (a grade of 2 or more). ``responses``: ``case``, ``model``, ``run`` (1 or 2), the answer in
+    Markdown and the judge's ``rationale``. ``sources``: ``case``, ``model``, ``run``, ``url``
+    and ``title`` of each link an answer cites. Planted: ``v2`` is better overall, but worse on
+    French queries about children's books, which are mostly short; ``v1`` rarely cites sources,
+    ``v2`` usually does, and some of ``v2``'s answers change between runs.
     """
     import numpy as np
 
@@ -347,6 +350,7 @@ def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     cases: dict[str, list[t.Any]] = {"case": [], "prompt": [], "language": [], "category": [], "words": []}
     scores: dict[str, list[t.Any]] = {"case": [], "model": [], "metric": [], "value": []}
     predictions: dict[str, list[t.Any]] = {"case": [], "model": [], "language": [], "score": [], "label": []}
+    answered: list[tuple[str, str, int, list[str], int]] = []  # case, model, language, vocabulary, grade
     for i in range(n):
         case = f"q{i + 1:04d}"
         category = names[int(rng.integers(len(names)))]
@@ -381,12 +385,79 @@ def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
             predictions["language"].append(language)
             predictions["score"].append(round(float(chance), 4))
             predictions["label"].append(passed)
+            answered.append((case, model, lang, vocabulary, grade))
+    # Drawn after every case: the tables above stay the same rows whatever these add.
+    responses, sources = _answers(rng, answered)
     return {
         "cases": {**cases, "words": np.array(cases["words"], dtype=np.int64)},
         "scores": {**scores, "value": np.array(scores["value"], dtype=np.float64)},
         "predictions": {**predictions, "score": np.array(predictions["score"]),
                         "label": np.array(predictions["label"], dtype=bool)},
+        "responses": {**responses, "run": np.array(responses["run"], dtype=np.int64)},
+        "sources": {**sources, "run": np.array(sources["run"], dtype=np.int64)},
     }
+
+
+#: How the evals dataset's answers read, by grade (0 to 3) and language (English, French).
+_ANSWER_FORMS = {
+    0: ("I couldn't find books on *{a}*. Could you say more about what you're looking for?",
+        "Je n'ai pas trouvé de livres sur *{a}*. Pouvez-vous préciser ?"),
+    1: ("You might try **{t1}**, though it's only loosely about {a}.",
+        "Vous pourriez essayer **{t1}**, même s'il parle peu de {a}."),
+    2: ("**{t1}** is a good match for {a} and {b}.\n\n- {t2}\n- {t3}",
+        "**{t1}** correspond bien à {a} et {b}.\n\n- {t2}\n- {t3}"),
+    3: ("Three picks for {a} and {b}:\n\n1. **{t1}**, the closest match\n2. **{t2}**\n3. **{t3}**",
+        "Trois choix pour {a} et {b} :\n\n1. **{t1}**, le plus proche\n2. **{t2}**\n3. **{t3}**"),
+}
+_RATIONALES = {
+    0: "Doesn't answer: no book is suggested.",
+    1: "One loosely related title; misses the request.",
+    2: "Relevant titles, with little explanation.",
+    3: "Relevant, specific and well ordered.",
+}
+_SOURCE_SITES = ["catalogue.example.org", "reviews.example.com", "library.example.net", "readers.example.org"]
+
+
+def _answers(rng: np.random.Generator,
+             answered: list[tuple[str, str, int, list[str], int]]) -> tuple[_Columns, _Columns]:
+    """Each answer of the evals dataset, over two runs, and the links it cites (#242).
+
+    ``v1``'s answers are the same on both runs; about a third of ``v2``'s change on the second.
+    ``v1`` rarely cites a source, ``v2`` usually does, on example.org-style sites only.
+    """
+    responses: dict[str, list[t.Any]] = {"case": [], "model": [], "run": [], "response": [], "rationale": []}
+    sources: dict[str, list[t.Any]] = {"case": [], "model": [], "run": [], "url": [], "title": []}
+
+    def title() -> str:
+        return f"{_ADJECTIVES[int(rng.integers(len(_ADJECTIVES)))]} {_NOUNS[int(rng.integers(len(_NOUNS)))]}"
+
+    for case, model, lang, vocabulary, grade in answered:
+        first: tuple[str, list[tuple[str, str]]] | None = None
+        for run in (1, 2):
+            if first is not None and (model == "v1" or rng.random() >= 0.35):
+                text, links = first  # the same answer again
+            else:
+                a, b = (vocabulary[int(i)] for i in rng.choice(len(vocabulary), 2, replace=False))
+                text = _ANSWER_FORMS[grade][lang].format(a=a, b=b, t1=title(), t2=title(), t3=title())
+                cites = rng.random() < (0.85 if model == "v2" else 0.15)
+                links = []
+                for _ in range(int(rng.integers(1, 4)) if cites else 0):
+                    site = _SOURCE_SITES[int(rng.integers(len(_SOURCE_SITES)))]
+                    name = title()
+                    links.append((f"https://{site}/{name.lower().replace(' ', '-')}", name))
+            first = first or (text, links)
+            responses["case"].append(case)
+            responses["model"].append(model)
+            responses["run"].append(run)
+            responses["response"].append(text)
+            responses["rationale"].append(_RATIONALES[grade])
+            for url, name in links:
+                sources["case"].append(case)
+                sources["model"].append(model)
+                sources["run"].append(run)
+                sources["url"].append(url)
+                sources["title"].append(name)
+    return responses, sources
 
 
 _TOPICS = ["sports", "finance", "science", "travel", "food", "music"]
@@ -479,7 +550,8 @@ def load(name: str, *, n: int | None = None, seed: int = 0, engine: str = "panda
     Returns:
         A table of that engine; for ``"train_test"``, ``"recsys"`` and ``"evals"``, a
         :class:`Tables` of several (``data.train``, ``data.test``; ``rec.history``,
-        ``rec.recs``, ``rec.catalog``; ``evals.cases``, ``evals.scores``, ``evals.predictions``).
+        ``rec.recs``, ``rec.catalog``; ``evals.cases``, ``evals.scores``, ``evals.predictions``,
+        ``evals.responses``, ``evals.sources``).
 
     Example::
 
