@@ -8,7 +8,7 @@ every machine, so an example you share shows the same report to whoever runs it.
 ```python
 import briefing as bf
 
-bf.datasets.names()     # ['collection_log', 'corpus', 'embeddings', 'recsys', 'sales', 'train_test']
+bf.datasets.names()     # ['collection_log', 'corpus', 'embeddings', 'evals', 'recsys', 'sales', 'train_test']
 
 sales = bf.datasets.load("sales")                       # a pandas DataFrame, 1,000 rows
 sales = bf.datasets.load("sales", n=50_000, seed=1)     # bigger, and other rows of the same shape
@@ -22,7 +22,7 @@ sales = bf.datasets.load("sales", engine="polars")      # or engine="pyarrow"
   `"pyarrow"`, which you install yourself. A missing value is `NaN` in pandas and a
   null in polars and pyarrow.
 
-`"train_test"` and `"recsys"` hold several tables. They come back as a `Tables`, which
+`"train_test"`, `"recsys"` and `"evals"` hold several tables. They come back as a `Tables`, which
 you read by name, as an attribute or a key: `rec.history` or `rec["history"]`.
 
 | Name | What it is | `n` counts (default) | Made for |
@@ -32,6 +32,7 @@ you read by name, as an attribute or a key: `rec.history` or `rec["history"]`.
 | `corpus` | Short comments in two groups, with their tokens | comments (400) | word clouds |
 | `train_test` | Two customer splits with drift | customers (2,000) | comparing datasets |
 | `recsys` | Films, watch history, two models' recommendations | users (200) | inspecting recommendations |
+| `evals` | A library assistant's evaluation: two versions, judged | test cases (240) | evaluating models |
 | `embeddings` | 2D points in six clusters | points (1,500) | embedding maps in `DataDive` |
 
 ## `sales`
@@ -203,6 +204,50 @@ bf.save(
     ),
     "recs.html",
     name="Recommendations",
+)
+```
+
+## `evals`
+
+A synthetic evaluation of two versions of a library assistant, `v1` (the baseline) and
+`v2`, on `n` test queries, in English and French. Every answer gets a retrieval score and a
+judge's grade. Its column names are the ones the evaluation blocks expect.
+
+| Table | One row per | Columns |
+| --- | --- | --- |
+| `cases` | test query | `case` (`q0001`…), `prompt`, and slice columns: `language` (`en` or `fr`), `category`, `words` (the prompt's length) |
+| `scores` | query, model and metric | `case`, `model` (`v1` or `v2`), `metric` (`ndcg@10`, 0 to 1; `grade`, the judge's 0 to 3), `value` |
+| `predictions` | query and model | `case`, `model`, `language`, `score` (a calibrated chance, 0 to 1, that the answer passes) and `label` (the judge's verdict: a grade of 2 or more) |
+
+Planted, for the blocks to find:
+
+- `v2` is better overall, on both metrics;
+- but worse on queries about children's books, which are mostly French and mostly short;
+- `score` is calibrated: of the answers scored about 0.8, about 80 % pass.
+
+The prompts are made of a few template words: no real model output, no real organisation.
+
+```{briefing-example}
+:title: Two versions, and where the newer one does worse
+:height: 420
+
+import briefing as bf
+
+evals = bf.datasets.load("evals")
+ndcg = evals.scores[evals.scores["metric"] == "ndcg@10"].merge(evals.cases, on="case")
+by_category = ndcg.pivot_table(index="category", columns="model", values="value").round(3)
+by_category["v2 − v1"] = (by_category["v2"] - by_category["v1"]).round(3)
+bf.save(
+    bf.Briefing(
+        bf.Group(
+            bf.BigNumber("ndcg@10, v1", round(ndcg[ndcg["model"] == "v1"]["value"].mean(), 3)),
+            bf.BigNumber("ndcg@10, v2", round(ndcg[ndcg["model"] == "v2"]["value"].mean(), 3)),
+            columns=2,
+        ),
+        bf.Table(by_category.sort_values("v2 − v1"), caption="Mean ndcg@10 by category"),
+    ),
+    "evals.html",
+    name="Evaluation",
 )
 ```
 

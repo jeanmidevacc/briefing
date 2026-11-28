@@ -6,7 +6,7 @@ they show off, and are what briefing's own lab examples and tests start from::
 
     import briefing as bf
 
-    bf.datasets.names()                        # ['collection_log', 'corpus', 'embeddings', ...]
+    bf.datasets.names()                        # ['collection_log', 'corpus', 'embeddings', 'evals', ...]
     sales = bf.datasets.load("sales")          # a pandas DataFrame
     sales = bf.datasets.load("sales", n=50_000, seed=1, engine="polars")
     rec = bf.datasets.load("recsys")           # several tables: rec.history, rec.recs, rec.catalog
@@ -313,6 +313,82 @@ def _recsys(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     return {"history": history_columns, "recs": recs_columns, "catalog": catalog}
 
 
+#: The evals dataset's query categories, and words its prompts are made of, in English and French.
+_EVAL_CATEGORIES = {
+    "fiction": (["novels", "thrillers", "mysteries", "sagas", "romance", "classics"],
+                ["romans", "polars", "mysteres", "sagas", "classiques", "nouvelles"]),
+    "children's books": (["picture", "bedtime", "dragons", "rhymes", "animals"],
+                         ["albums", "contes", "dragons", "comptines", "animaux"]),
+    "history": (["war", "empires", "revolutions", "biographies", "ancient", "medieval"],
+                ["guerre", "empires", "revolutions", "biographies", "antiquite", "moyen-age"]),
+    "science": (["physics", "space", "biology", "climate", "mathematics", "evolution"],
+                ["physique", "espace", "biologie", "climat", "mathematiques", "evolution"]),
+    "cooking": (["baking", "vegetarian", "pastry", "quick", "regional", "spices"],
+                ["patisserie", "vegetarien", "desserts", "rapide", "regional", "epices"]),
+}
+_EVAL_OPENERS = (["books about", "recommend", "find", "something on"],
+                 ["livres sur", "conseille", "trouver", "un livre sur"])
+
+
+def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
+    """A library assistant's evaluation: *n* test queries, answered by two versions and judged (#239).
+
+    ``cases``: ``case`` (``q0001``…), ``prompt``, and the slice columns ``language`` (``en`` or
+    ``fr``), ``category`` and ``words`` (the prompt's length). ``scores``: ``case``, ``model``
+    (``v1``, the baseline, or ``v2``), ``metric`` (``ndcg@10`` from 0 to 1, or the judge's
+    ``grade`` from 0 to 3) and ``value``. ``predictions``: ``case``, ``model``, ``language``, a
+    calibrated ``score`` (0 to 1) that the answer passes, and ``label``, the judge's verdict
+    (a grade of 2 or more). Planted: ``v2`` is better overall, but worse on French queries
+    about children's books, which are mostly short.
+    """
+    import numpy as np
+
+    names = list(_EVAL_CATEGORIES)
+    cases: dict[str, list[t.Any]] = {"case": [], "prompt": [], "language": [], "category": [], "words": []}
+    scores: dict[str, list[t.Any]] = {"case": [], "model": [], "metric": [], "value": []}
+    predictions: dict[str, list[t.Any]] = {"case": [], "model": [], "language": [], "score": [], "label": []}
+    for i in range(n):
+        case = f"q{i + 1:04d}"
+        category = names[int(rng.integers(len(names)))]
+        language = "fr" if rng.random() < (0.6 if category == "children's books" else 0.3) else "en"
+        lang = 1 if language == "fr" else 0
+        vocabulary = _EVAL_CATEGORIES[category][lang]
+        short = category == "children's books" and rng.random() < 0.8
+        count = int(rng.integers(1, 3)) if short else int(rng.integers(2, len(vocabulary) + 1))
+        opener = _EVAL_OPENERS[lang][int(rng.integers(len(_EVAL_OPENERS[lang])))]
+        prompt = " ".join([opener, *rng.choice(vocabulary, count, replace=False).tolist()])
+        cases["case"].append(case)
+        cases["prompt"].append(prompt)
+        cases["language"].append(language)
+        cases["category"].append(category)
+        cases["words"].append(len(prompt.split()))
+        quality = rng.normal(0.4, 1.0) - (0.35 if short else 0.0)  # how answerable the query is
+        planted = language == "fr" and category == "children's books"
+        for model, shift in (("v1", 0.0), ("v2", -0.9 if planted else 0.55)):
+            q = quality + shift + rng.normal(0, 0.35)
+            chance = 1 / (1 + np.exp(-q))  # calibrated: the share of such answers that pass
+            passed = bool(rng.random() < chance)
+            better = bool(rng.random() < chance)  # the higher of the two grades on its side of 2
+            grade = (3 if better else 2) if passed else (1 if better else 0)
+            ndcg = float(np.clip(1 / (1 + np.exp(-(q + rng.normal(0, 0.6)))) * 0.95 + rng.uniform(0, 0.05), 0, 1))
+            for metric, value in (("ndcg@10", round(ndcg, 4)), ("grade", float(grade))):
+                scores["case"].append(case)
+                scores["model"].append(model)
+                scores["metric"].append(metric)
+                scores["value"].append(value)
+            predictions["case"].append(case)
+            predictions["model"].append(model)
+            predictions["language"].append(language)
+            predictions["score"].append(round(float(chance), 4))
+            predictions["label"].append(passed)
+    return {
+        "cases": {**cases, "words": np.array(cases["words"], dtype=np.int64)},
+        "scores": {**scores, "value": np.array(scores["value"], dtype=np.float64)},
+        "predictions": {**predictions, "score": np.array(predictions["score"]),
+                        "label": np.array(predictions["label"], dtype=bool)},
+    }
+
+
 _TOPICS = ["sports", "finance", "science", "travel", "food", "music"]
 
 
@@ -358,6 +434,7 @@ _DATASETS: dict[str, _Dataset] = {
     "collection_log": _Dataset(_collection_log, 120, 7, "days"),
     "corpus": _Dataset(_corpus, 400, 2, "comments"),
     "embeddings": _Dataset(_embeddings, 1500, 6, "points"),
+    "evals": _Dataset(_evals, 240, 40, "test cases"),
     "recsys": _Dataset(_recsys, 200, 1, "users"),
     "sales": _Dataset(_sales, 1000, 1, "order lines"),
     "train_test": _Dataset(_train_test, 2000, 10, "customers, train and test together"),
@@ -372,7 +449,7 @@ def names() -> list[str]:
 
     Example::
 
-        bf.datasets.names()   # ['collection_log', 'corpus', 'embeddings', 'recsys', 'sales', 'train_test']
+        bf.datasets.names()   # ['collection_log', 'corpus', 'embeddings', 'evals', 'recsys', 'sales', 'train_test']
     """
     return sorted(_DATASETS)
 
@@ -387,19 +464,22 @@ def load(name: str, *, n: int | None = None, seed: int = 0, engine: str = "panda
     - ``"recsys"``: films, watch history and two models' recommendations, as :class:`Tables`
       (users, 200).
     - ``"embeddings"``: 2D points in six clusters (points, 1,500).
+    - ``"evals"``: a library assistant's evaluation, two versions judged on test queries, as
+      :class:`Tables` (test cases, 240).
 
     The datasets guide lists every column.
 
     Args:
         name: One of :func:`names`.
-        n: How big: lines, days, comments, customers, users or points, as above.
+        n: How big: lines, days, comments, customers, users, points or test cases, as above.
         seed: Another seed gives other rows of the same shape.
         engine: ``"pandas"``, ``"polars"`` or ``"pyarrow"``: the kind of table returned.
             Polars and pyarrow are not installed with briefing.
 
     Returns:
-        A table of that engine; for ``"train_test"`` and ``"recsys"``, a :class:`Tables` of
-        several (``data.train``, ``data.test``; ``rec.history``, ``rec.recs``, ``rec.catalog``).
+        A table of that engine; for ``"train_test"``, ``"recsys"`` and ``"evals"``, a
+        :class:`Tables` of several (``data.train``, ``data.test``; ``rec.history``,
+        ``rec.recs``, ``rec.catalog``; ``evals.cases``, ``evals.scores``, ``evals.predictions``).
 
     Example::
 
@@ -433,7 +513,7 @@ def load(name: str, *, n: int | None = None, seed: int = 0, engine: str = "panda
 
 
 #: The datasets made of several tables, returned as :class:`Tables`.
-_SEVERAL = frozenset({"recsys", "train_test"})
+_SEVERAL = frozenset({"evals", "recsys", "train_test"})
 
 
 def _builder(engine: str) -> Callable[[_Columns], t.Any]:

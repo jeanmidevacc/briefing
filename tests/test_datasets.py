@@ -18,6 +18,9 @@ CHECKSUMS = {
     ("collection_log", "collection_log"): "6710ad8cf4dab10a",
     ("corpus", "corpus"): "d0b0f87a04e214c0",
     ("embeddings", "embeddings"): "83a1d2e6c9be1ef1",
+    ("evals", "cases"): "65f1762905f4b3b4",
+    ("evals", "scores"): "b1c3c5e9528cb30d",
+    ("evals", "predictions"): "d38789d6bd3747c3",
     ("recsys", "history"): "95f75bd5f3835abc",
     ("recsys", "recs"): "392c8fc20b66d236",
     ("recsys", "catalog"): "ff9cefafb1fd04d4",
@@ -37,11 +40,11 @@ def _digest(frame: pd.DataFrame) -> str:
 
 
 def test_names() -> None:
-    assert bf.datasets.names() == ["collection_log", "corpus", "embeddings", "recsys", "sales", "train_test"]
+    assert bf.datasets.names() == ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"]
     assert {name for name, _ in CHECKSUMS} == set(bf.datasets.names())
 
 
-@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "recsys", "sales", "train_test"])
+@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"])
 def test_the_same_name_size_and_seed_give_the_same_rows(name: str) -> None:
     tables = _tables(name)
     assert {(name, table) for table in tables} == {key for key in CHECKSUMS if key[0] == name}
@@ -60,7 +63,7 @@ def _as_pandas(frame: t.Any) -> pd.DataFrame:
 
 
 @pytest.mark.parametrize("engine", ["polars", "pyarrow"])
-@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "recsys", "sales", "train_test"])
+@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"])
 def test_every_engine_gets_the_same_data(name: str, engine: str) -> None:
     pytest.importorskip(engine)
     expected = _tables(name, n=None)
@@ -170,7 +173,7 @@ def test_embeddings_are_six_clusters() -> None:
     assert min(gaps) > spread.max(), "the clusters stand apart"
 
 
-@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "recsys", "sales", "train_test"])
+@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"])
 def test_every_table_makes_a_report(name: str) -> None:
     for frame in _tables(name, n=None).values():
         soup = parse_report(bf.stringify(bf.Briefing(bf.DataTable(frame))))
@@ -186,7 +189,7 @@ def test_every_table_makes_a_report(name: str) -> None:
     ("args", "kwargs", "message"),
     [
         (("tips",), {},
-         r"no dataset 'tips'\. Pass one of collection_log, corpus, embeddings, recsys, sales, train_test"),
+         r"no dataset 'tips'\. Pass one of collection_log, corpus, embeddings, evals, recsys, sales, train_test"),
         (("sales",), {"n": 0}, r"'sales' needs n= as a whole number of order lines, at least 1; got 0"),
         (("sales",), {"n": 2.5}, r"whole number"),
         (("sales",), {"n": True}, r"whole number"),
@@ -204,3 +207,23 @@ def test_a_missing_engine_says_how_to_get_it(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setitem(sys.modules, "polars", None)  # import polars now raises ImportError
     with pytest.raises(bf.BriefingError, match=r"needs polars, which briefing doesn't install: pip install polars"):
         bf.datasets.load("sales", engine="polars")
+
+
+def test_evals_plants_its_patterns() -> None:
+    # The pattern SliceCompare (#241) must find: v2 is better overall, worse on children's books
+    # (mostly French, mostly short); the predictions' score is calibrated against the judge.
+    data = bf.datasets.load("evals")
+    scores = data.scores.merge(data.cases, on="case")
+    ndcg = scores[scores["metric"] == "ndcg@10"].pivot_table(index="case", columns="model", values="value")
+    gap = (ndcg["v2"] - ndcg["v1"]).rename("gap").to_frame().join(data.cases.set_index("case"))
+    assert gap["gap"].mean() > 0.05
+    by_category = gap.groupby("category")["gap"].mean()
+    assert by_category.idxmin() == "children's books" and by_category["children's books"] < 0
+    children = data.cases[data.cases["category"] == "children's books"]
+    assert (children["language"] == "fr").mean() > 0.5 and children["words"].mean() < data.cases["words"].mean()
+    grades = scores[scores["metric"] == "grade"].set_index(["case", "model"])["value"]
+    predictions = data.predictions.set_index(["case", "model"])
+    assert (predictions["label"] == (grades.reindex(predictions.index) >= 2)).all()
+    high, low = predictions[predictions["score"] > 0.8], predictions[predictions["score"] < 0.3]
+    assert high["label"].mean() > 0.75 and low["label"].mean() < 0.35
+    assert set(data.scores["case"]) == set(data.cases["case"]) == set(data.predictions["case"])

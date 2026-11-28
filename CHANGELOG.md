@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `bf.datasets.load("evals")` (#239): a library assistant's evaluation, as `cases`, `scores`
+  and `predictions`, with planted patterns for the evaluation blocks to find: `v2` better
+  overall but worse on children's books, mostly French and short; a calibrated `score`.
+
 ## [0.11.0] - 2026-11-28
 
 ### Added
