@@ -34,6 +34,14 @@ Any block can take a `name`: a stable id such as `"by-region"`. A name is the bl
 the JSON form refers to the block. Titles can change without breaking anything; names
 shouldn't. See {doc}`guides/links`.
 
+## Inputs
+
+An input is a field, such as a slider, a number box or a switch, declared in Python
+(`bf.inputs.Slider("price", 19, 99)`) whose value your own HTML uses in the browser: a
+sentence, a CSS gauge or a script that draws a chart follows it, offline. briefing draws the
+fields and hands their values over; it computes nothing itself. Inputs are experimental. See
+{doc}`guides/inputs`.
+
 ## The theme
 
 One {class}`~briefing.Formatting` styles the whole output: colours, fonts, width. It can

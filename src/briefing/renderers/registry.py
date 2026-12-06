@@ -76,6 +76,10 @@ class IdGen:
         #: The link ids a sender's ``selects=`` names, known before rendering: a DataTable among
         #: them carries its values for the selection to test (#238).
         self.receivers: set[str] = set()
+        #: The report's inputs by name, known before rendering: an HTML block fills its bindings
+        #: from them (#259).
+        self.inputs: dict[str, Block] = {}
+        self._bindings: list[tuple[Block, str]] = []  # (HTML block, the input a binding names)
 
     @property
     def prefix(self) -> str:
@@ -129,6 +133,41 @@ class IdGen:
         for name in names:
             if isinstance(name, str):
                 self.receivers.add(f"{self._link_prefix}{page}/{name}" if page else f"{self._link_prefix}{name}")
+
+    def enlist(self, block: Block) -> None:
+        """Note *block* if it is an input (#259): its name must be unique in the whole report."""
+        if not getattr(block, "is_input", False) or not block.name:
+            return
+        if block.name in self.inputs:
+            raise BriefingError(
+                f"Two inputs are named {block.name!r}. Every HTML block of a report sees every input, by its "
+                "name, so an input's name must be unique in the whole report (or deck); rename one of them."
+            )
+        self.inputs[block.name] = block
+
+    def bind(self, block: Block, name: str) -> None:
+        """Note that *block* (an HTML block) shows the value of the input named *name* (#259)."""
+        self._bindings.append((block, name))
+
+    def unknown_inputs(self) -> list[tuple[Block, str]]:
+        """Each HTML block with a binding that names no input of the report, and what to say."""
+        import difflib
+
+        found = []
+        for block, name in self._bindings:
+            if name in self.inputs:
+                continue
+            known = sorted(self.inputs)
+            close = difflib.get_close_matches(name, known, n=1)
+            if close:
+                hint = f" Did you mean {close[0]!r}?"
+            elif known:
+                hint = f" Its inputs: {', '.join(map(repr, known))}."
+            else:
+                hint = " Add one: bf.inputs.Slider(name, min, max), Number(name)…"
+            found.append((block, f"An HTML block shows data-bf-value={name!r}, but the report has no input "
+                                 f"named {name!r}.{hint}"))
+        return found
 
     def receives(self, block: Block) -> bool:
         """Whether a sender's ``selects=`` names *block* (see :meth:`expect`)."""
@@ -195,10 +234,13 @@ class IdGen:
 
     def check_links(self) -> None:
         """Raise if a name matches an id briefing made up, so every id in the page stays unique,
-        or if a block selects rows in a block that isn't there (#21)."""
+        if a block selects rows in a block that isn't there (#21), or if an HTML block shows an
+        input that isn't there (#259)."""
         for link, clash in self.clashes():
             raise BriefingError(clash_message(link, clash))
         for _, message in self.missing_targets():
+            raise BriefingError(message)
+        for _, message in self.unknown_inputs():
             raise BriefingError(message)
 
 

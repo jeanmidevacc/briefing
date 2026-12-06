@@ -68,7 +68,8 @@ spec_again, data = bf.to_spec(report)  # any report as JSON, and the objects it 
 
 Python reports can be written directly too: each JSON block is the class of the same name
 with the same keyword arguments (`{{"type": "Group", "columns": 2, "blocks": [...]}}` is
-`bf.Group(..., columns=2)`; `lab.X` is `bf.lab.X`), and `bf.validate(report)` checks them.
+`bf.Group(..., columns=2)`; `lab.X` is `bf.lab.X`, `inputs.X` is `bf.inputs.X`), and `bf.validate(report)`
+checks them.
 
 ## The format
 
@@ -164,8 +165,10 @@ def _block(kind: BlockType) -> str:
     if kind.name == "Text":
         lines.append("Needs `text` or `file`.")
     lines.append("")
+    # An input's name is required (its key) and its label is the field's own text: say so (#259).
+    own = kind.name.startswith("inputs.") and not kind.container
     lines += [_option(f) for f in kind.fields
-              if accepted(f) and f.name not in _COMMON and not deprecated(f)]
+              if accepted(f) and (f.name not in _COMMON or own) and not deprecated(f)]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -213,6 +216,51 @@ A slide's options:
 """
 
 
+_INPUTS = r"""
+## Inputs (experimental)
+
+`inputs.Slider`, `inputs.Range`, `inputs.Number`, `inputs.Text`, `inputs.Switch` and `inputs.Choice`
+are fields the reader changes; `inputs.Bar` puts a few in a row. briefing computes nothing from
+them: an `HTML` block anywhere in the report uses their values, by the input's `name`, which
+must be unique in the whole report or deck.
+
+- Text: `<b data-bf-value="price"></b>` shows the value in the input's `format`. Leave the
+  element empty: briefing writes the default value in, and the script keeps it up to date.
+  `data-bf-part="min"` or `"max"` picks a Range's end (without it: `low–high`);
+  `data-bf-format="{:.0f}"` overrides the format; `data-bf-on` / `data-bf-off` name a Switch's
+  states (`on` / `off` by default). A `data-bf-value` that names no input is `unknown-input`.
+- CSS: `var(--price)` (Slider, Number), `var(--band-min)` and `var(--band-max)` (Range),
+  `var(--annual)`, `0` or `1` (Switch), set on the report's root. `var(--price, 49)` gives a
+  value when no script runs.
+- A script: `briefing.inputs.watch(document.currentScript, function (values, changed) {...})`
+  calls the function now and after every change. `values.price` is a number (`null` while a
+  Number is empty), a Range `[low, high]`, a Switch `true` / `false`, a Text or Choice a string;
+  `changed` is the name that changed (`null` the first time). `briefing.inputs.get(element)`
+  gives the values now; `briefing.inputs.format("${:,.0f}", x)` formats as Python does. Put
+  values in the page with `textContent`, never `innerHTML`.
+- `format` is `{}`, or text around `{:[+][,][.N][f|%]}`: `"${:,.0f}"`, `"{:.1%}"`, `"{:+.1f} pt"`.
+
+```json
+{"briefing": 1, "blocks": [
+  {"type": "inputs.Bar", "blocks": [
+    {"type": "inputs.Slider", "name": "price", "min": 19, "max": 99, "value": 49, "format": "${:,.0f}"},
+    {"type": "inputs.Number", "name": "seats", "value": 1200, "step": 50, "format": "{:,.0f}"}
+  ]},
+  {"type": "HTML", "html": @HTML@}
+]}
+```
+"""
+# The example's HTML, kept out of the text above so its lines stay short.
+_EXAMPLE_HTML = (
+    '<p>At <b data-bf-value="price"></b> a seat, <b data-bf-value="seats"></b> seats bring '
+    '<b class="mrr"></b> a month.</p><script>(function () { '
+    "var mrr = document.currentScript.previousElementSibling.querySelector('.mrr'); "
+    "briefing.inputs.watch(document.currentScript, function (v) { "
+    "mrr.textContent = briefing.inputs.format('${:,.0f}', v.price * (v.seats || 0)); }); })();</script>"
+)
+_INPUTS = _INPUTS.replace("@HTML@", json.dumps(_EXAMPLE_HTML))
+
+
 def deprecated(field: Field) -> bool:
     """Whether an option is deprecated (its docs start so): left out, since agents shouldn't use it."""
     return field.description.startswith("*Deprecated")
@@ -225,7 +273,7 @@ def build_reference() -> str:
     blocks = "\n".join(_block(kind) for kind in block_types().values())
     codes = "\n".join(f"- `{code}` ({severity}): {meaning}" for code, (severity, meaning) in CODES.items())
     return (
-        f"{_INTRO}\n## The report's options\n\n{report}\n\n## Blocks\n\n{blocks}\n{_decks()}\n"
+        f"{_INTRO}\n## The report's options\n\n{report}\n\n## Blocks\n\n{blocks}\n{_decks()}{_INPUTS}\n"
         "## Diagnostics\n\n"
         "`validate` lists every problem with a severity, a code, a path (a JSON Pointer such as\n"
         "`/blocks/1/columns`), a message and often a hint. An error means the report can't be built\n"
@@ -258,4 +306,7 @@ with the Python environment this project uses:
 Then write the report as JSON (or Python), check it with `python -m briefing validate
 report.json` (`bf.validate(...)` in Python), fix what it reports, and render it with
 `python -m briefing render report.json -o report.html` (`bf.save(...)` in Python).
+
+For sliders, numbers or switches that your own `HTML` blocks follow, read the reference's
+"Inputs" section: it gives the HTML side (`data-bf-value`, CSS variables, `briefing.inputs.watch`).
 """

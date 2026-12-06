@@ -39,7 +39,8 @@ three outputs.
 
 - **Get started:** install, a first report, how briefing works, a report project.
 - **Blocks:** every block, shared by the three outputs: text and numbers, tables, charts,
-  images and files, banners, layout, links, and the lab's custom views.
+  images and files, banners, layout, links, inputs for your own HTML, and the lab's custom
+  views.
 - **Reports:** saving, the header and footer, size, printing and PDF, embedding, comparing runs.
 - **Slide decks** and **email digests:** each output's own guide.
 - **Ways to write it:** Markdown-first reports, notebooks, JSON, and coding agents.
@@ -69,6 +70,7 @@ guides/assets
 guides/banner
 guides/layout
 guides/links
+guides/inputs
 guides/lab
 ```
 
@@ -138,6 +140,7 @@ api/layout
 api/formatting
 api/output
 api/json
+api/inputs
 api/lab
 api/datasets
 ```

@@ -80,12 +80,15 @@ def test_example_is_deterministic(example_id: str, tmp_path_factory: pytest.Temp
 def _public_blocks() -> list[str]:
     names = [f"bf.{n}" for n in bf.__all__ if inspect.isclass(getattr(bf, n)) and issubclass(getattr(bf, n), Block)]
     names += [f"lab.{n}" for n in bf.lab.__all__ if issubclass(getattr(bf.lab, n), Block)]
+    names += [f"inputs.{n}" for n in bf.inputs.__all__ if n != "Input"]  # #259
     return [n for n in names if n != "bf.Block"]
 
 
 @pytest.mark.parametrize("name", _public_blocks())
 def test_every_block_has_a_live_example(name: str) -> None:
-    call = name.split(".", 1)[1] + "("
+    # bf.inputs.Text is not bf.Text: an input needs its module in the call.
+    call = name if name.startswith("inputs.") else name.split(".", 1)[1]
+    call += "("
     assert any(f".{call}" in ex.code for ex in EXAMPLES), f"no briefing-example in docs/ uses {name}"
 
 
@@ -101,6 +104,13 @@ def test_find_examples_reads_options_and_code(tmp_path: Path) -> None:
         ("page.md:3", {"height": "300"}, "x = 1\n"),
         ("page.md:9", {}, "y = 2\n"),
     ]
+
+
+def test_run_example_lets_the_experimental_warning_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Guides say so in an admonition; the warning comes once per session, so it would stop only the first example.
+    monkeypatch.setattr("briefing._experimental._warned", set())
+    code = 'import briefing as bf\nbf.save(bf.inputs.Switch("on"), "on.html", name="On")\n'
+    assert gallery.run_example(code, tmp_path).name == "on.html"
 
 
 def test_run_example_returns_the_saved_report(tmp_path: Path) -> None:

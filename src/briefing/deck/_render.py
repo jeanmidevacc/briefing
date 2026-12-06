@@ -25,6 +25,7 @@ from briefing.renderers.html import (
     _load_static,
     block_scripts,
     footer_text,
+    inputs_in_head,
     render_block,
     with_block_styles,
 )
@@ -142,7 +143,9 @@ def render_deck(
     fmt = formatting or Formatting()
     tree = Briefing(*deck.slides)
     libraries = scan_for_plots(tree)
-    scripts = [_JS, *block_scripts(tree), _DECK_JS, "briefing.init(document);"]
+    extra = block_scripts(tree)
+    inputs = inputs_in_head(extra)  # scripts in the slides' HTML call briefing.inputs while the page loads (#259)
+    scripts = [_JS, *extra, _DECK_JS, "briefing.init(document);"]
     idgen = IdGen(weigh=parts is not None)
     slides = render_slides(deck, idgen)
     if parts is not None:
@@ -156,7 +159,7 @@ def render_deck(
     return _jinja_env.get_template("deck.html.j2").render(
         deck_name=_html.escape(name),
         css=f"{with_block_styles(_CSS, tree)}\n{_DECK_CSS}\n{fmt.to_css_vars()}",
-        head_scripts=get_runtime_scripts(libraries),
+        head_scripts=get_runtime_scripts(libraries) + inputs,
         slides_html=slides,
         version=__version__,
         width=WIDTH,

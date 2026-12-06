@@ -137,6 +137,9 @@ Sending stays yours: `message` is a standard `EmailMessage` for SMTP, the Gmail 
 - **Lab blocks** for custom, interactive views: `DataProfile`, `DataCompare`, `DataDive`,
   `RecInspector`, `Threshold`, `SliceCompare`, `ResponseCompare`,
   `RankTracker`, `CalendarHeatmap`, `TimeHeatmap`.
+- **Inputs for your own HTML** (experimental): `bf.inputs.Slider("price", 19, 99)`, `Number`,
+  `Switch`, `Choice`… declared in Python; a `bf.HTML` sentence, CSS gauge or script-drawn chart
+  follows them in the browser, offline.
 - **Embeds:** `bf.stringify(block, full_html=False)` gives one self-contained `<div>` for a docs
   site, a notebook or a wiki, like Plotly's `to_html(full_html=False)`.
 - **What changed since last time:** `bf.diff("yesterday.json", report)` is a report of the numbers,

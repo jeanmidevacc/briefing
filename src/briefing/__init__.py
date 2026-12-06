@@ -27,7 +27,7 @@ from pathlib import Path
 # ── lab: custom-visualisation blocks (briefing.lab.DataProfile / .DataDive) ───
 # Same wheel; importing it registers its renderers. `briefing[lab]` only adds
 # the pandas dependency those blocks need at render time.
-from briefing import color, datasets, deck, email, fmt, lab
+from briefing import color, datasets, deck, email, fmt, inputs, lab
 from briefing._error import BriefingError
 from briefing._experimental import ExperimentalWarning
 from briefing._markdown_first import from_markdown
@@ -279,6 +279,8 @@ __all__: list[str] = [
     "Table",
     # custom-visualisation subpackage (bf.lab.DataProfile / bf.lab.DataDive)
     "lab",
+    # inputs the report's own HTML uses (bf.inputs.Slider…), experimental (#259)
+    "inputs",
     # formatting
     "Formatting",
     "Legend",

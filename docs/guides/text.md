@@ -90,6 +90,9 @@ bf.save(report, "code.html", name="Code and formulas")
 `bf.HTML` is inserted as-is and is not sanitised: any `<script>` in it runs. Only
 pass HTML you trust.
 
+To make your HTML follow a slider, a number or a switch the reader sets, see
+{doc}`inputs`.
+
 ## KPIs with `BigNumber`
 
 `is_upward_change` sets the arrow and `is_positive_intent` sets the colour, so

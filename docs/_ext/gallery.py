@@ -97,6 +97,9 @@ def run_example(code: str, workdir: Path, *, where: str = "<example>") -> Path:
             raise ExampleError(f"{where} raised {type(exc).__name__}: {exc}") from exc
         finally:
             _close_figures()
+    # An experimental feature's guide says so in an admonition; its warning, given once per
+    # session, would stop only whichever example happens to run first.
+    caught = [w for w in caught if w.category.__name__ != "ExperimentalWarning"]
     if caught:
         first = caught[0]
         raise ExampleError(f"{where} warned ({first.category.__name__}): {first.message}")

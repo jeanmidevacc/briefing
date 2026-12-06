@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="generator" content="briefing {version}" />
+  <title>Contract report</title>
+  <style>
+/* golden: static/report.css sha256 2ae7647884cf */
+/* golden: static/inputs.css sha256 f8f4510ff79c */
+:root {
+  --bf-bg:         #ffffff;
+  --bf-bg-rgb:     255, 255, 255;
+  --bf-accent:     #4F46E5;
+  --bf-font:       system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Liberation Sans', Arial, sans-serif;
+  --bf-max-width:  75rem;
+  --bf-text-align: left;
+  --bf-text:       #111827;
+  --bf-muted:      #6b7280;
+  --bf-border:     #e5e7eb;
+  --bf-surface:    #f9fafb;
+  --bf-up:         #16a34a;
+  --bf-down:       #dc2626;
+  --bf-radius:     0.5rem;
+}
+
+  </style>
+  <script>/* golden: static/inputs.js sha256 4699c7ef3c39 */</script>
+</head>
+<body>
+  <div class="bf-report">
+    
+    <header class="bf-report__header">
+      <span class="bf-report__title">Contract report</span>
+      <time class="bf-report__date" datetime="2024-01-02T03:04:00+00:00">2024-01-02 03:04 UTC</time>
+    </header>
+    
+    <main class="bf-report__body">
+      <div class="bf-blocks"><div class="bf-block bf-inputs-bar bf-inputs-bar--sticky"><div id="price" data-bf-link class="bf-block bf-input bf-input--slider" data-bf-input="price" data-bf-kind="slider" data-bf-format="${:,.0f}"><div class="bf-input__head"><label class="bf-input__label" for="in-1">Price per seat</label><output class="bf-input__value" for="in-1" data-bf-value="price">$49</output></div><input class="bf-input__field" id="in-1" type="range" min="19" max="99" step="1" value="49"></div><div id="band" data-bf-link class="bf-block bf-input bf-input--range" data-bf-input="band" data-bf-kind="range" data-bf-format="${:,.0f}"><div class="bf-input__head"><span class="bf-input__label" id="in-2">band</span><span class="bf-input__value"><output data-bf-value="band" data-bf-part="min">$35</output>–<output data-bf-value="band" data-bf-part="max">$65</output></span></div><div class="bf-input__range" role="group" aria-labelledby="in-2" style="--bf-low: 35.0000%; --bf-high: 65.0000%"><input class="bf-input__field" type="range" aria-label="band, from" data-bf-end="min" min="0" max="100" step="5" value="35"><input class="bf-input__field" type="range" aria-label="band, to" data-bf-end="max" min="0" max="100" step="5" value="65"></div></div><div id="seats" data-bf-link class="bf-block bf-input bf-input--number" data-bf-input="seats" data-bf-kind="number" data-bf-format="{:,.0f}"><label class="bf-input__label" for="in-3">seats</label><input class="bf-input__field" id="in-3" type="number" inputmode="decimal" min="0" step="50" value="1200"></div></div>
+<div id="scenario" data-bf-link class="bf-block bf-input bf-input--text" data-bf-input="scenario" data-bf-kind="text"><label class="bf-input__label" for="in-4">scenario</label><input class="bf-input__field" id="in-4" type="text" value="Base case" placeholder="A name"></div>
+<div id="annual" data-bf-link class="bf-block bf-input bf-input--switch" data-bf-input="annual" data-bf-kind="switch"><input class="bf-input__field" id="in-5" type="checkbox" role="switch" checked><label class="bf-input__label" for="in-5">Annual billing</label></div>
+<div id="region" data-bf-link class="bf-block bf-input bf-input--choice" data-bf-input="region" data-bf-kind="choice"><label class="bf-input__label" for="in-6">region</label><select class="bf-input__field" id="in-6"><option value="EMEA">EMEA</option><option value="APAC" selected>APAC</option><option value="AMER">AMER</option></select></div>
+<div class="bf-block bf-html"><p><b data-bf-value="scenario">Base case</b>: <b data-bf-value="price">$49</b> a seat in
+<b data-bf-value="region">APAC</b>, against <b data-bf-value="band">$35–$65</b> (<i data-bf-value="band" data-bf-part="max">$65</i>
+at most), billed <b data-bf-value="annual" data-bf-on="yearly" data-bf-off="monthly">yearly</b>,
+<span data-bf-value="seats" data-bf-format="{:.1f} seats">1200.0 seats</span>.</p>
+<div class="gauge" style="width: calc(var(--price, 49) * 1%); height: 6px; background: var(--bf-accent)"></div>
+<p class="total"></p>
+<script>
+(function () {
+  var total = document.currentScript.previousElementSibling;
+  briefing.inputs.watch(document.currentScript, function (v) {
+    total.textContent = briefing.inputs.format("${:,.0f} a month", v.price * (v.seats || 0));
+  });
+})();
+</script></div></div>
+    </main>
+    <footer class="bf-report__footer">Made with briefing {version}</footer>
+  </div>
+  <script>/* golden: static/report.js sha256 a47017668761 */
+briefing.init(document);</script>
+</body>
+</html>

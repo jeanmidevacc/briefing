@@ -10,6 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `bf.inputs` (#259, experimental): fields declared in Python whose values your own `bf.HTML`
+  uses in the browser, offline. `Slider`, `Range`, `Number`, `Text`, `Switch` and `Choice`,
+  laid out in a row by `Bar` (`sticky=True` keeps it at the top). The HTML uses them three
+  ways: `<b data-bf-value="price"></b>` shows a value in the input's `format` (Python writes
+  the starting value in, so the file reads right before any script runs and in a PDF); CSS
+  variables such as `var(--price)`; and `briefing.inputs.watch(element, fn)` for a script.
+  `format` takes the part of Python's format specification the browser repeats exactly (`{}`,
+  or text around `{:[+][,][.N][f|%]}`). An input reaches the whole report or deck, or one
+  embedded fragment. Names are unique across the report. They have a JSON form (`inputs.Slider`…),
+  and `bf.validate` gains the `unknown-input` code for a binding that names no input. See the
+  new Inputs guide.
+
+### Changed
+
+- `report.js` adopts parts registered before it loads, so a script in the `<head>` can register
+  one (#259). Reports without inputs are otherwise unchanged.
+
 ## [0.14.0] - 2026-11-28
 
 ### Added
