@@ -37,7 +37,8 @@ spec_again, data = bf.to_spec(report)  # any report as JSON, and the objects it 
 
 Python reports can be written directly too: each JSON block is the class of the same name
 with the same keyword arguments (`{"type": "Group", "columns": 2, "blocks": [...]}` is
-`bf.Group(..., columns=2)`; `lab.X` is `bf.lab.X`), and `bf.validate(report)` checks them.
+`bf.Group(..., columns=2)`; `lab.X` is `bf.lab.X`, `inputs.X` is `bf.inputs.X`), and `bf.validate(report)`
+checks them.
 
 ## The format
 
@@ -245,6 +246,75 @@ Raw HTML fragment block.
 
 - `html` (required): text. The HTML fragment, inserted as-is.
 
+### inputs.Bar
+
+A row of inputs: they wrap onto more lines when the page is narrow.
+Holds `"blocks"`, a list of blocks (at least one).
+
+- `sticky`: true or false, default `false`. Keep the bar at the top of the window while the page scrolls under it.
+
+### inputs.Slider
+
+A slider: a number between `min` and `max`, in steps.
+
+- `name` (required): a name (a letter, then letters, digits, _ or -). The input's key, which HTML uses (`data-bf-value="price"`, `var(--price)`). Unique in the report; it can't start with `bf-`.
+- `min` (required): a number. The smallest value.
+- `max` (required): a number. The largest value.
+- `step`: a number, default `1`. How far one move goes: the value is always `min` plus a whole number of steps.
+- `value`: a number. Where it starts: `min` when left out.
+- `format`: text. How the value shows: `"{}"`, or text around `{:[+][,][.N][f|%]}` such as `"${:,.0f}"`, `"{:.1%}"` or `"{:+.1f} pt"`. The browser shows it exactly as Python does.
+- `label`: text. The text next to the field; the name when left out.
+
+### inputs.Range
+
+Two sliders on one track: a low and a high value between `min` and `max`.
+
+- `name` (required): a name (a letter, then letters, digits, _ or -). The input's key, which HTML uses (`data-bf-value="band"`, `var(--band-min)`). Unique in the report; it can't start with `bf-`.
+- `min` (required): a number. The smallest value.
+- `max` (required): a number. The largest value.
+- `step`: a number, default `1`. How far one move goes: each end is always `min` plus a whole number of steps.
+- `value`: a list of 2 numbers. Where the ends start, `(low, high)`: `(min, max)` when left out.
+- `format`: text. How the ends show: `"{}"`, or text around `{:[+][,][.N][f|%]}` such as `"${:,.0f}"`. The browser shows them exactly as Python does.
+- `label`: text. The text next to the field; the name when left out.
+
+### inputs.Number
+
+A field to type a number in.
+
+- `name` (required): a name (a letter, then letters, digits, _ or -). The input's key, which HTML uses (`data-bf-value="seats"`, `var(--seats)`). Unique in the report; it can't start with `bf-`.
+- `value`: a number, default `0`. The number it starts with.
+- `min`: a number. The smallest value it takes, if any.
+- `max`: a number. The largest value it takes, if any.
+- `step`: a number. How far its arrows move it; any number can be typed when left out.
+- `format`: text. How the value shows in text: `"{}"`, or text around `{:[+][,][.N][f|%]}` such as `"{:,.0f}"`. The browser shows it exactly as Python does.
+- `label`: text. The text next to the field; the name when left out.
+
+### inputs.Text
+
+A field to type text in.
+
+- `name` (required): a name (a letter, then letters, digits, _ or -). The input's key, which HTML uses (`data-bf-value="scenario"`). Unique in the report; it can't start with `bf-`.
+- `value`: text, default `""`. The text it starts with.
+- `placeholder`: text. A hint shown while the field is empty.
+- `label`: text. The text next to the field; the name when left out.
+
+### inputs.Switch
+
+An on/off switch.
+
+- `name` (required): a name (a letter, then letters, digits, _ or -). The input's key, which HTML uses (`data-bf-value="annual"`, `var(--annual)`). Unique in the report; it can't start with `bf-`.
+- `value`: true or false, default `false`. Whether it starts on.
+- `label`: text. The text next to the switch; the name when left out.
+
+### inputs.Choice
+
+A dropdown: one of a few options.
+
+- `name` (required): a name (a letter, then letters, digits, _ or -). The input's key, which HTML uses (`data-bf-value="region"`). Unique in the report; it can't start with `bf-`.
+- `options` (required): a list of texts. The options, as the dropdown lists them: texts, each once.
+- `value`: text. The option it starts on: the first when left out.
+- `label`: text. The text next to the dropdown; the name when left out.
+
 ### lab.DataProfile
 
 Per-column statistical profiling block.
@@ -409,6 +479,39 @@ A slide's options:
 - `title`: text. The slide's heading, with inline Markdown as in captions.
 - `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
 
+## Inputs (experimental)
+
+`inputs.Slider`, `inputs.Range`, `inputs.Number`, `inputs.Text`, `inputs.Switch` and `inputs.Choice`
+are fields the reader changes; `inputs.Bar` puts a few in a row. briefing computes nothing from
+them: an `HTML` block anywhere in the report uses their values, by the input's `name`, which
+must be unique in the whole report or deck.
+
+- Text: `<b data-bf-value="price"></b>` shows the value in the input's `format`. Leave the
+  element empty: briefing writes the default value in, and the script keeps it up to date.
+  `data-bf-part="min"` or `"max"` picks a Range's end (without it: `low–high`);
+  `data-bf-format="{:.0f}"` overrides the format; `data-bf-on` / `data-bf-off` name a Switch's
+  states (`on` / `off` by default). A `data-bf-value` that names no input is `unknown-input`.
+- CSS: `var(--price)` (Slider, Number), `var(--band-min)` and `var(--band-max)` (Range),
+  `var(--annual)`, `0` or `1` (Switch), set on the report's root. `var(--price, 49)` gives a
+  value when no script runs.
+- A script: `briefing.inputs.watch(document.currentScript, function (values, changed) {...})`
+  calls the function now and after every change. `values.price` is a number (`null` while a
+  Number is empty), a Range `[low, high]`, a Switch `true` / `false`, a Text or Choice a string;
+  `changed` is the name that changed (`null` the first time). `briefing.inputs.get(element)`
+  gives the values now; `briefing.inputs.format("${:,.0f}", x)` formats as Python does. Put
+  values in the page with `textContent`, never `innerHTML`.
+- `format` is `{}`, or text around `{:[+][,][.N][f|%]}`: `"${:,.0f}"`, `"{:.1%}"`, `"{:+.1f} pt"`.
+
+```json
+{"briefing": 1, "blocks": [
+  {"type": "inputs.Bar", "blocks": [
+    {"type": "inputs.Slider", "name": "price", "min": 19, "max": 99, "value": 49, "format": "${:,.0f}"},
+    {"type": "inputs.Number", "name": "seats", "value": 1200, "step": 50, "format": "{:,.0f}"}
+  ]},
+  {"type": "HTML", "html": "<p>At <b data-bf-value=\"price\"></b> a seat, <b data-bf-value=\"seats\"></b> seats bring <b class=\"mrr\"></b> a month.</p><script>(function () { var mrr = document.currentScript.previousElementSibling.querySelector('.mrr'); briefing.inputs.watch(document.currentScript, function (v) { mrr.textContent = briefing.inputs.format('${:,.0f}', v.price * (v.seats || 0)); }); })();</script>"}
+]}
+```
+
 ## Diagnostics
 
 `validate` lists every problem with a severity, a code, a path (a JSON Pointer such as
@@ -435,6 +538,7 @@ or rendered; a warning means it renders but is worth a look.
 - `duplicate-name` (error): A name (or a heading's {#name}) used twice in one page.
 - `name-clash` (error): A name that matches an id briefing makes up, such as sel-1.
 - `unknown-target` (error): selects= names no DataDive in the block's page.
+- `unknown-input` (error): An HTML block's data-bf-value names no input of the report (bf.inputs).
 - `render-error` (error): A block fails to render, or a Plot can't draw its figure.
 - `too-deep` (error): Blocks nested too deeply to check.
 - `internal-error` (error): A bug in briefing itself; please report it.

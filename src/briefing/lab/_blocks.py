@@ -1066,7 +1066,7 @@ def _check_day(day: t.Any, role: str) -> str | None:
         raise BriefingError(f"CalendarHeatmap: {role} must be a date such as '2026-05-19', not {day!r}.") from exc
     if pd.isna(stamp):
         raise BriefingError(f"CalendarHeatmap: {role} must be a date such as '2026-05-19', not {day!r}.")
-    return stamp.date().isoformat()
+    return str(stamp.date().isoformat())  # pandas-stubs 3.1.2 types it as Any
 
 
 def _within_span(block: CalendarHeatmap) -> pd.DataFrame:

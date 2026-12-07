@@ -26,6 +26,8 @@ from briefing.blocks.banner import Banner
 from briefing.blocks.base import _NAME_RE, Block, ContainerBlock
 from briefing.blocks.chips import Chips
 from briefing.blocks.files import Attachment, Image
+from briefing.blocks.inputs import Bar, Choice, Number, Range, Slider, Switch
+from briefing.blocks.inputs import Text as TextInput
 from briefing.blocks.layout import Briefing, Card, Group, Page, Select, TabStyle, Toggle
 from briefing.blocks.text import HTML, Alert, BigNumber, Code, Formula, Text
 from briefing.deck._blocks import Deck, Slide
@@ -47,7 +49,7 @@ from briefing.lab._blocks import (
 #: when JSON written for an older version would stop working.
 FORMAT_VERSION = 1
 
-#: Block types in the order the schema lists them; ``lab.`` blocks are named with their prefix.
+#: Block types in the order the schema lists them; ``inputs.`` and ``lab.`` blocks are named with their prefix.
 _TYPES: tuple[tuple[str, type[Block]], ...] = (
     ("Text", Text),
     ("Group", Group),
@@ -68,6 +70,13 @@ _TYPES: tuple[tuple[str, type[Block]], ...] = (
     ("Code", Code),
     ("Formula", Formula),
     ("HTML", HTML),
+    ("inputs.Bar", Bar),
+    ("inputs.Slider", Slider),
+    ("inputs.Range", Range),
+    ("inputs.Number", Number),
+    ("inputs.Text", TextInput),
+    ("inputs.Switch", Switch),
+    ("inputs.Choice", Choice),
     ("lab.DataProfile", DataProfile),
     ("lab.DataCompare", DataCompare),
     ("lab.DataDive", DataDive),
@@ -262,8 +271,8 @@ def _block_type(name: str, cls: type[Block] | type[Deck]) -> BlockType:
         key = (name, param.name)
         if key in _OVERRIDES:
             schema = _OVERRIDES[key]
-        elif param.name == "name":
-            schema = {"anyOf": [_ref("name"), {"type": "null"}]}
+        elif param.name == "name":  # an input's name is its key: required (#259)
+            schema = _ref("name") if param.default is param.empty else {"anyOf": [_ref("name"), {"type": "null"}]}
         else:
             schema = _to_schema(hints[param.name], _CHOICES.get(key))
         fields.append(Field(

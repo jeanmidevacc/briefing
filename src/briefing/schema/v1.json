@@ -69,6 +69,27 @@
           "$ref": "#/$defs/HTML"
         },
         {
+          "$ref": "#/$defs/inputs.Bar"
+        },
+        {
+          "$ref": "#/$defs/inputs.Slider"
+        },
+        {
+          "$ref": "#/$defs/inputs.Range"
+        },
+        {
+          "$ref": "#/$defs/inputs.Number"
+        },
+        {
+          "$ref": "#/$defs/inputs.Text"
+        },
+        {
+          "$ref": "#/$defs/inputs.Switch"
+        },
+        {
+          "$ref": "#/$defs/inputs.Choice"
+        },
+        {
           "$ref": "#/$defs/lab.DataProfile"
         },
         {
@@ -1920,6 +1941,593 @@
       "required": [
         "type",
         "html"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Bar": {
+      "description": "A row of inputs: they wrap onto more lines when the page is narrow.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Bar"
+        },
+        "sticky": {
+          "description": "Keep the bar at the top of the window while the page scrolls under it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": false
+        },
+        "name": {
+          "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Tab or dropdown label when the block is inside a `Select`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "blocks": {
+          "description": "The child blocks, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "blocks"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Slider": {
+      "description": "A slider: a number between `min` and `max`, in steps.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Slider"
+        },
+        "name": {
+          "description": "The input's key, which HTML uses (`data-bf-value=\"price\"`, `var(--price)`). Unique in the report; it can't start with `bf-`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "min": {
+          "description": "The smallest value.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "max": {
+          "description": "The largest value.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "step": {
+          "description": "How far one move goes: the value is always `min` plus a whole number of steps.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": 1
+        },
+        "value": {
+          "description": "Where it starts: `min` when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "format": {
+          "description": "How the value shows: `\"{}\"`, or text around `{:[+][,][.N][f|%]}` such as `\"${:,.0f}\"`, `\"{:.1%}\"` or `\"{:+.1f} pt\"`. The browser shows it exactly as Python does.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "The text next to the field; the name when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "min",
+        "max"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Range": {
+      "description": "Two sliders on one track: a low and a high value between `min` and `max`.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Range"
+        },
+        "name": {
+          "description": "The input's key, which HTML uses (`data-bf-value=\"band\"`, `var(--band-min)`). Unique in the report; it can't start with `bf-`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "min": {
+          "description": "The smallest value.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "max": {
+          "description": "The largest value.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "step": {
+          "description": "How far one move goes: each end is always `min` plus a whole number of steps.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": 1
+        },
+        "value": {
+          "description": "Where the ends start, `(low, high)`: `(min, max)` when left out.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "format": {
+          "description": "How the ends show: `\"{}\"`, or text around `{:[+][,][.N][f|%]}` such as `\"${:,.0f}\"`. The browser shows them exactly as Python does.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "The text next to the field; the name when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "min",
+        "max"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Number": {
+      "description": "A field to type a number in.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Number"
+        },
+        "name": {
+          "description": "The input's key, which HTML uses (`data-bf-value=\"seats\"`, `var(--seats)`). Unique in the report; it can't start with `bf-`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "value": {
+          "description": "The number it starts with.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": 0
+        },
+        "min": {
+          "description": "The smallest value it takes, if any.",
+          "anyOf": [
+            {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "max": {
+          "description": "The largest value it takes, if any.",
+          "anyOf": [
+            {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "step": {
+          "description": "How far its arrows move it; any number can be typed when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "format": {
+          "description": "How the value shows in text: `\"{}\"`, or text around `{:[+][,][.N][f|%]}` such as `\"{:,.0f}\"`. The browser shows it exactly as Python does.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "The text next to the field; the name when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Text": {
+      "description": "A field to type text in.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Text"
+        },
+        "name": {
+          "description": "The input's key, which HTML uses (`data-bf-value=\"scenario\"`). Unique in the report; it can't start with `bf-`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "value": {
+          "description": "The text it starts with.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": ""
+        },
+        "placeholder": {
+          "description": "A hint shown while the field is empty.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "The text next to the field; the name when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Switch": {
+      "description": "An on/off switch.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Switch"
+        },
+        "name": {
+          "description": "The input's key, which HTML uses (`data-bf-value=\"annual\"`, `var(--annual)`). Unique in the report; it can't start with `bf-`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "value": {
+          "description": "Whether it starts on.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": false
+        },
+        "label": {
+          "description": "The text next to the switch; the name when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "inputs.Choice": {
+      "description": "A dropdown: one of a few options.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "inputs.Choice"
+        },
+        "name": {
+          "description": "The input's key, which HTML uses (`data-bf-value=\"region\"`). Unique in the report; it can't start with `bf-`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "options": {
+          "description": "The options, as the dropdown lists them: texts, each once.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "value": {
+          "description": "The option it starts on: the first when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "The text next to the dropdown; the name when left out.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "options"
       ],
       "additionalProperties": false
     },

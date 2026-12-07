@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from briefing._error import BriefingError
+from briefing._experimental import ExperimentalWarning
 from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.chips import Chip
 from briefing.blocks.header import Header
@@ -579,6 +580,8 @@ class Reader:
                 message = str(warning.message)
                 if cls is Select and message.startswith("Select has"):
                     continue  # reported as too-few-panels
+                if issubclass(warning.category, ExperimentalWarning):
+                    continue  # about briefing, not the JSON; and given once per session, so validate would vary
                 code = "deprecated" if issubclass(warning.category, DeprecationWarning) else "block-warning"
                 self._add("warning", code, path, message)
         if block is not None:

@@ -15,7 +15,7 @@ installed package instead, at the installed version:
 
 | Command | What it does |
 | --- | --- |
-| `python -m briefing reference` | Prints the reference for agents: the format, every block and option with its type, default and description, the diagnostic codes and a complete example. |
+| `python -m briefing reference` | Prints the reference for agents: the format, every block and option with its type, default and description, how `HTML` uses inputs ({doc}`inputs`), the diagnostic codes and a complete example. |
 | `python -m briefing validate report.json` | Lists the problems in a report's JSON, one per line (`--json`: as a JSON list), and exits with status 1 when there is an error. |
 | `python -m briefing render report.json -o report.html --name "Q1"` | Builds the report and saves it. |
 | `python -m briefing skill --install` | Writes a Claude Code skill to `.claude/skills/briefing/SKILL.md` in the current project. It tells Claude to read the reference before writing briefing code. |

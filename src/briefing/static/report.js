@@ -10,8 +10,11 @@
   // their root only, add page-wide listeners only through runtime.on, and do their print
   // work through runtime.onPrint, which the runtime calls on beforeprint and afterprint.
 
-  if (!window.briefing) {
-    window.briefing = (function () {
+  // A script inlined before this one (inputs.js sits in the <head>, #259) may have made
+  // window.briefing already, with the part it couldn't register yet in briefing.queued: the
+  // runtime takes that object over and registers those parts.
+  if (!window.briefing || !window.briefing.register) {
+    window.briefing = (function (briefing) {
       var parts = [], roots = [], registered = {}, printHooks = [], printing = false;
 
       function on(target, type, handler, capture) { target.addEventListener(type, handler, !!capture); }
@@ -32,23 +35,24 @@
         onPrint: function (before, after) { printHooks.push({ before: before, after: after }); }
       };
 
-      return {
-        register: function (name, make) {
-          if (registered[name]) return;  // the same script, inlined again by another output
-          registered[name] = true;
-          var setup = make(runtime);
-          parts.push(setup);
-          roots.forEach(function (root) { setup(root); });  // roots initialized before it came
-        },
-        init: function (root) {
-          var flag = root.documentElement || root;  // a document is flagged on its <html>
-          if (flag.hasAttribute('data-bf-ready')) return;
-          flag.setAttribute('data-bf-ready', '');
-          roots.push(root);
-          parts.forEach(function (setup) { setup(root); });
-        }
+      briefing.register = function (name, make) {
+        if (registered[name]) return;  // the same script, inlined again by another output
+        registered[name] = true;
+        var setup = make(runtime);
+        parts.push(setup);
+        roots.forEach(function (root) { setup(root); });  // roots initialized before it came
       };
-    })();
+      briefing.init = function (root) {
+        var flag = root.documentElement || root;  // a document is flagged on its <html>
+        if (flag.hasAttribute('data-bf-ready')) return;
+        flag.setAttribute('data-bf-ready', '');
+        roots.push(root);
+        parts.forEach(function (setup) { setup(root); });
+      };
+      (briefing.queued || []).forEach(function (part) { briefing.register(part[0], part[1]); });
+      briefing.queued = [];
+      return briefing;
+    })(window.briefing || {});
   }
 
   // Plotly sizes a chart when it draws it; one drawn while hidden keeps the 700 px

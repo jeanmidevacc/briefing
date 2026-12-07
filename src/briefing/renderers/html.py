@@ -37,6 +37,7 @@ from briefing.blocks.banner import Banner
 from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.chips import Chip, Chips
 from briefing.blocks.files import Attachment, Image
+from briefing.blocks.inputs import Bar
 from briefing.blocks.layout import Briefing, Card, Group, Select, SelectType, Toggle, VAlign
 from briefing.blocks.text import HTML, Alert, BigNumber, Code, Formula, Text
 from briefing.renderers.copy_embed import RUNTIME_GLOBALS, embed_label, sections
@@ -44,6 +45,7 @@ from briefing.renderers.formatting import Formatting
 from briefing.renderers.formula import latex_to_mathml
 from briefing.renderers.header import render_header
 from briefing.renderers.inline import inline_markdown, inline_plain
+from briefing.renderers.inputs import INPUTS_CSS, INPUTS_JS, fill_bindings
 from briefing.renderers.links import claim_links
 from briefing.renderers.markup import close_open_markup
 from briefing.renderers.normalize import normalize
@@ -64,6 +66,7 @@ from briefing.renderers.registry import (
     iter_blocks,
     lookup_renderer,
     optional_assets_for,
+    register_renderer,
     renderer_for,
 )
 from briefing.renderers.size import RUNTIME_NAMES, Part, block_parts, format_size
@@ -258,8 +261,9 @@ def _render_attachment(block: Attachment, _: _IdGen) -> str:
 
 
 @renderer_for(HTML)
-def _render_html(block: HTML, _: _IdGen) -> str:
-    return f'<div class="bf-block bf-html">{close_open_markup(block.content)}</div>'
+def _render_html(block: HTML, idgen: _IdGen) -> str:
+    # Each empty data-bf-value element shows its input's default value before any script runs (#259).
+    return f'<div class="bf-block bf-html">{close_open_markup(fill_bindings(block, block.content, idgen))}</div>'
 
 
 def _highlight(code: str, language: str) -> str:
@@ -463,6 +467,16 @@ def _render_group(block: Group, idgen: _IdGen) -> str:
         f" bf-group--valign-{block.valign}" if block.valign != VAlign.TOP else ""
     )
     return f'<div class="bf-block bf-group{extra}{valign_cls}" {style}>{inner}</div>'
+
+
+def _render_bar(block: Bar, idgen: _IdGen) -> str:
+    """A row of inputs (#259) on the theme's surface, wrapping when narrow; sticky at the window's top."""
+    sticky = " bf-inputs-bar--sticky" if block.sticky else ""
+    inner = "".join(_render_block(b, idgen) for b in block.blocks)
+    return f'<div class="bf-block bf-inputs-bar{sticky}">{inner}</div>'
+
+
+register_renderer(Bar, _render_bar, css_asset=INPUTS_CSS)
 
 
 @renderer_for(Card)
@@ -693,6 +707,7 @@ def render_report(
     head_scripts = get_runtime_scripts(libraries, tagged=embed)
 
     extra_js = block_scripts(normalised)
+    head_scripts += inputs_in_head(extra_js, keep=embed)
     if "png" in export or snaps:  # the export script only ships in reports that asked for it
         extra_js.append(_EXPORT_JS)
     if embed:
@@ -770,6 +785,21 @@ def block_scripts(root: Block) -> list[str]:
             if extra is not None and extra not in scripts:
                 scripts.append(extra)
     return scripts
+
+
+def inputs_in_head(scripts: list[str], *, keep: bool = False) -> str:
+    """The ``<script>`` of inputs.js for the ``<head>``, taken out of *scripts*, if they hold it (#259).
+
+    A script in an HTML block runs while the page loads, before the scripts at the end of
+    ``<body>``: in the head, ``briefing.inputs`` is there for it. With *keep* (a report with
+    copy-embed buttons), it stays among *scripts* too, so a copied block takes it along; the
+    second copy does nothing.
+    """
+    if INPUTS_JS not in scripts:
+        return ""
+    if not keep:
+        scripts.remove(INPUTS_JS)
+    return f"<script>{INPUTS_JS}</script>"
 
 
 def block_styles(root: Block) -> list[str]:

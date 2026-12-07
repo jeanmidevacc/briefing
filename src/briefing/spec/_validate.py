@@ -189,7 +189,15 @@ class _Tracer(IdGen):
         self._owners_of[link] = block
         return link
 
+    def enlist(self, block: Block) -> None:
+        try:
+            super().enlist(block)
+        except BriefingError as exc:  # two inputs named alike, in two pages (#259)
+            self.found.append(Diagnostic("error", "duplicate-name", self.paths.get(id(block), ""), str(exc)))
+
     def check_links(self) -> None:
+        for html, message in self.unknown_inputs():
+            self.found.append(Diagnostic("error", "unknown-input", self.paths.get(id(html), ""), message))
         for link, made in self.clashes():
             block = self._owners_of.get(link)
             path = self.paths.get(id(block), "") if block is not None else ""

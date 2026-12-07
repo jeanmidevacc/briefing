@@ -14,6 +14,7 @@ import briefing as bf
 def _public() -> list[tuple[str, t.Any]]:
     names = [(f"briefing.{n}", getattr(bf, n)) for n in bf.__all__]
     names += [(f"briefing.lab.{n}", getattr(bf.lab, n)) for n in bf.lab.__all__]
+    names += [(f"briefing.inputs.{n}", getattr(bf.inputs, n)) for n in bf.inputs.__all__]
     return [(n, o) for n, o in names if inspect.isclass(o) or inspect.isfunction(o)]
 
 
@@ -40,4 +41,4 @@ def test_has_a_docstring_with_args(name: str, obj: t.Any) -> None:
 
 def test_the_walk_covers_the_api() -> None:
     names = {n for n, _ in _public()}
-    assert {"briefing.Banner", "briefing.save_pdf", "briefing.lab.CalendarHeatmap"} <= names
+    assert {"briefing.Banner", "briefing.save_pdf", "briefing.lab.CalendarHeatmap", "briefing.inputs.Slider"} <= names

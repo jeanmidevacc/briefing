@@ -31,7 +31,7 @@ def test_every_script_is_checked() -> None:
         "lab/static/recs.js", "lab/static/responses.js", "lab/static/select.js", "lab/static/slices.js",
         "lab/static/threshold.js",
         "static/copy-embed.js",
-        "static/deck.js", "static/export.js", "static/report.js", "static/unpack.js",
+        "static/deck.js", "static/export.js", "static/inputs.js", "static/report.js", "static/unpack.js",
     ]
 
 

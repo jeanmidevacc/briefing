@@ -59,6 +59,7 @@ def _claim(block: Block, page: str | None, idgen: IdGen, what: str | None = None
     idgen.place(block, page)
     idgen.name(block, what or f"a {type(block).__name__} block")
     idgen.expect(block)  # a lab sender's selects= (#238)
+    idgen.enlist(block)  # an input, which HTML blocks anywhere in the report may show (#259)
 
 
 def _children(block: Block) -> list[Block]:

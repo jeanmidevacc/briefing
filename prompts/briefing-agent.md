@@ -18,6 +18,8 @@ the blocks and options it lists. They are the ones of the installed version.
   custom CSS. When no block fits, say so instead of working around it.
 - [ ] Open: briefing's blocks first. `bf.HTML` and custom CSS are allowed where no block
   fits; keep them offline (no external URL) and say in a comment why no block fitted.
+  For a what-if section, `bf.inputs` (experimental) adds sliders, numbers and switches
+  that your `bf.HTML` reads; the reference's "Inputs" section says how.
 
 ## The reader
 

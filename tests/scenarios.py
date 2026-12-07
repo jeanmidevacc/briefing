@@ -142,10 +142,44 @@ def big_frame(rows: int = 1_500) -> pd.DataFrame:
     })
 
 
+#: An HTML block that uses inputs as text, as CSS variables and from a script (#259).
+INPUTS_HTML = """<p><b data-bf-value="scenario"></b>: <b data-bf-value="price"></b> a seat in
+<b data-bf-value="region"></b>, against <b data-bf-value="band"></b> (<i data-bf-value="band" data-bf-part="max"></i>
+at most), billed <b data-bf-value="annual" data-bf-on="yearly" data-bf-off="monthly"></b>,
+<span data-bf-value="seats" data-bf-format="{:.1f} seats"></span>.</p>
+<div class="gauge" style="width: calc(var(--price, 49) * 1%); height: 6px; background: var(--bf-accent)"></div>
+<p class="total"></p>
+<script>
+(function () {
+  var total = document.currentScript.previousElementSibling;
+  briefing.inputs.watch(document.currentScript, function (v) {
+    total.textContent = briefing.inputs.format("${:,.0f} a month", v.price * (v.seats || 0));
+  });
+})();
+</script>"""
+
+
 SCENARIOS: dict[str, Build] = {
     "text": lambda _: bf.Briefing(bf.Text("# Title\n\nSome *markdown* with a [link](https://example.com).")),
     "text-markdown-table": lambda _: bf.Briefing(bf.Text("| a | b |\n| --- | --- |\n| 1 | 2 |")),
     "html": lambda _: bf.Briefing(bf.HTML("<p>Raw <b>HTML</b></p><ul><li>item</li></ul>")),
+    "inputs": lambda _: bf.Briefing(  # #259: every input, and HTML that uses them three ways
+        bf.inputs.Bar(
+            bf.inputs.Slider("price", 19, 99, value=49, format="${:,.0f}", label="Price per seat"),
+            bf.inputs.Range("band", 0, 100, step=5, value=(35, 65), format="${:,.0f}"),
+            bf.inputs.Number("seats", value=1200, min=0, step=50, format="{:,.0f}"),
+            sticky=True,
+        ),
+        bf.inputs.Text("scenario", value="Base case", placeholder="A name"),
+        bf.inputs.Switch("annual", value=True, label="Annual billing"),
+        bf.inputs.Choice("region", ["EMEA", "APAC", "AMER"], value="APAC"),
+        bf.HTML(INPUTS_HTML),
+    ),
+    "inputs-pages": lambda _: bf.Briefing(  # an input reaches every page (#259)
+        bf.Page(bf.inputs.Slider("growth", 0, 0.1, step=0.005, value=0.03, format="{:.1%}"), title="Inputs",
+                name="inputs"),
+        bf.Page(bf.HTML('<p>Growth: <b data-bf-value="growth"></b></p>'), title="Result", name="result"),
+    ),
     "code": lambda _: bf.Briefing(bf.Code("SELECT 1 FROM t", language="sql", caption="Query")),
     "formula": lambda _: bf.Briefing(bf.Formula(r"\frac{a}{b}", caption="Ratio")),
     "bignumber": lambda _: bf.Briefing(
@@ -373,6 +407,17 @@ ESCAPE_SCENARIOS: dict[str, Callable[[], tuple[bf.Briefing, str]]] = {
         "R",
     ),
     "toggle-label": lambda: (bf.Briefing(bf.Toggle(bf.Text("a"), label=PAYLOAD)), "R"),
+    "inputs": lambda: (bf.Briefing(  # #259: labels, formats, texts and options; the bindings Python fills
+        bf.inputs.Bar(
+            bf.inputs.Slider("a", 0, 10, format=PAYLOAD + "{}", label=PAYLOAD),
+            bf.inputs.Range("b", 0, 10, format=PAYLOAD + "{}", label=PAYLOAD),
+            bf.inputs.Number("c", format=PAYLOAD + "{}", label=PAYLOAD),
+            bf.inputs.Text("d", value=PAYLOAD, placeholder=PAYLOAD, label=PAYLOAD),
+            bf.inputs.Switch("e", label=PAYLOAD),
+            bf.inputs.Choice("f", [PAYLOAD, "x"], label=PAYLOAD),
+        ),
+        bf.HTML('<p data-bf-value="a"></p><p data-bf-value="b"></p><p data-bf-value="d"></p><p data-bf-value="f"></p>'),
+    ), "R"),
     "page-titles": lambda: (bf.Briefing(bf.Page(bf.Text("a"), title=PAYLOAD), bf.Page(bf.Text("b"), title="2")), "R"),
     "code": lambda: (bf.Briefing(bf.Code(PAYLOAD, language=PAYLOAD, caption=PAYLOAD)), "R"),
     "formula": lambda: (bf.Briefing(bf.Formula(PAYLOAD, caption=PAYLOAD)), "R"),
