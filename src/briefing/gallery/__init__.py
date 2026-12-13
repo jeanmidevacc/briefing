@@ -110,6 +110,21 @@ TEMPLATES: tuple[Template, ...] = (
     Template("slide-layouts", "Slide layouts", "deck", "business", "sales",
              "One slide per layout, all 18: the cover, agenda and dividers, content, comparison and key "
              "message, the data slides, process, timeline and closing."),
+    Template("daily-digest", "Daily metrics digest", "email", "business", "sales",
+             "Yesterday against the day before, as an email: three numbers, the last 30 days in a small "
+             "chart, and a button to the full report.", install="briefing matplotlib"),
+    Template("pipeline-alert", "Pipeline alert", "email", "data health", "collection_log",
+             "A data pipeline's state, as an email: what failed and since when, rows per run, the failed "
+             "runs, and a button to the full report.", install="briefing matplotlib"),
+    Template("weekly-summary", "Weekly KPI summary", "email", "business", "sales",
+             "The last full week against the one before, as an email: its numbers, revenue day by day, "
+             "and each region.", install="briefing matplotlib"),
+    Template("experiment-decision", "Experiment decision", "email", "experiment", "experiment",
+             "An A/B test's decision, as an email: what to do, the lift with its interval, the guardrails, "
+             "and a button to the full readout.", install="briefing"),
+    Template("release-note", "Model release note", "email", "model", "evals",
+             "A model's new version, as an email: what changed from the one in use, its scores, where it "
+             "does better and worse, and a button to the evaluation.", install="briefing matplotlib"),
 )
 
 
@@ -140,14 +155,17 @@ def run(template: Template, variant: str) -> tuple[t.Any, dict[str, t.Any]]:
 def render(template: Template, variant: str, **options: t.Any) -> str:
     """A variant's HTML, as its ``bf.run(...)`` would save it; *options* go to ``bf.stringify``.
 
-    A deck has no time on it, so ``now=`` is left out for one.
+    A deck has no time on it, so ``now=`` is left out for one; an email is its preview,
+    :func:`briefing.email.to_preview`.
     """
-    from briefing import deck, stringify
+    from briefing import deck, email, stringify
 
     built, names = run(template, variant)
     if isinstance(built, deck.Deck):
         options.pop("now", None)
         return deck.to_html(built, name=names["TITLE"], formatting=names["THEME"], **options)
+    if isinstance(built, email.Digest):
+        return email.to_preview(built, name=names["TITLE"], formatting=names["THEME"])
     return stringify(built, name=names["TITLE"], formatting=names["THEME"], **options)
 
 

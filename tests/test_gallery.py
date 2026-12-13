@@ -140,3 +140,13 @@ def test_slide_layouts_holds_all_18_layouts() -> None:
             "full-width-chart", "table", "process", "timeline", "title-only", "blank"} <= content  # 4-6, 8-15, blank
     blank = next(s for s in slides if s.name == "blank")
     assert blank.title is None and blank.blocks
+
+
+@pytest.mark.parametrize("template", [t for t in TEMPLATES if t.output == "email"], ids=lambda t: t.name)
+def test_an_email_template_builds_a_digest_and_new_lists_it_with_the_emails(
+        template: gallery.Template, capsys: pytest.CaptureFixture[str]) -> None:
+    built, _ = gallery.run(template, "python")
+    assert isinstance(built, bf.email.Digest) and built.link
+    assert "cid:" not in _html(template, "python")  # the preview has its charts written in
+    assert main(["new", "--list"]) == 0
+    assert f"  {template.name}" in capsys.readouterr().out.split("Emails:\n")[1]

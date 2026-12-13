@@ -90,6 +90,33 @@ def test_report_only_options_are_errors_for_a_deck(tmp_path: Path, flag: list[st
     assert not (tmp_path / "index.html").exists()
 
 
+def _digest() -> bf.email.Digest:
+    return bf.email.Digest(bf.Text("**2 sources** below target."), bf.BigNumber("Calls", 1284))
+
+
+def test_run_writes_an_email_to_look_at_and_its_message(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    out = tmp_path / "reports" / "index.html"
+    assert bf.run(_digest, out=out, name="Daily digest", argv=["--open"]) == out
+    assert "<title>Daily digest</title>" in out.read_text(encoding="utf-8")
+    message = out.with_suffix(".eml").read_text(encoding="utf-8")
+    assert "Subject: Daily digest" in message
+    assert opened == [out.resolve().as_uri()]
+    printed = capsys.readouterr().out
+    assert f"{out}: " in printed and "index.eml: " in printed
+
+
+@pytest.mark.parametrize("flag", [["--spec"], ["--diff", "previous.json"], ["--deck"]])
+def test_report_only_options_are_errors_for_an_email(tmp_path: Path, flag: list[str],
+                                                     capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stop:
+        bf.run(_digest, out=tmp_path / "index.html", argv=flag)
+    assert stop.value.code == 2
+    assert f"error: {flag[0]} is for reports, and this script builds an email." in capsys.readouterr().err
+
+
 def test_deck_also_writes_a_draft_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = tmp_path / "index.html"
     report = bf.Briefing(bf.Page(bf.Text("## One\n\na\n\n## Two\n\nb"), title="Summary", name="summary"))

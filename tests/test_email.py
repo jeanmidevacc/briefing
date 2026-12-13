@@ -129,6 +129,15 @@ def test_an_altair_chart_is_drawn_with_vl_convert() -> None:
     assert pictures[0].png.startswith(b"\x89PNG")
 
 
+def test_the_preview_writes_its_images_in_and_takes_a_title() -> None:
+    digest = _digest()
+    body, pictures = bf.email.to_html(digest)
+    preview = bf.email.to_preview(digest, name="Daily <digest>")
+    assert "cid:" not in preview and preview.count('src="data:image/png;base64,') == len(pictures) == 1
+    assert "<title>Daily &lt;digest&gt;</title>" in preview
+    assert preview.replace("<title>Daily &lt;digest&gt;</title>", "").startswith(body.split('src="cid:')[0])
+
+
 def test_to_eml_writes_a_message_a_mail_app_opens(tmp_path: Path) -> None:
     path = bf.email.to_eml(_digest(), tmp_path / "digest.eml", subject="Daily digest")
     message = email.message_from_bytes(path.read_bytes(), policy=email.policy.default)

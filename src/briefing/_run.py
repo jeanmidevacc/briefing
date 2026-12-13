@@ -81,11 +81,15 @@ def run(
 
     When ``build`` returns a :class:`~briefing.deck.Deck`, the deck is saved as
     :func:`briefing.deck.save` saves it; ``--spec`` writes its JSON, and ``--diff`` and
-    ``--deck``, which are for reports, are errors.
+    ``--deck``, which are for reports, are errors. When it returns an email
+    :class:`~briefing.email.Digest`, ``out`` is the email to look at in a browser
+    (:func:`briefing.email.to_preview`) and a ``.eml`` beside it is the message, with
+    ``name`` as its subject, to open in a mail app; ``--spec``, ``--diff`` and ``--deck``
+    are errors.
 
     Args:
-        build: A function that returns the report (a ``Briefing``, or what ``save`` takes), or
-            a deck.
+        build: A function that returns the report (a ``Briefing``, or what ``save`` takes), a
+            deck or an email digest.
         out: Where to write the HTML, unless ``--out`` says otherwise.
         name: The report's title.
         formatting: The theme.
@@ -113,11 +117,23 @@ def run(
                         help="also write a first draft of a slide deck, as <out>-deck.html (experimental)")
     args = parser.parse_args(argv)
 
-    from briefing import deck
+    from briefing import deck, email
     from briefing.blocks.layout import Briefing
 
     built = build()
     path: Path = args.out
+    if isinstance(built, email.Digest):
+        for flag, given in (("--spec", args.spec), ("--diff", args.diff is not None), ("--deck", args.deck)):
+            if given:
+                parser.exit(2, f"error: {flag} is for reports, and this script builds an email.\n")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(email.to_preview(built, name=name, formatting=formatting), encoding="utf-8")
+        message = email.to_eml(built, path.with_suffix(".eml"), subject=name, formatting=formatting)
+        for written in (path, message):
+            print(f"{written}: {format_size(written.stat().st_size)}")
+        if args.open:
+            webbrowser.open(path.resolve().as_uri())
+        return path
     if isinstance(built, deck.Deck):
         for flag, given in (("--diff", args.diff is not None), ("--deck", args.deck)):
             if given:

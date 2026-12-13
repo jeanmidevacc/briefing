@@ -27,7 +27,7 @@ Email digests
 -------------
 
 .. automodule:: briefing.email
-   :members: Digest, to_message, to_eml, to_html, to_text, Picture, from_markdown, from_report
+   :members: Digest, to_message, to_eml, to_html, to_preview, to_text, Picture, from_markdown, from_report
    :no-index:
 
 .. currentmodule:: briefing
