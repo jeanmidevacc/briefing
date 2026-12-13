@@ -333,6 +333,32 @@ def _shown(block: BigNumber, number: t.Any) -> str:
     return str(how(number)) if callable(how) else how.format(number)
 
 
+#: Advance widths in em of bold glyphs, on the wide side (DejaVu Sans Bold), so an estimate fits
+#: in narrower fonts too. Characters not listed count as 1 em.
+_GLYPH_EMS: dict[str, float] = {
+    **dict.fromkeys("0123456789$€£¥#&?", 0.7),
+    **dict.fromkeys(",.:;'!|\u2019", 0.38),
+    **dict.fromkeys(" \u00a0\u202f\u2009", 0.35),
+    **dict.fromkeys("-()[]/\\", 0.46),
+    **dict.fromkeys("+\u2212×=<>±~^*", 0.84),
+    **dict.fromkeys("–", 0.5),
+    **dict.fromkeys("%MWmw@", 1.04),
+    **dict.fromkeys("ijlftr", 0.42),
+    **dict.fromkeys("abcdeghknopqsuvxyz", 0.68),
+    **dict.fromkeys("ABCDEFGHIJKLNOPQRSTUVXYZ", 0.78),
+    **dict.fromkeys("▲▼", 0.8),
+}
+
+
+def value_ems(text: str) -> float:
+    """How wide a BigNumber's value is, in em of its font, estimated from its characters (#271).
+
+    ``report.css`` sizes the value with it, ``min(2rem, 100cqi / ems)``, so the value fits its tile
+    on one line without a script, down to 60% of its size.
+    """
+    return round(sum(_GLYPH_EMS.get(c, 1.0) for c in text), 2) or 1.0
+
+
 def _computed_change(block: BigNumber) -> tuple[str, bool | None, bool | None]:
     """The change from ``prev_value`` (#35): its text, whether it went up (``None``: equal), and whether that's good."""
     raw = t.cast(float, block.value) - t.cast(float, block.prev_value)  # ints stay ints: +5, not +5.0
@@ -376,9 +402,12 @@ def _sparkline(block: BigNumber) -> str:
 
 
 @renderer_for(BigNumber)
-def _render_bignumber(block: BigNumber, _: _IdGen) -> str:
+def _render_bignumber(block: BigNumber, idgen: _IdGen) -> str:
     heading = inline_markdown(str(block.heading))
-    value = _html.escape(_shown(block, block.value))
+    shown = _shown(block, block.value)
+    value = _html.escape(shown)
+    # In a Group, the widest value of its BigNumbers sizes them all (#271).
+    ems = idgen.number_widths.get(id(block)) or value_ems(shown)
 
     change, up, good = block.change, block.is_upward_change, block.is_positive_intent
     title = ""
@@ -407,7 +436,7 @@ def _render_bignumber(block: BigNumber, _: _IdGen) -> str:
     return (
         f'<div class="bf-block bf-bignumber{accent}">'
         f'<div class="bf-bignumber__heading">{heading}</div>'
-        f'<div class="bf-bignumber__value">{value}</div>'
+        f'<div class="bf-bignumber__value" style="--bf-value-ems: {ems:g}">{value}</div>'
         f"{change_html}{spark}"
         f"</div>"
     )
@@ -448,6 +477,10 @@ def _render_alert(block: Alert, _: _IdGen) -> str:
 
 @renderer_for(Group)
 def _render_group(block: Group, idgen: _IdGen) -> str:
+    numbers = [b for b in block.blocks if isinstance(b, BigNumber)]
+    if len(numbers) > 1:  # a row of tiles reads evenly: its values share one size (#271)
+        widest = max(value_ems(_shown(b, b.value)) for b in numbers)
+        idgen.number_widths.update((id(b), widest) for b in numbers)
     stacked = block.columns == 1 and block.min_width is None
     inner = _render_flow(block.blocks, idgen) if stacked else "\n".join(_render_block(b, idgen) for b in block.blocks)
 

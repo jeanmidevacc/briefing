@@ -246,6 +246,20 @@ class TestCodeRendering:
 # ── BigNumber block ───────────────────────────────────────────────────────────
 
 
+def test_a_row_of_big_numbers_shares_the_widest_values_width() -> None:
+    # Python writes each value's width in em; in a Group, the widest one for all (#271).
+    from briefing.renderers.html import value_ems
+
+    soup = parse(bf.stringify(Briefing(
+        Group(BigNumber("Revenue", "$4,200,000"), BigNumber("NPS", 41), Group(BigNumber("Deep", 7)), columns=3),
+        BigNumber("Alone", "12%"))))
+    widths = [attr(v, "style") for v in soup.select(".bf-bignumber__value")]
+    assert widths[:2] == [f"--bf-value-ems: {value_ems('$4,200,000'):g}"] * 2  # the row's widest
+    assert widths[2:] == [f"--bf-value-ems: {value_ems('7'):g}", f"--bf-value-ems: {value_ems('12%'):g}"]
+    assert value_ems("$4,200,000") == pytest.approx(8 * 0.7 + 2 * 0.38)  # digits and $, then two commas
+    assert value_ems("") == 1.0
+
+
 class TestBigNumberColour:
     """The arrow follows is_upward_change; the colour can follow is_positive_intent (#14)."""
 
@@ -257,15 +271,15 @@ class TestBigNumberColour:
         return _render_bignumber(block, IdGen())
 
     def test_existing_calls_render_unchanged(self):
-        # Exact output of 0.1.0 for calls that don't use the new flag.
+        # Exact output of 0.1.0 for calls that don't use the new flag, plus the value's width (#271).
         assert self._fragment(BigNumber("Revenue", "$4.2M", change="-12%", is_upward_change=False)) == (
             '<div class="bf-block bf-bignumber"><div class="bf-bignumber__heading">Revenue</div>'
-            '<div class="bf-bignumber__value">$4.2M</div>'
+            '<div class="bf-bignumber__value" style="--bf-value-ems: 3.52">$4.2M</div>'
             '<div class="bf-bignumber__change bf-bignumber__change--down">▼ -12%</div></div>'
         )
         assert self._fragment(BigNumber("Users", "142K", change="+3%", is_upward_change=True)) == (
             '<div class="bf-block bf-bignumber"><div class="bf-bignumber__heading">Users</div>'
-            '<div class="bf-bignumber__value">142K</div>'
+            '<div class="bf-bignumber__value" style="--bf-value-ems: 2.88">142K</div>'
             '<div class="bf-bignumber__change bf-bignumber__change--up">▲ +3%</div></div>'
         )
 

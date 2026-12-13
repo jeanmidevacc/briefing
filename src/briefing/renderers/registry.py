@@ -66,6 +66,8 @@ class IdGen:
         self.sections: dict[int, int] = {}
         #: id(block) -> the UTF-8 bytes of its rendered HTML, for each block that isn't a container.
         self.weights: dict[int, int] | None = {} if weigh else None
+        #: id(BigNumber) -> the width its value is sized for, in em: a Group's widest (#271).
+        self.number_widths: dict[int, float] = {}
         self._made: list[str] = []
         self._links: dict[int, str] = {}  # id(block) -> its link id
         self._pages: dict[int, str | None] = {}  # id(block) -> the name of its page

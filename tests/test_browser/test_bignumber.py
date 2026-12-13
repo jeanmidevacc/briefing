@@ -1,5 +1,7 @@
-"""BigNumber colours follow is_positive_intent, independent of the arrow (#14)."""
+"""BigNumber colours follow is_positive_intent, independent of the arrow (#14); long values fit (#271)."""
 from __future__ import annotations
+
+import typing as t
 
 import briefing as bf
 from tests.test_browser.conftest import Viewer
@@ -56,3 +58,50 @@ def test_the_sparkline_spans_the_card_and_keeps_its_line_thin(viewer: Viewer) ->
     assert spark["width"] > 0.7 * card["width"] and 28 <= spark["height"] <= 36
     width = page.locator(".bf-bignumber__spark path").first.evaluate("p => getComputedStyle(p).strokeWidth")
     assert width == "1.75px"
+
+
+# ── a long value fits its tile (#271) ─────────────────────────────────────────
+
+_ROW = (("Revenue", "$4,200,000"), ("Orders", "18,240"), ("Margin", "31%"), ("NPS", "41"))
+
+#: Each tile's value, measured as drawn: where its text ends against the tile's content box, its size, its lines.
+_MEASURE = """tiles => tiles.map(t => {
+    const v = t.querySelector('.bf-bignumber__value'), s = getComputedStyle(t);
+    const r = document.createRange(); r.selectNodeContents(v);
+    const text = r.getBoundingClientRect(), tile = t.getBoundingClientRect();
+    const scale = tile.width / t.offsetWidth;  // a slide is scaled to the window
+    const right = tile.right - (parseFloat(s.paddingRight) + parseFloat(s.borderRightWidth)) * scale;
+    return {past: text.right - right, size: getComputedStyle(v).fontSize, lines: r.getClientRects().length}; })"""
+
+
+def _row() -> bf.Group:
+    return bf.Group(*(bf.BigNumber(heading, value) for heading, value in _ROW), columns=4)
+
+
+def _check_row(page: t.Any) -> list[dict[str, t.Any]]:
+    tiles: list[dict[str, t.Any]] = page.locator(".bf-bignumber").evaluate_all(_MEASURE)
+    assert len(tiles) == 4
+    assert all(tile["past"] <= 0.5 for tile in tiles), tiles  # every value ends inside its tile's padding
+    assert all(tile["lines"] == 1 for tile in tiles), tiles
+    assert len({tile["size"] for tile in tiles}) == 1, tiles  # the row shares one size
+    return tiles
+
+
+def test_a_long_value_fits_its_tile_on_a_slide(viewer: Viewer) -> None:
+    page = viewer.open(bf.deck.to_html(bf.deck.Deck(bf.deck.Slide(_row(), title="This quarter")), name="KPIs"))
+    tiles = _check_row(page)
+    root = float(page.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)"))
+    assert 0.6 * 2 * root <= float(tiles[0]["size"].removesuffix("px")) < 2 * root  # shrunk, above the floor
+
+
+def test_a_long_value_fits_its_tile_in_a_report(viewer: Viewer) -> None:
+    viewer.page.set_viewport_size({"width": 1024, "height": 900})
+    _check_row(viewer.open(bf.Briefing(_row())))
+
+
+def test_short_values_keep_their_size(viewer: Viewer) -> None:
+    viewer.page.set_viewport_size({"width": 1024, "height": 900})
+    page = viewer.open(bf.Briefing(bf.Group(*(bf.BigNumber(h, v) for h, v in _ROW[2:]), columns=4),
+                                   bf.BigNumber("Alone", "$4,200,000")))
+    sizes = page.locator(".bf-bignumber__value").evaluate_all("vs => vs.map(v => getComputedStyle(v).fontSize)")
+    assert sizes == ["32px", "32px", "32px"]  # 2rem: short values, and a long one with the report's width to itself
