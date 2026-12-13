@@ -58,7 +58,7 @@ def build(df: pd.DataFrame) -> bf.email.Digest:
     """The email: its numbers, its blocks, and the words around them."""
     runs = df.sort_values("run_at").reset_index(drop=True)
     latest = runs.iloc[-1]
-    recent = runs[runs["run_at"] > latest["run_at"] - pd.Timedelta(days=WINDOW)]
+    recent = runs[runs["run_at"] > latest["run_at"] - pd.Timedelta(WINDOW, unit="D")]
     failed = recent[recent["status"] == "failed"]
     usual = recent.loc[recent["status"] == "ok", "rows"].median()
 

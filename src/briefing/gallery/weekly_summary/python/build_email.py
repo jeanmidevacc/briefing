@@ -63,8 +63,8 @@ def build(df: pd.DataFrame) -> bf.email.Digest:
     """The email: its numbers, its blocks, and the words around them."""
     df = df.assign(day=df["ordered_at"].dt.normalize())
     last_day = df["day"].max()
-    end = last_day - pd.Timedelta(days=(last_day.weekday() + 1) % 7)  # the last Sunday: weeks end on Sundays
-    start, before = end - pd.Timedelta(days=6), end - pd.Timedelta(days=13)
+    end = last_day - pd.Timedelta((last_day.weekday() + 1) % 7, unit="D")  # the last Sunday: weeks end on Sundays
+    start, before = end - pd.Timedelta(6, unit="D"), end - pd.Timedelta(13, unit="D")
     week = df[(df["day"] >= start) & (df["day"] <= end)]
     prev = df[(df["day"] >= before) & (df["day"] < start)]
 
@@ -83,7 +83,7 @@ def build(df: pd.DataFrame) -> bf.email.Digest:
     # Revenue day by day, this week beside the week before.
     days = pd.date_range(start, end)
     this_week = week.groupby("day")["revenue"].sum().reindex(days, fill_value=0)
-    last_week = prev.groupby("day")["revenue"].sum().reindex(days - pd.Timedelta(days=7), fill_value=0)
+    last_week = prev.groupby("day")["revenue"].sum().reindex(days - pd.Timedelta(7, unit="D"), fill_value=0)
     figure, ax = small_chart()
     x = np.arange(7)
     ax.bar(x - 0.2, last_week.to_numpy(), width=0.4, color=THEME.muted_color, label="The week before")
