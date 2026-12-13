@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pip install briefing` doesn't change, and `import briefing` still imports neither. A Markdown
   file with a chart and no library to draw it stops `validate` and `render` at that chart, before
   anything is drawn, with the install line (new code `missing-library`).
+- Layouts in a Markdown deck (#314): `::: takeaway` sets a card beside the chart or table just
+  before it (2:1), `::: columns` splits two or three columns at `+++` lines, `::: compare` makes
+  two cards from `### Heading` parts, `::: steps` a process (the current step ends with ` *`),
+  `::: timeline` milestones from `when: what` lines (`now: Oct` places the marker), and
+  `![alt](picture.png "caption")` alone on its line an image. Each error names its line.
 
 ## [0.16.2] - 2026-12-13
 
