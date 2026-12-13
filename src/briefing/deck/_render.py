@@ -175,8 +175,11 @@ def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int
     attrs = ""
     if number is not None and total is not None:
         line = source_of(slide, source)
-        cited = f'<span class="bf-slide__source">Source: {inline_markdown(line)}</span> · ' if line else ""
-        foot = (f'<footer class="bf-slide__footer"><span class="bf-slide__made">{cited}{footer}</span>'
+        # The source in two lines at most, its whole text in a tooltip (#309); who made it after it.
+        cited = (f'<span class="bf-slide__source" title="Source: {_html.escape(inline_plain(line))}">'
+                 f'Source: {inline_markdown(line)}</span>') if line else ""
+        made = f'<span class="bf-slide__by">{"· " if line else ""}{footer}</span>'
+        foot = (f'<footer class="bf-slide__footer"><span class="bf-slide__made">{cited}{made}</span>'
                 f'<span class="bf-slide__number">{number} / {total}</span></footer>')
         label = f"Slide {number} of {total}" + (f": {inline_plain(slide.title)}" if slide.title else "")
         attrs = f' data-bf-slide="{number}" aria-label="{_html.escape(label)}"'

@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 import briefing as bf
-from tests.html_helpers import parse
+from tests.html_helpers import attr, classes, parse
 
 
 def _sources(deck: bf.deck.Deck) -> list[str | None]:
@@ -17,7 +17,22 @@ def test_a_slide_cites_its_source_at_the_start_of_its_footer() -> None:
     deck = bf.deck.Deck(bf.deck.Slide("Revenue grew.", title="Revenue", source="Sales sample, 2025"), footer="Team")
     made = parse(bf.deck.to_html(deck)).select_one(".bf-slide__made")
     assert made is not None
-    assert made.get_text().startswith("Source: Sales sample, 2025 · Team · Made with briefing")
+    source, by = made.find_all(recursive=False)
+    assert classes(source) == ["bf-slide__source"] and source.get_text() == "Source: Sales sample, 2025"
+    assert classes(by) == ["bf-slide__by"] and by.get_text().startswith("· Team · Made with briefing")
+
+
+def test_the_whole_source_is_in_its_tooltip_as_plain_text() -> None:
+    """#309: a long source shows two lines at most; its title holds all of it."""
+    deck = bf.deck.Deck(bf.deck.Slide("x", source='CRM via [the "warehouse"](https://example.org/w) & **ledger**'))
+    source = parse(bf.deck.to_html(deck)).select_one(".bf-slide__source")
+    assert source is not None
+    assert attr(source, "title") == 'Source: CRM via the "warehouse" & ledger'
+
+
+def test_without_a_source_the_footer_is_who_made_it() -> None:
+    by = parse(bf.deck.to_html(bf.deck.Deck(bf.deck.Slide("x"), footer="Team"))).select_one(".bf-slide__by")
+    assert by is not None and by.get_text().startswith("Team · Made with briefing")
 
 
 def test_the_deck_sets_the_default_for_slides_of_blocks_only() -> None:

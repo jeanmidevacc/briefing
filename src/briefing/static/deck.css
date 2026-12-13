@@ -48,15 +48,32 @@ html.bf-deck-page { font-size: 22px; }
 .bf-slide--top .bf-slide__content { justify-content: flex-start; }
 /* A card beside a chart, or beside another card, is as tall as its row. */
 .bf-slide .bf-group:not(.bf-group--valign-center):not(.bf-group--valign-bottom) > .bf-card { align-self: stretch; }
+/* Read when presenting (#309): the source in the text colour, in two lines at most (its whole text
+   in a tooltip), then who made it, muted. The body is what's left above it, so fitting counts it. */
 .bf-slide__footer {
   flex: none;
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 1rem;
-  padding-top: 12px;
-  font-size: 0.55rem;
+  padding-top: 10px;
+  font-size: 0.75rem;
+  line-height: 1.3;
   color: var(--bf-muted);
 }
+.bf-slide__made { flex: 1 1 auto; display: flex; align-items: baseline; gap: 0.35em; min-width: 0; }
+.bf-slide__source {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--bf-text);
+}
+.bf-slide__by { flex: 0 0 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-slide__number { flex: none; }
 .bf-slide__number { font-variant-numeric: tabular-nums; }
 
 /* A section slide (a title, no blocks): the title alone, large, in the middle. */
@@ -124,6 +141,9 @@ html.bf-deck-page { font-size: 22px; }
 .bf-slide--divider .bf-slide__footer { position: absolute; left: 64px; right: 64px; bottom: 20px; }
 
 /* On a colour or a picture, each part of the footer gets a backdrop of the page's own colours. */
+/* There each part of the footer is a pill as wide as its text. */
+:is(.bf-slide--banner, .bf-slide--cover, .bf-slide--divider) .bf-slide__made { flex: 0 1 auto; }
+:is(.bf-slide--banner, .bf-slide--cover, .bf-slide--divider) .bf-slide__by { max-width: none; }
 .bf-slide--cover .bf-slide__footer > *,
 .bf-slide--divider .bf-slide__footer > * {
   padding: 0.1rem 0.5rem;
