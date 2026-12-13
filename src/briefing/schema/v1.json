@@ -4665,6 +4665,21 @@
           ],
           "default": null
         },
+        "title": {
+          "description": "The deck's title, shown in the browser tab when save is given no `name=`. A Markdown file's front matter sets it.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
         "slides": {
           "description": "The deck's slides, in order.",
           "type": "array",

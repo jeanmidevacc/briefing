@@ -494,6 +494,7 @@ The deck's options:
 
 - `footer`: text. Text before the "Made with briefing" line at the foot of every slide, such as a team name.
 - `source`: text. The default source line of the slides that hold blocks (`Slide(source=...)` sets one slide's): `"Source: …"` at the start of their footer. Covers, section slides and the other special slides go without.
+- `title`: text. The deck's title, shown in the browser tab when save is given no `name=`. A Markdown file's front matter sets it.
 
 A slide's options:
 
@@ -623,6 +624,10 @@ or rendered; a warning means it renders but is worth a look.
 - `block-warning` (warning): What a block warns about: rows dropped, a sample drawn, LaTeX it can't convert...
 - `placeholder` (warning): A block with nothing to draw shows a warning box instead.
 - `online-map` (warning): A Plot whose map loads its tiles from the internet (scatter_map, *_mapbox, a Bokeh tile source): blank offline. Outline maps (scatter_geo, choropleth) work offline.
+- `invalid-markdown` (error): A Markdown file's line can't be read: a directive never closed, a kpis line without its three parts, front matter that isn't 'key: value'...
+- `unknown-directive` (error): A Markdown file names a '::: directive' briefing doesn't have; the hint suggests the closest.
+- `unknown-key` (error): A Markdown file's front matter has a key briefing doesn't read; the hint lists them.
+- `missing-file` (error): A file a Markdown file names (a logo, a picture, a CSV) isn't next to it.
 - `too-big` (warning): The rendered report is bigger than max_size (10 MB by default); the message names its largest parts.
 
 ## A complete example

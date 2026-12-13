@@ -116,6 +116,8 @@ renders its blocks to be sure.
 | `online-map` | warning | A `Plot` whose map loads its tiles from the internet, so it stays blank offline |
 | `block-warning`, `placeholder` | warning | What a block warns about (rows dropped, a sample drawn…), or a block with nothing to draw |
 | `too-big` | warning | The rendered report is bigger than `max_size` (10 MB by default); the message names its largest parts |
+| `invalid-markdown`, `unknown-directive`, `unknown-key` | error | In a deck's Markdown file: a line that can't be read (a directive never closed, a `kpis` line without its three parts…), a `::: directive` or a front-matter key that doesn't exist |
+| `missing-file` | error | A file a Markdown file names (a logo, a picture, a CSV) isn't next to it |
 
 Without `data`, references aren't checked, and neither is rendering: `validate(spec)`
 checks the JSON alone. A Python report works too: `bf.validate(report)` checks it through

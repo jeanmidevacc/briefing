@@ -43,8 +43,13 @@ def _numbers(session: Session, slide: SlideChoice) -> list[int]:
                         "first), its name, or \"all\".")
 
 
-def _deck_session(deck: Deck | str | Path, scale: float, name: str, formatting: Formatting | None) -> t.Any:
+def _deck_session(deck: Deck | str | Path, scale: float, name: str | None, formatting: Formatting | None) -> t.Any:
+    from briefing.deck._blocks import Deck
     from briefing.export._render import open_report
+
+    if isinstance(deck, Deck):  # the deck's own title and theme, when none is given
+        name, formatting = name or deck.title, formatting or deck.formatting
+    name = name or "Deck"
 
     return open_report(deck, width=WIDTH, height=HEIGHT, scale=scale, name=name, formatting=formatting, deck=True)
 
@@ -63,7 +68,7 @@ def save_pdf(
     path: str | Path,
     *,
     slide: SlideChoice = "all",
-    name: str = "Deck",
+    name: str | None = None,
     formatting: Formatting | None = None,
 ) -> Path:
     """Save a deck as a PDF, one slide per page, each page the size of a 16:9 slide.
@@ -76,7 +81,7 @@ def save_pdf(
         deck: A :class:`Deck`, or the path of a deck saved with :func:`save`.
         path: Destination ``.pdf`` file.
         slide: ``"all"``, or one slide by its number (1 for the first) or its ``name``.
-        name: The deck's title, when ``deck`` is a :class:`Deck`.
+        name: The deck's title, when ``deck`` is a :class:`Deck`; by default its own ``title``.
         formatting: The theme, when ``deck`` is a :class:`Deck`.
 
     Returns:
@@ -118,7 +123,7 @@ def save_image(
     *,
     slide: SlideChoice = "all",
     scale: float = 2,
-    name: str = "Deck",
+    name: str | None = None,
     formatting: Formatting | None = None,
 ) -> list[Path]:
     """Save a deck's slides as images, each one slide at 1280 × 720 CSS pixels.
@@ -133,7 +138,7 @@ def save_image(
         slide: ``"all"``, or one slide by its number (1 for the first) or its ``name``,
             written to ``path`` itself.
         scale: Device pixels per CSS pixel: 2 gives 2560 × 1440 images.
-        name: The deck's title, when ``deck`` is a :class:`Deck`.
+        name: The deck's title, when ``deck`` is a :class:`Deck`; by default its own ``title``.
         formatting: The theme, when ``deck`` is a :class:`Deck`.
 
     Returns:

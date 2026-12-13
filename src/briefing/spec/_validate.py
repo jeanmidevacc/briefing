@@ -39,7 +39,11 @@ def validate(
     report_or_spec: object, data: Mapping[str, t.Any] | None = None, max_size: int | str | None = DEFAULT_MAX_SIZE
 ) -> list[Diagnostic]:
     """Every problem :func:`briefing.validate` reports; never raises."""
+    from briefing._mdfile import is_markdown_path, validate_file
+
     try:
+        if is_markdown_path(report_or_spec):  # one Markdown file (#313): each problem at its line
+            return _unique(validate_file(t.cast(str, report_or_spec), data, max_size))
         found = _validate(report_or_spec, data, parse_size(max_size))
     except BriefingError as exc:  # a max_size it can't read: the caller's mistake, said the same way
         found = [Diagnostic("error", "wrong-type", "", str(exc))]

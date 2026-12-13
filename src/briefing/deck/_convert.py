@@ -14,7 +14,7 @@ from pathlib import Path
 
 from briefing._error import BriefingError
 from briefing._experimental import experimental
-from briefing._markdown_first import items, read
+from briefing._markdown_first import items
 from briefing._prose import slug
 from briefing.blocks.banner import Banner
 from briefing.blocks.base import Block, wrap_block
@@ -207,56 +207,52 @@ def from_markdown(
     footer: str | None = None,
     source: str | None = None,
 ) -> Deck:
-    """A deck written in Markdown, with Python supplying its values and its blocks.
+    """A deck written in one Markdown file, with no Python needed (#313), or with Python
+    supplying values and blocks.
 
-    The Markdown is read as :func:`briefing.from_markdown` reads a report: prose filled
-    from ``values``, and a slot, a ``::: block <name>`` line closed by ``:::``, filled with
-    ``blocks[name]``. Then the headings make the slides:
+    The file is the one ``python -m briefing render deck.md`` turns into a deck, which the
+    guide "One Markdown file" describes in full:
 
-    - a ``# Heading`` makes a :class:`Section` slide;
-    - a ``## Heading`` starts a slide with that title; ``{#name}`` or ``{#auto}`` names it;
-    - a ``---`` line starts a slide that keeps the title;
-    - a slot that holds a slide (a :class:`Cover`, a :class:`KeyMessage`…) becomes that slide,
-      and the prose after it keeps the title; a ``Banner`` in the first slot becomes the
-      title slide.
+    - front matter between ``---`` lines at the top: ``title``, ``subtitle``, ``by``,
+      ``date`` and ``logo`` make the :class:`Cover`; ``footer``, ``source`` and ``accent``
+      (the theme's colour) apply to the whole deck;
+    - a ``# Heading`` makes a :class:`Section` slide, a ``## Heading`` starts a slide
+      (``{#name}`` or ``{#auto}`` names it), and a ``---`` line starts a slide that keeps
+      the title;
+    - prose is Markdown, a pipe table a ``Table`` that keeps its ``---:`` alignment, and a
+      ``Source: ...`` line the slide's source;
+    - ``::: kpis``, ``::: number``, ``::: message``, ``::: agenda`` and ``::: closing``
+      make numbers and special slides, and ``::: block <name>`` takes ``blocks[name]``: a
+      block, a list of them, or a whole slide (a ``Banner`` first is the title slide).
 
     Args:
         markdown: The path of a ``.md`` file, or the Markdown itself.
-        values: Fills ``{name}`` and ``{name:spec}`` in the prose; each value shows as written.
-        blocks: What each slot holds: a block, a slide, a list of them, a string (``Text``)
-            or a dataframe (``DataTable``).
-        footer: The line at the foot of each slide, as :class:`Deck` takes it.
+        values: Fills ``{name}`` and ``{name:spec}`` in the text; each value shows as written.
+        blocks: What each ``::: block <name>`` slot holds: a block, a slide, a list of them,
+            a string (``Text``) or a dataframe (``DataTable``).
+        footer: The line at the foot of each slide, as :class:`Deck` takes it; the front
+            matter's ``footer:`` by default.
         source: Where the data comes from, cited at the foot of each slide that holds
-            blocks, as :class:`Deck` takes it.
+            blocks; the front matter's ``source:`` by default.
 
     Returns:
-        The deck.
+        The deck, its ``title`` and ``formatting`` taken from the front matter.
 
     Raises:
-        BriefingError: With the file and line, for a missing value or slot, a slot never
-            closed or a block never used.
+        BriefingError: With the file and line, for an unknown directive or front-matter
+            key, a line a directive can't read, a missing value or slot, or a block never used.
 
     Example::
 
-        deck = bf.deck.from_markdown("deck.md", values={"growth": 0.12},
-                                     blocks={"cover": bf.deck.Cover("Q3 review"), "trend": bf.Plot(fig)})
-        bf.deck.save(deck, "q3-review.html", name="Q3 review")
+        deck = bf.deck.from_markdown("q4.md")
+        bf.deck.save(deck, "q4.html")
+        deck = bf.deck.from_markdown("deck.md", values={"growth": 0.12}, blocks={"trend": bf.Plot(fig)})
     """
-    sections, where = read(markdown, values, blocks, who="bf.deck.from_markdown", take=_slot)
-    builder = _Builder(sections=True)
-    for piece in sections[0][2]:
-        if isinstance(piece, Slide):
-            builder.slide(piece)
-        elif isinstance(piece, Banner) and not builder.slides and not builder.draft.blocks:
-            builder.slide(Slide(piece))  # the title slide
-        elif isinstance(piece, Text):
-            builder.text(piece, None)
-        else:
-            builder.draft.blocks.append(piece)
-    builder.flush()
-    if not builder.slides:
-        raise BriefingError(f"{where}: the deck is empty.")
-    return Deck(*builder.slides, footer=footer, source=source)
+    from briefing._mdfile import DECK_KEYS, build_deck
+    from briefing._mdfile import read as read_file
+
+    document = read_file(markdown, DECK_KEYS, who="bf.deck.from_markdown")
+    return build_deck(document, values, blocks, footer=footer, source=source).deck
 
 
 __all__ = ["from_markdown", "from_report"]

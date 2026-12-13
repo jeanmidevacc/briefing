@@ -1,0 +1,137 @@
+# One Markdown file
+
+A deck can be one Markdown file and nothing else: the words, the numbers and the tables are
+all written in it, and the command line turns it into slides. No Python to write.
+
+```bash
+python -m briefing validate q4.md   # every problem, with its line
+python -m briefing render q4.md     # writes q4.html
+python -m briefing pdf q4.html      # prints it, as for any deck
+```
+
+From Python, {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` reads the same
+file, a path or its text, and gives the same HTML:
+
+```{briefing-example}
+:title: A deck in one Markdown file
+:height: 420
+
+import briefing as bf
+
+q4 = """---
+title: Q4 review
+subtitle: Revenue and what's next
+by: Data team · 12 Dec 2026
+footer: Sales analytics · Internal
+source: Sales sample, 2025
+---
+
+# Where we are
+
+## Revenue fell 11% in December
+
+::: kpis
+Revenue   | $6,600 | -11.4%
+Orders    | 130    | -10.3%
+Customers | 95     | -13.6%
+:::
+
+## South fell more than any other region
+
+| Region | November | December |
+|--------|---------:|---------:|
+| South  | $2,430   | $1,950   |
+| East   | $1,416   | $1,220   |
+
+Source: CRM export, 2 Jan 2026
+
+::: message
+Churn drops 30% after the onboarding redesign
+12 weeks, 48,000 users
+:::
+
+::: closing
+Questions?
+team@example.com
+:::
+"""
+deck = bf.deck.from_markdown(q4)  # or bf.deck.from_markdown("q4.md")
+bf.deck.save(deck, "q4.html")
+```
+
+## The front matter
+
+Flat `key: value` lines between two `---` lines at the top of the file. Quotes around a
+value are optional. No YAML is read: these keys and no other, and a key briefing doesn't
+know is an error that names it and its line.
+
+| Key | What it sets |
+| --- | --- |
+| `title` | The title slide's title, and the page's `<title>` |
+| `subtitle`, `by`, `date` | The title slide's other lines (they need `title`) |
+| `logo` | A picture for the title slide: a path next to the Markdown file |
+| `footer` | Every slide's footer |
+| `source` | The source line of every slide that doesn't give its own |
+| `accent` | The theme colour, a hex colour such as `#0f766e`, as {meth}`~briefing.Formatting.from_accent` takes it |
+
+`footer=` and `source=` given to `from_markdown` win over the front matter.
+
+## Slides
+
+The same rules as {doc}`Markdown with Python <decks>`:
+
+| In the Markdown | On the slides |
+| --- | --- |
+| `# Heading` | A {class}`~briefing.deck.Section` slide, numbered as the agenda numbers it |
+| `## Heading` | Starts a slide with that title; `{#name}` or `{#auto}` names it |
+| `---` on its own line | Starts a slide that keeps the title |
+| `Source: …` alone on a line | This slide's source line, in place of the front matter's |
+
+Headings and `---` lines inside a code fence stay code.
+
+## Blocks
+
+| In the Markdown | On the slide |
+| --- | --- |
+| Text, lists, quotes | {class}`~briefing.Text`, Markdown as everywhere |
+| A pipe table | A {class}`~briefing.Table` that keeps the `:--`, `:-:` and `--:` alignment; numbers line up on the right |
+| `::: kpis`, one `label \| value \| change` line per number | A row of {class}`~briefing.BigNumber`s |
+| `::: number`: a label, `value \| change`, then a line of context | One {class}`~briefing.BigNumber`, extra large |
+| `::: message`: a sentence, then an optional line | A {class}`~briefing.deck.KeyMessage` slide |
+| `::: agenda`, optionally `current: 2` | An {class}`~briefing.deck.Agenda` slide |
+| `::: closing`: a title, a note, a contact | A {class}`~briefing.deck.Closing` slide |
+| `::: block <name>` … `:::` | A block given from Python, as `blocks={name: ...}` |
+
+**The arrow of a number** comes from its change's sign: `+4%` points up, `-11.4%` down, and a
+change without a sign (or `0%`) has no arrow. A rise is good news unless `(lower is better)`
+follows the change, as for churn: `Churn | 3.1% | -0.4 pt (lower is better)` is a green
+arrow down. Leave the change empty when there is none: `Orders | 130 |`.
+
+```markdown
+::: number
+Conversion
+12.4% | +1.2 pt
+Treatment against control, 4 weeks.
+:::
+```
+
+## Escaping
+
+Titles, numbers, table cells and the front matter are shown as text: `<b>` in them is shown,
+never run. The text of a slide is Markdown, as in {class}`~briefing.Text`, so raw HTML in it
+passes through as it does there.
+
+## Errors and `validate`
+
+A problem in the file is an error that names its line: `q4.md:12: there is no directive
+'::: kpi'. Did you mean 'kpis'?`. `python -m briefing validate q4.md` reports the same
+problems without raising, each with a code a script can act on (see {doc}`json`), and then
+the deck's own checks, such as a slide with too many words, pointed at the line its slide
+starts on:
+
+```text
+error unknown-directive at q4.md:12: there is no directive '::: kpi'. Did you mean 'kpis'? …
+warning block-warning at q4.md:5: Slide 2 ('Long') holds 400 words of text; …
+```
+
+`render` stops on the first error and writes nothing.

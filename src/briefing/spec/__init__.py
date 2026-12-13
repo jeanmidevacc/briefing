@@ -98,7 +98,8 @@ def validate(
 
     Args:
         report_or_spec: A :class:`Briefing`, a block or a list of blocks, or a JSON form:
-            a dict, JSON text, or the path of a ``.json`` file.
+            a dict, JSON text, or the path of a ``.json`` file; or the path of a deck's
+            Markdown file (``.md``), whose problems point at their line (``q4.md:12``).
         data: The objects the JSON's references name, as for :func:`from_spec`.
         max_size: Warn (``too-big``) when the rendered report is bigger than this, as
             :func:`save` does; ``None`` doesn't check the size.

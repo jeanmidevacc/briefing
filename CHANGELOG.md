@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A deck in one Markdown file (#313): `python -m briefing render q4.md` makes the slides with no
+  Python written, and `bf.deck.from_markdown("q4.md")` gives the same HTML. Front matter
+  (`title`, `subtitle`, `by`, `date`, `logo`, `footer`, `source`, `accent`) makes the title
+  slide and sets the deck's footer, source and theme colour; pipe tables become tables;
+  `::: kpis`, `::: number`, `::: message`, `::: agenda` and `::: closing` make numbers and
+  special slides; a `Source: …` line gives a slide its source. `python -m briefing validate
+  q4.md` reports problems at their line (`q4.md:12`), with the new codes `invalid-markdown`,
+  `unknown-directive`, `unknown-key` and `missing-file`. See the guide "One Markdown file".
+
 ## [0.16.2] - 2026-12-13
 
 ### Fixed

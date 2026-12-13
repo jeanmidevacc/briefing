@@ -101,6 +101,7 @@ guides/diff
 :hidden:
 
 guides/decks
+guides/markdown-deck
 guides/slide-layouts
 ```
 

@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from briefing._error import BriefingError
 from briefing.blocks.base import _MAX_CAPTION_LEN, BlockId, BlockOrPrimitive, ContainerBlock, _truncate
 from briefing.blocks.layout import Page
+from briefing.renderers.formatting import Formatting
 
 #: What to say when a slide is put where a report's blocks go.
 SLIDE_IN_REPORT = ("bf.deck.Slide goes in a bf.deck.Deck, saved with bf.deck.save; in a report, use bf.Page "
@@ -110,6 +111,10 @@ class Deck:
         source: The default source line of the slides that hold blocks (``Slide(source=...)``
             sets one slide's): ``"Source: …"`` at the start of their footer. Covers, section
             slides and the other special slides go without.
+        title: The deck's title, shown in the browser tab when :func:`save` is given no
+            ``name=``. A Markdown file's front matter sets it.
+        formatting: The deck's theme, a :class:`~briefing.Formatting`, when :func:`save` is
+            given none. A Markdown file's ``accent:`` sets it.
 
     Example::
 
@@ -126,6 +131,8 @@ class Deck:
         slides: Sequence[Slide] | None = None,
         footer: str | None = None,
         source: str | None = None,
+        title: str | None = None,
+        formatting: Formatting | None = None,
     ) -> None:
         resolved = list(slides if slides is not None else arg_slides)
         if not resolved:
@@ -143,6 +150,11 @@ class Deck:
         self.slides: list[Slide] = resolved
         self.footer = _truncate(footer, _MAX_CAPTION_LEN) if footer else None
         self.source = _one_line_text(source, "Deck", "source")
+        self.title = _one_line_text(title, "Deck", "title")
+        if formatting is not None and not isinstance(formatting, Formatting):
+            raise BriefingError(f"Deck 'formatting' is a bf.Formatting, such as bf.Formatting.from_accent('#0f766e'); "
+                                f"not {formatting!r}.")
+        self.formatting = formatting
 
     def __iter__(self) -> t.Iterator[Slide]:
         return iter(self.slides)

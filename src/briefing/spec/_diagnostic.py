@@ -43,6 +43,13 @@ CODES: dict[str, tuple[Severity, str]] = {
     "online-map": ("warning", "A Plot whose map loads its tiles from the internet (scatter_map, *_mapbox, a "
                               "Bokeh tile source): blank offline. Outline maps (scatter_geo, choropleth) "
                               "work offline."),
+    "invalid-markdown": ("error", "A Markdown file's line can't be read: a directive never closed, a kpis line "
+                                  "without its three parts, front matter that isn't 'key: value'..."),
+    "unknown-directive": ("error", "A Markdown file names a '::: directive' briefing doesn't have; the hint "
+                                   "suggests the closest."),
+    "unknown-key": ("error", "A Markdown file's front matter has a key briefing doesn't read; the hint lists "
+                             "them."),
+    "missing-file": ("error", "A file a Markdown file names (a logo, a picture, a CSV) isn't next to it."),
     "too-big": ("warning", "The rendered report is bigger than max_size (10 MB by default); the message "
                            "names its largest parts."),
 }
@@ -61,7 +68,8 @@ class Diagnostic:
             ``"wrong-type"`` or ``"duplicate-name"``.
         path: Where, as a JSON Pointer into the JSON form: ``"/blocks/1/blocks/0"`` is the
             first child of the second block, ``"/blocks/1/columns"`` its ``columns``
-            option, ``""`` the report itself.
+            option, ``""`` the report itself. In a Markdown file, its name and line:
+            ``"q4.md:12"``.
         message: What is wrong.
         hint: What to do about it, when there is something to say.
 
