@@ -31,7 +31,10 @@ from briefing.renderers.formatting import Formatting
 from briefing.renderers.size import DEFAULT_MAX_SIZE, Part, check_size, parse_size
 
 
-def _render(deck: Deck, name: str, formatting: Formatting | None, max_size: int | str | None) -> str:
+def _render(deck: Deck, name: str | None, formatting: Formatting | None, max_size: int | str | None) -> str:
+    # The deck's own title and theme by default (render_deck says what to use for a report).
+    name = name or getattr(deck, "title", None) or "Deck"
+    formatting = formatting or getattr(deck, "formatting", None)
     limit = parse_size(max_size)
     parts: list[Part] | None = [] if limit is not None else None
     html = render_deck(deck, name=name, formatting=formatting, parts=parts, stacklevel=4)  # the caller's line
@@ -42,7 +45,7 @@ def _render(deck: Deck, name: str, formatting: Formatting | None, max_size: int 
 def to_html(
     deck: Deck,
     *,
-    name: str = "Deck",
+    name: str | None = None,
     formatting: Formatting | None = None,
     max_size: int | str | None = DEFAULT_MAX_SIZE,
 ) -> str:
@@ -54,8 +57,9 @@ def to_html(
 
     Args:
         deck: The :class:`Deck`.
-        name: The deck's title, shown in the browser tab.
-        formatting: A :class:`~briefing.Formatting`: the same theme as a report's.
+        name: The deck's title, shown in the browser tab; by default the deck's ``title``, else "Deck".
+        formatting: A :class:`~briefing.Formatting`: the same theme as a report's; by default
+            the deck's own ``formatting``.
         max_size: Warn when the page is bigger than this, as :func:`briefing.save` does:
             a number of bytes or a size such as ``"25 MB"``; ``None`` never warns.
 
@@ -74,7 +78,7 @@ def save(
     path: str | Path,
     *,
     open: bool = False,  # noqa: A002
-    name: str = "Deck",
+    name: str | None = None,
     formatting: Formatting | None = None,
     max_size: int | str | None = DEFAULT_MAX_SIZE,
 ) -> None:
@@ -84,8 +88,9 @@ def save(
         deck: The :class:`Deck`.
         path: Where to write it, such as ``"q3-review.html"``.
         open: Open it in the default browser afterwards.
-        name: The deck's title, shown in the browser tab.
-        formatting: A :class:`~briefing.Formatting`: the same theme as a report's.
+        name: The deck's title, shown in the browser tab; by default the deck's ``title``, else "Deck".
+        formatting: A :class:`~briefing.Formatting`: the same theme as a report's; by default
+            the deck's own ``formatting``.
         max_size: Warn when the file is bigger than this, as :func:`briefing.save` does.
 
     Example::

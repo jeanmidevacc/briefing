@@ -117,9 +117,9 @@ def test_it_gives_no_experimental_warning() -> None:
     ("## A\n\n{missing}", {}, r"<markdown>:3: no value for \{missing\}"),
     ("## A\n\n::: block kpis\n:::", {}, r"<markdown>:3: no block for the slot 'kpis'"),
     ("## A\n\n::: block kpis\n", {"blocks": {"kpis": bf.Text("x")}}, r"<markdown>:3: the slot 'kpis' isn't closed"),
-    ("## A", {"blocks": {"kpis": bf.Text("x")}}, r"bf.deck.from_markdown: blocks \['kpis'\] have no slot"),
+    ("## A", {"blocks": {"kpis": bf.Text("x")}}, r"<markdown>:1: blocks \['kpis'\] have no slot"),
     ("## A\n\n::: block a\n:::", {"blocks": {"a": 3}}, r"<markdown>:3: the block for the slot 'a'"),
-    ("\n\n", {}, r"<markdown>: the deck is empty"),
+    ("\n\n", {}, r"<markdown>:1: the deck is empty"),
     ("/no/such/deck.md", {}, r"bf.deck.from_markdown: file not found"),
 ])
 def test_errors_say_where(markdown: str, options: dict[str, object], match: str) -> None:

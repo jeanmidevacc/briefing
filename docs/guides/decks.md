@@ -186,7 +186,11 @@ interactive.
 
 ## Write it in Markdown
 
-{func}`~briefing.deck.from_markdown` writes a deck as an outline: the words in Markdown, Python
+A whole deck can be one Markdown file, numbers and tables included, rendered with
+`python -m briefing render q4.md`: see {doc}`markdown-deck`. That file can also leave slots for
+blocks made in Python.
+
+{func}`~briefing.deck.from_markdown` then writes a deck as an outline: the words in Markdown, Python
 supplying the numbers and the blocks. It reads the Markdown as {doc}`bf.from_markdown <markdown>`
 reads a report, then its headings make the slides.
 

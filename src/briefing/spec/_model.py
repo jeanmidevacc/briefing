@@ -112,6 +112,9 @@ def accepted(field: Field) -> bool:
     return field.attr is not None or field.name in ("file", "values", "max_width", "format", "quality")
 
 
+#: Options the JSON form doesn't take yet: a deck's theme comes with themes outside Python (#320).
+_NOT_IN_JSON: set[tuple[str, str]] = {("Deck", "formatting")}
+
 #: Options whose JSON key isn't their parameter's name: ``type`` already names the block.
 _KEYS: dict[tuple[str, str], str] = {("Select", "type"): "select_type"}
 
@@ -290,6 +293,8 @@ def _block_type(name: str, cls: type[Block] | type[Deck]) -> BlockType:
         if param.name in ("self", "blocks", "slides") or param.kind is param.VAR_POSITIONAL:
             continue
         key = (name, param.name)
+        if key in _NOT_IN_JSON:
+            continue
         if key in _OVERRIDES:
             schema = _OVERRIDES[key]
         elif param.name == "name":  # an input's name is its key: required (#259)

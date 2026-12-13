@@ -83,20 +83,25 @@ def _parser() -> argparse.ArgumentParser:
 
     data_help = "an object the JSON names by reference, as name=file.csv or name=file.parquet (repeatable)"
     size_help = 'warn when the report is bigger than this, such as "25 MB" (default: 10 MB; "none": never)'
-    validate = commands.add_parser("validate", help="check a report's JSON and list its problems",
-                                   description="Check a report's JSON (see bf.validate). Exits with status 1 "
+    validate = commands.add_parser("validate", help="check a report's JSON, or a deck's Markdown file, and list "
+                                   "its problems", description="Check a report's JSON (see bf.validate), or a deck "
+                                   "written in one Markdown file (each problem at its line). Exits with status 1 "
                                    "when there is an error.")
-    validate.add_argument("spec", help='the report\'s JSON file, or "-" to read it from standard input')
+    validate.add_argument("spec", help='the report\'s JSON file, a deck\'s .md file, or "-" to read JSON from '
+                                       'standard input')
     validate.add_argument("--data", action="append", default=[], metavar="NAME=FILE", help=data_help)
     validate.add_argument("--json", action="store_true", help="print the problems as a JSON list")
     validate.add_argument("--max-size", type=_max_size, default=DEFAULT_MAX_SIZE, metavar="SIZE", help=size_help)
 
-    render = commands.add_parser("render", help="render a report's (or a deck's) JSON to an HTML file",
-                                 description="Build a report from its JSON (see bf.from_spec), or a deck from "
-                                 "its JSON with \"slides\" (see bf.deck.from_spec), and save it as HTML.")
-    render.add_argument("spec", help='the report\'s JSON file, or "-" to read it from standard input')
-    render.add_argument("-o", "--output", type=Path, help="the HTML file to write (default: next to the JSON)")
-    render.add_argument("--name", default=None, help="the report's title (default: Report, or Deck for a deck)")
+    render = commands.add_parser("render", help="render a report's (or a deck's) JSON, or a deck's Markdown file, "
+                                 "to an HTML file", description="Build a report from its JSON (see bf.from_spec), "
+                                 "a deck from its JSON with \"slides\" (see bf.deck.from_spec) or from one "
+                                 "Markdown file (see bf.deck.from_markdown), and save it as HTML.")
+    render.add_argument("spec", help='the report\'s JSON file, a deck\'s .md file, or "-" to read JSON from '
+                                     'standard input')
+    render.add_argument("-o", "--output", type=Path, help="the HTML file to write (default: next to the input)")
+    render.add_argument("--name", default=None, help="the report's title (default: Report, or for a deck its "
+                                                     "front matter's title, else Deck)")
     render.add_argument("--deck", type=Path, default=None, metavar="DECK.html",
                         help="also write a first draft of a slide deck from the report (experimental)")
     render.add_argument("--data", action="append", default=[], metavar="NAME=FILE", help=data_help)
@@ -235,34 +240,52 @@ def _references(value: object) -> list[str]:
     return []
 
 
-def _validate(args: argparse.Namespace) -> int:
-    from briefing.spec import validate
-    from briefing.spec._convert import load
-
-    spec = _spec(args.spec)
-    data = _data(args.data)
-    problems = validate(spec, data, max_size=args.max_size)
-    if args.json:
+def _report(problems: list[t.Any], as_json: bool) -> int:
+    """Print *problems*, one a line or as a JSON list; status 1 when one is an error."""
+    if as_json:
         print(json.dumps([p.to_dict() for p in problems], indent=2, ensure_ascii=False))
     else:
         for problem in problems:
             print(problem)
         if not problems:
             print("No problems found.")
+    return 1 if any(p.severity == "error" for p in problems) else 0
+
+
+def _validate(args: argparse.Namespace) -> int:
+    from briefing._mdfile import is_markdown_path
+    from briefing.spec import validate
+    from briefing.spec._convert import load
+
+    spec = _spec(args.spec)
+    data = _data(args.data)
+    problems = validate(spec, data, max_size=args.max_size)
+    status = _report(problems, args.json)
+    if is_markdown_path(spec):
+        return status
     loaded, _ = load(spec)
     names = list(dict.fromkeys(_references(loaded)))
     if data is None and names:
         print(f"note: without --data, the reference{'s' if len(names) > 1 else ''} {', '.join(names)} and the "
               "rendering weren't checked; pass --data name=file.csv to check them.", file=sys.stderr)
-    return 1 if any(p.severity == "error" for p in problems) else 0
+    return status
 
 
 def _render(args: argparse.Namespace) -> int:
     from briefing import deck, from_spec, save
+    from briefing._mdfile import is_markdown_path
 
     if args.output is None and args.spec == "-":
         raise BriefingError("pass --output report.html when the JSON comes from standard input.")
     output = args.output or Path(args.spec).with_suffix(".html")
+    if is_markdown_path(args.spec):  # a deck in one Markdown file (#313)
+        if args.deck is not None:
+            raise BriefingError("--deck drafts a deck from a report, and this Markdown file is already a deck: "
+                                "leave it out.")
+        slides = deck.from_markdown(Path(args.spec))
+        deck.save(slides, output, name=args.name, max_size=args.max_size)
+        print(output)
+        return 0
     from briefing.spec._convert import load
 
     text = _spec(args.spec)
