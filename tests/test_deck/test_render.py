@@ -60,6 +60,13 @@ def test_section_and_title_slides_get_their_own_class() -> None:
     assert not {"bf-slide--banner", "bf-slide--section"} & set(classes(slides[2]))
 
 
+def test_a_slide_aligned_top_gets_its_class() -> None:
+    deck = bf.deck.Deck(bf.deck.Slide("Read from the top.", align="top"), bf.deck.Slide("Filled."))
+    slides = parse(bf.deck.to_html(deck)).select("section.bf-slide")
+    assert "bf-slide--top" in classes(slides[0])
+    assert "bf-slide--top" not in classes(slides[1])
+
+
 def test_named_slides_and_blocks_get_their_link() -> None:
     deck = _deck()
     deck.slides[1].blocks.append(bf.Text("## Notes {#notes}", name="more"))

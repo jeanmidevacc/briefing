@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Slides fill the slide (#273). Short content grows, up to 1.5 times its size, until it fills
+  about 85% of the room under the title, and sits in the middle of it rather than at the top.
+  A row of `BigNumber`s grows no further than lets every value keep its size. A Plotly chart
+  alone on a slide takes the room left, and a `Card` beside it is as tall as it. Content too
+  tall still shrinks, down to 70%. `bf.deck.Slide(..., align="top")` keeps a slide as it was,
+  at its size and at the top. Every deck looks different after this: check yours.
+
 ## [0.15.2] - 2026-12-13
 
 ### Added

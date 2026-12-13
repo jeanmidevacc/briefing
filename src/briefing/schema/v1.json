@@ -4512,6 +4512,21 @@
           ],
           "default": null
         },
+        "align": {
+          "description": "`\"center\"` (the default) fills the slide: short content grows and sits in the middle, and a chart alone takes the room left. `\"top\"` keeps the content at its size and at the top, for a slide meant to be read from the top down.",
+          "anyOf": [
+            {
+              "enum": [
+                "center",
+                "top"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": "center"
+        },
         "blocks": {
           "description": "The slide's blocks, top to bottom.",
           "type": "array",

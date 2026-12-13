@@ -31,15 +31,23 @@ html.bf-deck-page { font-size: 22px; }
   border-bottom: 3px solid var(--bf-accent);
 }
 .bf-slide__body { flex: 1 1 auto; min-height: 0; position: relative; overflow: clip; }
-/* deck.js shrinks what doesn't fit (--bf-fit, down to 0.7), keeping it as wide as the slide. */
+/* deck.js scales the content (--bf-fit) so it fills the slide (#273): short content grows, up to
+   1.5, and what doesn't fit shrinks, down to 0.7, keeping it as wide as the slide. The content is
+   at least as tall as the body, so the room left is split above and below it. */
 .bf-slide__content {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 1rem;
   width: calc(100% / var(--bf-fit, 1));
+  min-height: calc(100% / var(--bf-fit, 1));
   transform: scale(var(--bf-fit, 1));
   transform-origin: 0 0;
 }
+/* Slide(align="top"): the content keeps its size and stays at the top. */
+.bf-slide--top .bf-slide__content { justify-content: flex-start; }
+/* A card beside a chart, or beside another card, is as tall as its row. */
+.bf-slide .bf-group:not(.bf-group--valign-center):not(.bf-group--valign-bottom) > .bf-card { align-self: stretch; }
 .bf-slide__footer {
   flex: none;
   display: flex;

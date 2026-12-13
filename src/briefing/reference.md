@@ -478,6 +478,7 @@ A slide's options:
 
 - `title`: text. The slide's heading, with inline Markdown as in captions.
 - `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
+- `align`: one of "center", "top", default `"center"`. `"center"` (the default) fills the slide: short content grows and sits in the middle, and a chart alone takes the room left. `"top"` keeps the content at its size and at the top, for a slide meant to be read from the top down.
 
 ## Inputs (experimental)
 

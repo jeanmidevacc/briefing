@@ -129,6 +129,7 @@ _CHOICES: dict[tuple[str, str], tuple[str, ...]] = {
     ("lab.TimeHeatmap", "agg"): TimeHeatmap.AGGS,
     ("lab.TimeHeatmap", "week_start"): ("monday", "sunday"),
     ("lab.TimeHeatmap", "on_click"): ("rows",),
+    ("Slide", "align"): Slide.ALIGNS,
 }
 
 _DEFS = "#/$defs/"

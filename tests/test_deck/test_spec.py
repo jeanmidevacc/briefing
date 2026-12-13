@@ -71,6 +71,14 @@ def test_what_to_spec_writes_follows_the_schema(regions: pd.DataFrame) -> None:
     jsonschema.Draft202012Validator(bf.schema()).validate(DECK)
 
 
+def test_align_round_trips_and_is_left_out_when_it_is_the_default() -> None:
+    deck = bf.deck.Deck(bf.deck.Slide("Top.", align="top"), bf.deck.Slide("Filled."))
+    spec, _ = bf.to_spec(deck)
+    assert spec["slides"][0]["align"] == "top"
+    assert "align" not in spec["slides"][1]
+    assert [slide.align for slide in bf.deck.from_spec(spec)] == ["top", "center"]
+
+
 def test_the_schema_tells_a_deck_from_a_report() -> None:
     jsonschema = pytest.importorskip("jsonschema")
     validator = jsonschema.Draft202012Validator(bf.schema())

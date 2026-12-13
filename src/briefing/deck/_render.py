@@ -46,12 +46,13 @@ _WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 
 def _kind(slide: Slide) -> str:
-    """The slide's extra class: a section slide (only a title) or a title slide (only a Banner)."""
+    """The slide's extra class: a section slide (only a title), a title slide (only a Banner), or
+    a slide whose content stays at the top (``align="top"``)."""
     if not slide.blocks:
         return " bf-slide--section"
     if len(slide.blocks) == 1 and isinstance(slide.blocks[0], Banner) and slide.title is None:
         return " bf-slide--banner"
-    return ""
+    return " bf-slide--top" if slide.align == "top" else ""
 
 
 def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int | None = None,

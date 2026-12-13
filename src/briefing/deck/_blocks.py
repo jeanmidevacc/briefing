@@ -20,11 +20,18 @@ class Slide(ContainerBlock):
     :class:`~briefing.Select` for tabs, :class:`~briefing.Card` for a framed box. A slide with
     a title and no blocks is a section slide, its title shown large.
 
+    The content fills the slide (#273): content that's short grows, up to 1.5 times its size,
+    and sits in the middle of the room under the title; a chart alone on a slide takes the room
+    left; content that's too tall shrinks, down to 70%, and scrolls past that.
+
     Args:
         *arg_blocks: The slide's blocks, in order; strings become ``Text``, dataframes ``DataTable``.
         blocks: The blocks as a list, instead of positional arguments.
         title: The slide's heading, with inline Markdown as in captions.
         name: Stable slide id (letters, digits, ``_`` and ``-``): its link in the deck (``#name``).
+        align: ``"center"`` (the default) fills the slide: short content grows and sits in the
+            middle, and a chart alone takes the room left. ``"top"`` keeps the content at its
+            size and at the top, for a slide meant to be read from the top down.
 
     Example::
 
@@ -38,6 +45,8 @@ class Slide(ContainerBlock):
     """
 
     min_blocks: t.ClassVar[int] = 0
+    #: What ``align`` takes.
+    ALIGNS: t.ClassVar[tuple[str, ...]] = ("center", "top")
 
     def __init__(
         self,
@@ -45,11 +54,15 @@ class Slide(ContainerBlock):
         blocks: Sequence[BlockOrPrimitive] | None = None,
         title: str | None = None,
         name: BlockId | None = None,
+        align: str = "center",
     ) -> None:
         if title is not None and not isinstance(title, str):
             raise BriefingError(f"Slide 'title' must be text such as 'Summary', not {title!r}.")
+        if align not in self.ALIGNS:
+            raise BriefingError(f"Slide 'align' must be \"center\" or \"top\", not {align!r}.")
         super().__init__(*arg_blocks, blocks=blocks, name=name)
         self.title = _truncate(title.strip(), _MAX_CAPTION_LEN) if title and title.strip() else None
+        self.align = align
         for child in self.blocks:
             if isinstance(child, Slide):
                 raise BriefingError("A Slide can't hold another Slide: put both in the Deck, one after the other.")
@@ -61,7 +74,8 @@ class Slide(ContainerBlock):
     def __repr__(self) -> str:
         title = f", title={self.title!r}" if self.title else ""
         name = f", name={self.name!r}" if self.name else ""
-        return f"Slide({len(self.blocks)} block(s){title}{name})"
+        align = f", align={self.align!r}" if self.align != "center" else ""
+        return f"Slide({len(self.blocks)} block(s){title}{name}{align})"
 
 
 class Deck:
