@@ -82,6 +82,15 @@ TEMPLATES: tuple[Template, ...] = (
     Template("pipeline-health", "Pipeline health", "report", "data health", "collection_log",
              "How a daily pipeline ran: today's status, rows per day, failures week by week, the failed "
              "runs, and every run to search."),
+    Template("experiment-readout", "Experiment readout", "report", "experiment", "experiment",
+             "An A/B test's result, the decision first: the lift with its interval, conversion day by day, "
+             "the segments where the change loses, and the guardrails."),
+    Template("model-evaluation", "Model evaluation", "report", "model", "evals",
+             "A new version of a model against the one in use: the scores, the slices where it does worse, "
+             "the answers side by side, and a pass mark for its own score.", install="briefing"),
+    Template("dataset-card", "Dataset card", "report", "data health", "train_test",
+             "What a dataset holds: a glossary of its columns, how complete they are, a profile, how the "
+             "test set differs from train, and every row to explore.", install="briefing"),
 )
 
 

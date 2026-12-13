@@ -42,4 +42,7 @@ The templates follow three rules, worth keeping when you change them:
 
 kpi-review
 pipeline-health
+experiment-readout
+model-evaluation
+dataset-card
 ```
