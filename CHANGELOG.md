@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the values share one size, the one the widest needs, so a row of tiles reads evenly. Short
   values keep their size. This works without a script: Python writes each value's width
   (`--bf-value-ems`) and CSS sizes it from its tile's width.
+- `bf.lab.Threshold`: the charts now have values on their y axis (#269). The precision–recall
+  and ROC curves are labelled at 0, 0.5 and 1 on both axes, and the score histogram at 0 and at
+  a round count near its tallest bar (written short, as `2k`).
 
 ## [0.15.0] - 2026-12-06
 
