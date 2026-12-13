@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `bf.lab.RankTracker`: the last date's label no longer overlaps the one before it (#267). The
+  last date keeps its label, and a regular label closer to it than the usual spacing is left out.
+
 ## [0.15.0] - 2026-12-06
 
 ### Added
