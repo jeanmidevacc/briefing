@@ -101,6 +101,7 @@ guides/diff
 :hidden:
 
 guides/decks
+guides/slide-layouts
 ```
 
 ```{toctree}

@@ -41,7 +41,8 @@ class Template:
         title: Its title in the gallery: ``KPI review``.
         output: What it makes: ``"report"``, and with #285 and #286 ``"deck"`` or ``"email"``.
         family: Its family in the gallery: one of :data:`FAMILIES`.
-        data: The :mod:`briefing.datasets` sample it runs on.
+        data: The :mod:`briefing.datasets` sample it runs on, or ``""`` when its rows are
+            written in its script.
         summary: What it shows, in a sentence.
         install: What to install before running it, as ``pip install`` takes it.
     """
@@ -91,6 +92,24 @@ TEMPLATES: tuple[Template, ...] = (
     Template("dataset-card", "Dataset card", "report", "data health", "train_test",
              "What a dataset holds: a glossary of its columns, how complete they are, a profile, how the "
              "test set differs from train, and every row to explore.", install="briefing"),
+    Template("quarterly-review", "Quarterly business review", "deck", "business", "sales",
+             "The last quarter against the one before, as slides: a cover, three numbers, revenue by month "
+             "and by region, the top products, and next quarter's focus."),
+    Template("project-status", "Project status update", "deck", "business", "",
+             "Where a project stands, as slides: each workstream's status, the milestones on a timeline, the "
+             "risks in cards, and what the team needs.", install="briefing"),
+    Template("experiment-results", "Experiment results", "deck", "experiment", "experiment",
+             "An A/B test told as slides: the question, the result as one big number, the segments, the "
+             "guardrails, and the decision."),
+    Template("model-review", "Model review", "deck", "model", "evals",
+             "A new version of a model against the one in use, as slides: the headline scores, the slices "
+             "to click through, the answers side by side, and the decision.", install="briefing"),
+    Template("five-findings", "Five things we learned", "deck", "business", "recsys",
+             "Five findings from what users watched, one slide each with its chart: the slides of a "
+             "short talk on an analysis."),
+    Template("slide-layouts", "Slide layouts", "deck", "business", "sales",
+             "One slide per layout, all 18: the cover, agenda and dividers, content, comparison and key "
+             "message, the data slides, process, timeline and closing."),
 )
 
 
@@ -119,10 +138,16 @@ def run(template: Template, variant: str) -> tuple[t.Any, dict[str, t.Any]]:
 
 
 def render(template: Template, variant: str, **options: t.Any) -> str:
-    """A variant's HTML, as its ``bf.run(...)`` would save it; *options* go to ``bf.stringify``."""
-    from briefing import stringify
+    """A variant's HTML, as its ``bf.run(...)`` would save it; *options* go to ``bf.stringify``.
+
+    A deck has no time on it, so ``now=`` is left out for one.
+    """
+    from briefing import deck, stringify
 
     built, names = run(template, variant)
+    if isinstance(built, deck.Deck):
+        options.pop("now", None)
+        return deck.to_html(built, name=names["TITLE"], formatting=names["THEME"], **options)
     return stringify(built, name=names["TITLE"], formatting=names["THEME"], **options)
 
 

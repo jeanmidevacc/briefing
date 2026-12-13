@@ -61,6 +61,35 @@ def test_diff_says_when_the_saved_json_isnt_the_whole_report(tmp_path: Path,
     assert "error: --diff:" in err and "doesn't hold table-1" in err and "DataTable(formats=)" in err
 
 
+def _deck() -> bf.deck.Deck:
+    return bf.deck.Deck(bf.deck.Cover("Q4"), bf.deck.Slide(bf.BigNumber("N", 1), title="One"))
+
+
+def test_run_saves_a_deck_when_build_returns_one(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    out = tmp_path / "reports" / "index.html"
+    assert bf.run(_deck, out=out, name="Q4 review", argv=["--spec", "--open"]) == out
+    html = out.read_text(encoding="utf-8")
+    assert "data-bf-deck" in html and "<title>Q4 review</title>" in html and html.count("data-bf-slide=") == 2
+    spec = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+    assert [slide.get("type") for slide in spec["slides"]] == ["Cover", None]
+    assert opened == [out.resolve().as_uri()]
+    printed = capsys.readouterr().out
+    assert f"{out}: " in printed and "index.json" in printed
+
+
+@pytest.mark.parametrize("flag", [["--diff", "previous.json"], ["--deck"]])
+def test_report_only_options_are_errors_for_a_deck(tmp_path: Path, flag: list[str],
+                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stop:
+        bf.run(_deck, out=tmp_path / "index.html", argv=flag)
+    assert stop.value.code == 2
+    assert f"error: {flag[0]} is for reports, and this script builds a deck." in capsys.readouterr().err
+    assert not (tmp_path / "index.html").exists()
+
+
 def test_deck_also_writes_a_draft_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = tmp_path / "index.html"
     report = bf.Briefing(bf.Page(bf.Text("## One\n\na\n\n## Two\n\nb"), title="Summary", name="summary"))

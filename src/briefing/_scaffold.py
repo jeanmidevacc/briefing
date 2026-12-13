@@ -26,12 +26,10 @@ python __SCRIPT__ --open
 | --- | --- |
 __FILES__| `reports/` | What the build writes: `index.html`, and with `--spec` its JSON. |
 
-To use your own data, change `load()` in `__SCRIPT__`: today it loads the `__DATA__` sample
-from `bf.datasets`. The theme is `THEME`, near the top.
+To use your own data, change `load()` in `__SCRIPT__`: __DATA__. The theme is `THEME`, near
+the top.
 
-`python __SCRIPT__ --help` lists the options: `--open`, `--max-size`, `--spec`, and
-`--diff reports/index.json` to see what changed since the last saved run, and `--deck` for a
-first draft of a slide deck from the report (experimental: `reports/index-deck.html`).
+__OPTIONS__
 
 For an agent: `python -m briefing reference` prints every block and option.
 '''
@@ -53,13 +51,26 @@ def _python_string(text: str) -> str:
     return f'"{text}"' if '"' not in text and "\\" not in text and text.isprintable() else repr(text)
 
 
+#: What ``--help`` lists, for each kind of output.
+_OPTIONS = {
+    "report": "`python __SCRIPT__ --help` lists the options: `--open`, `--max-size`, `--spec`, and\n"
+              "`--diff reports/index.json` to see what changed since the last saved run, and `--deck` for a\n"
+              "first draft of a slide deck from the report (experimental: `reports/index-deck.html`).",
+    "deck": "`python __SCRIPT__ --help` lists the options: `--open`, `--max-size`, and `--spec` for the\n"
+            "deck's JSON. The deck's guide has the keys to present it and how to print it to PDF.",
+}
+
+
 def _readme(template: gallery.Template, variant: str, title: str) -> str:
     rows = "".join(f"| `{file}` | {_ROLES[variant]['md' if file.endswith('.md') else 'py']} |\n"
                    for file in template.files(variant))
     replace = {"__TITLE__": title, "__OUTPUT__": template.output, "__TEMPLATE__": template.title,
                "__SUMMARY__": template.summary[0].lower() + template.summary[1:], "__INSTALL__": template.install,
-               "__SCRIPT__": template.script, "__DATA__": template.data, "__FILES__": rows}
-    return re.sub("|".join(replace), lambda m: replace[m.group(0)], _README)
+               "__SCRIPT__": template.script, "__FILES__": rows,
+               "__DATA__": f"today it loads the `{template.data}` sample from `bf.datasets`" if template.data
+               else "today its rows are written in it"}
+    text = _README.replace("__OPTIONS__", _OPTIONS[template.output])
+    return re.sub("|".join(replace), lambda m: replace[m.group(0)], text)
 
 
 def new_project(

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib
@@ -123,8 +124,11 @@ def main() -> None:
         print(f"{path.relative_to(Path(__file__).parent)}  {path.stat().st_size // 1024} KB")
 
 
-def gallery_thumbnails() -> None:
-    """A thumbnail of each template of the gallery (#278): the top of its report, 4:3, 640 px wide."""
+def gallery_thumbnails(names: Sequence[str] | None = None) -> None:
+    """A thumbnail of each template of the gallery (#278), or of those *names* lists: 4:3, 640 px wide.
+
+    A report's is the top of the report; a deck's (#285) is its overview of every slide.
+    """
     from playwright.sync_api import sync_playwright
 
     from briefing import gallery
@@ -134,11 +138,16 @@ def gallery_thumbnails() -> None:
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width": 1000, "height": 750}, device_scale_factor=0.64)
         for template in gallery.TEMPLATES:
+            if names is not None and template.name not in names:
+                continue
             source = Path(tmp) / f"{template.name}.html"
             source.write_text(gallery.render(template, "python"), encoding="utf-8")
             page.goto(source.as_uri())
             page.wait_for_load_state("load")
             page.wait_for_timeout(1500)  # the charts draw
+            if template.output == "deck":
+                page.keyboard.press("o")
+                page.wait_for_timeout(1000)
             page.screenshot(path=str(THUMBNAILS / f"{template.name}.png"))
         browser.close()
 

@@ -56,7 +56,11 @@ def test_each_script_says_what_to_install_and_defines_what_the_docs_run(template
     names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     names |= {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
     assert {"TITLE", "THEME", "load", "build"} <= names
-    assert 'if __name__ == "__main__":' in source and f'bf.datasets.load("{template.data}")' in source
+    assert 'if __name__ == "__main__":' in source
+    if template.data:  # a template with its rows written in load() loads no sample
+        assert f'bf.datasets.load("{template.data}")' in source
+    else:
+        assert "bf.datasets" not in source
 
 
 def test_the_registry_matches_the_folders() -> None:
@@ -91,7 +95,9 @@ def test_new_writes_a_templates_files_and_no_more(tmp_path: Path, template: gall
     assert script.replace('TITLE = "My report"', f'TITLE = "{template.title}"') == \
         template.path(variant, template.script).read_text(encoding="utf-8")  # the file, as the docs show it
     readme = (folder / "README.md").read_text(encoding="utf-8")
-    assert f"pip install {template.install}" in readme and f"`{template.data}` sample" in readme
+    assert f"pip install {template.install}" in readme
+    assert (f"`{template.data}` sample" if template.data else "its rows are written in it") in readme
+    assert ("--deck" in readme) == (template.output == "report")  # --diff and --deck are for reports
 
 
 def test_new_lists_the_templates(capsys: pytest.CaptureFixture[str]) -> None:
@@ -111,3 +117,26 @@ def test_each_template_has_its_page_and_thumbnail(template: gallery.Template) ->
     assert f"```{{briefing-template}} {template.name}\n" in page and "## What to change" in page
     assert template.name in (DOCS / "gallery" / "index.md").read_text(encoding="utf-8")
     assert (DOCS / "_static" / "gallery" / f"{template.name}.png").is_file()  # nox -s docs-assets
+
+
+@pytest.mark.parametrize("template", [t for t in TEMPLATES if t.output == "deck"], ids=lambda t: t.name)
+def test_a_deck_template_builds_a_deck_and_new_lists_it_with_the_decks(template: gallery.Template,
+                                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    built, _ = gallery.run(template, "python")
+    assert isinstance(built, bf.deck.Deck)
+    assert main(["new", "--list"]) == 0
+    decks = capsys.readouterr().out.split("Decks:\n")[1]
+    assert f"  {template.name}" in decks
+
+
+def test_slide_layouts_holds_all_18_layouts() -> None:
+    deck, _ = gallery.run(gallery.get("slide-layouts"), "python")
+    slides = deck.slides
+    special = {type(s).__name__ for s in slides}
+    assert {"Cover", "Agenda", "Section", "KeyMessage", "Closing"} <= special  # 1, 2, 3, 7, 16
+    assert any(isinstance(s, bf.deck.Section) and s.quiet for s in slides)  # the appendix divider
+    content = {s.name for s in slides if type(s) is bf.deck.Slide}
+    assert {"title-content", "two-columns", "comparison", "big-number", "kpis", "chart-takeaway",
+            "full-width-chart", "table", "process", "timeline", "title-only", "blank"} <= content  # 4-6, 8-15, blank
+    blank = next(s for s in slides if s.name == "blank")
+    assert blank.title is None and blank.blocks

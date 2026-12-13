@@ -12,6 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Six deck templates in the gallery (#285), each written two ways, `deck.md` and
+  `build_deck.py` or `build_deck.py` alone, both making the same deck:
+  - `quarterly-review` (`sales`);
+  - `project-status` (rows written in the script);
+  - `experiment-results` (`experiment`);
+  - `model-review` (`evals`, with a live `SliceCompare` on a slide);
+  - `five-findings` (`recsys`);
+  - `slide-layouts`, one slide per layout, all 18.
+
+  `python -m briefing new my-deck --template quarterly-review` writes one. A new guide page,
+  "Slide layouts", shows each layout with what it's for, its code and how to design it.
+- `bf.run` saves a deck when the build returns one (#285). `--spec` writes the deck's JSON;
+  `--diff` and `--deck`, which are for reports, are errors.
 - Decks and emails written in Markdown (#284), as `bf.from_markdown` writes a report: the words
   in Markdown, filled from `values=`, and a `::: block <name>` slot for each block Python
   supplies. Unlike `from_report`, both are stable and give no `ExperimentalWarning`.
