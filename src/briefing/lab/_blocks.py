@@ -349,7 +349,7 @@ class Threshold(Block):
 class SliceCompare(Block):
     """Where a model does worse: its mean on each slice of the test cases, next to the others'.
 
-    A slice is one value of one column of ``cases``: ``language = fr``, ``words = 3``. Numbers
+    A slice is one value of one column of ``cases``: ``language = fr``, ``words = 12``. Numbers
     and dates are cut into 8 equal bins (whole numbers with few values, one slice each), and
     categories keep their 20 most common values, the rest as "other". Each row shows a slice's
     size and each model's mean, a dot with its 95 % interval (a seeded bootstrap: the same on

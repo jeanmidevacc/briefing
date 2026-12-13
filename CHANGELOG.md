@@ -27,6 +27,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at any seed from 10,000 users: the treatment wins overall, loses on Android, and leaves the
   guardrails as they were.
 
+### Changed
+
+- `bf.datasets.load("evals")`: the prompts read like questions a reader asks a library, in English
+  and French ("Can you recommend a murder mystery set in Paris?", "Je cherche un livre sur les
+  dragons pour un enfant de six ans."), rather than lists of keywords (#280). Each answer is now
+  about what its question asks for. The columns, the sizes and the planted patterns don't change,
+  and neither do `scores` and `predictions`; `words` now runs from 5 to 20, and the answers cite
+  other made-up titles.
+
 ### Fixed
 
 - `bf.run(... --diff)` no longer fails with a traceback when the saved JSON can't hold the whole
