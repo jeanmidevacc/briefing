@@ -245,7 +245,8 @@ html.bf-deck-page { font-size: 22px; }
   border-radius: 999px;
   background: var(--bf-bg);
   border: 1px solid var(--bf-border);
-  opacity: 0.35;
+  /* Opaque when shown: it lies over the footer's text, and must never mix with it (#334). */
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
   transition: opacity 0.2s;
   z-index: 2;
 }

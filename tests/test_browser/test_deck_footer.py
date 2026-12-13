@@ -83,3 +83,26 @@ def test_the_footer_reads_on_a_slide_and_a_long_source_stays_in_two_lines(viewer
     assert full["bodyBottom"] <= full["footerTop"] + 0.5, full
     assert full["contentBottom"] <= full["footerTop"], full
     assert not full["overflow"]
+
+
+# ── the controls over the footer (#334) ─────────────────────────────────────────
+
+_CONTROLS = "() => getComputedStyle(document.querySelector('.bf-deck__controls')).opacity"
+
+
+def test_the_controls_lie_opaque_over_a_long_footer_then_fade(viewer: Viewer) -> None:
+    deck = bf.deck.Deck(bf.deck.Slide(bf.Text("Revenue grew."), title="Summary", source=_LONG[:60]),
+                        footer="Growth analytics · Internal")
+    page = viewer.open(bf.deck.to_html(deck, name="Deck"))
+    controls = page.locator(".bf-deck__controls").bounding_box()
+    made = page.locator(".bf-slide__made").bounding_box()
+    assert controls is not None and made is not None
+    assert made["x"] + made["width"] > controls["x"]  # the footer's text runs under the controls
+    page.wait_for_timeout(300)  # the fade in, if any
+    assert page.evaluate(_CONTROLS) == "1"  # shown: opaque, never mixed with the text under it
+    page.wait_for_function("() => document.querySelector('.bf-deck__controls--idle')", timeout=4000)
+    page.wait_for_timeout(300)
+    assert page.evaluate(_CONTROLS) == "0"  # two seconds after the mouse last moved
+    page.mouse.move(640, 600)
+    page.wait_for_timeout(300)
+    assert page.evaluate(_CONTROLS) == "1"
