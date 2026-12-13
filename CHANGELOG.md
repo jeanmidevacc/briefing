@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-13
+
 ### Added
 
 - Five email templates in the gallery (#286), each written two ways, `email.md` and
@@ -63,7 +65,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A source line on slides (#273): `bf.deck.Slide(..., source="Sales sample, 2025")` starts the
   slide's footer with "Source: …", and `bf.deck.Deck(..., source=...)` sets it for every slide
   that holds blocks. Inline Markdown, so it can be a link.
-
 - `bf.Steps` and `bf.Timeline` (#273), two drawings in HTML and CSS, for reports, fragments and
   slides alike. `bf.Steps(["Data", "Features", "Model", "Output"], current=4)` lays out a
   process: equal boxes joined by arrows, one highlighted, stacked on a narrow screen.
@@ -985,7 +986,8 @@ First public release.
   inherits its base's renderer.
 - Ships inline type hints (`py.typed`). Python 3.11+.
 
-[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.15.2...HEAD
+[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/jeanmidevacc/briefing/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/jeanmidevacc/briefing/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/jeanmidevacc/briefing/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/jeanmidevacc/briefing/compare/v0.14.0...v0.15.0
