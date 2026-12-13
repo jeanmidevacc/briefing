@@ -61,8 +61,11 @@ short. Place it again between sections, with `current=`, to show how far the tal
 Starts a part of the talk: its number and title, and an optional line.
 
 ```python
-bf.deck.Section("Where we are", number=1, note="Revenue through Q3")
+bf.deck.Section("Where we are", note="Revenue through Q3")
 ```
+
+Sections are numbered 1, 2, 3… in turn, as the agenda numbers them; `number=` sets one by hand
+and `number=False` leaves the block empty.
 
 A block of the accent colour and very little text: the change of colour tells people a new
 part is starting.

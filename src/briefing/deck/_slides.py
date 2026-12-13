@@ -144,29 +144,32 @@ class Section(Slide):
 
     Args:
         title: The section's title, with inline Markdown as in captions.
-        number: Its number, shown large; leave it out for an unnumbered section.
+        number: Its number, shown large. Left out, it is the section's place among the deck's
+            numbered sections, the number the :class:`Agenda` gives it; ``False`` leaves the
+            block empty. A quiet section has no number unless one is given.
         note: A line under the title, such as what the section covers.
         quiet: Draw it in a neutral colour, as for the appendix.
         name: Stable slide id (letters, digits, ``_`` and ``-``): its link in the deck (``#name``).
 
     Example::
 
-        bf.deck.Section("Where we are", number=1, note="Revenue through Q3")
+        bf.deck.Section("Where we are", note="Revenue through Q3")   # numbered 1, 2… in turn
         bf.deck.Section("Appendix", quiet=True)
     """
 
     def __init__(
         self,
         title: str,
-        number: int | None = None,
+        number: int | bool | None = None,
         note: str | None = None,
         quiet: bool = False,
         name: BlockId | None = None,
     ) -> None:
         if not isinstance(title, str) or not title.strip():
             raise BriefingError(f"Section needs a title, such as Section('Where we are'); not {title!r}.")
-        if number is not None and (isinstance(number, bool) or not isinstance(number, int) or number < 0):
-            raise BriefingError(f"Section 'number' is a whole number such as 1, not {number!r}.")
+        if number is True or (number is not None and number is not False
+                              and (not isinstance(number, int) or number < 0)):
+            raise BriefingError(f"Section 'number' is a whole number such as 1, or False for none; not {number!r}.")
         if not isinstance(quiet, bool):
             raise BriefingError(f"Section 'quiet' is True or False, not {quiet!r}.")
         super().__init__(title=title, name=name)
@@ -175,7 +178,7 @@ class Section(Slide):
         self.quiet = quiet
 
     def __repr__(self) -> str:
-        number = f", number={self.number}" if self.number is not None else ""
+        number = f", number={self.number!r}" if self.number is not None else ""
         quiet = ", quiet=True" if self.quiet else ""
         return f"Section({self.title!r}{number}{quiet})"
 
@@ -253,9 +256,25 @@ def agenda_sections(slides: t.Sequence[Slide]) -> list[tuple[int, Section, str]]
     found: list[tuple[int, Section, str]] = []
     for place, slide in enumerate(slides, start=1):
         if isinstance(slide, Section) and not slide.quiet:
-            number = slide.number if slide.number is not None else len(found) + 1
+            given = slide.number
+            number = given if isinstance(given, int) and not isinstance(given, bool) else len(found) + 1
             found.append((place, slide, str(number)))
     return found
+
+
+def section_number(section: Section, slides: t.Sequence[Slide]) -> str | None:
+    """The number *section* shows on its accent block (#307): the one given, else its number in
+    the agenda of *slides*; none for ``number=False``, for a quiet section given none, and for a
+    section drawn outside a deck."""
+    given = section.number
+    if given is False or (given is None and section.quiet):
+        return None
+    if isinstance(given, int):
+        return str(given)
+    for _place, listed, number in agenda_sections(slides):
+        if listed is section:
+            return number
+    return None
 
 
 #: The special slides, by the ``type`` their JSON form has.
@@ -263,4 +282,4 @@ SPECIAL_SLIDES: dict[str, type[Slide]] = {
     "Cover": Cover, "Closing": Closing, "Section": Section, "KeyMessage": KeyMessage, "Agenda": Agenda,
 }
 
-__all__ = ["SPECIAL_SLIDES", "Agenda", "Closing", "Cover", "KeyMessage", "Section", "agenda_sections"]
+__all__ = ["SPECIAL_SLIDES", "Agenda", "Closing", "Cover", "KeyMessage", "Section", "agenda_sections", "section_number"]

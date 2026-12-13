@@ -533,7 +533,7 @@ The deck's last slide: the cover's look, with the main takeaway or next step and
 A section divider: the section's number and title on a block of the accent colour.
 
 - `title` (required): text. The section's title, with inline Markdown as in captions.
-- `number`: a whole number. Its number, shown large; leave it out for an unnumbered section.
+- `number`: a whole number or true or false. Its number, shown large. Left out, it is the section's place among the deck's numbered sections, the number the Agenda gives it; `False` leaves the block empty. A quiet section has no number unless one is given.
 - `note`: text. A line under the title, such as what the section covers.
 - `quiet`: true or false, default `false`. Draw it in a neutral colour, as for the appendix.
 - `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
