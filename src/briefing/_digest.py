@@ -1,8 +1,9 @@
-"""``bf.email.from_report`` (#199, experimental): a first draft of an email digest from a report.
+"""``bf.email.from_markdown`` (#284), and ``bf.email.from_report`` (#199, experimental).
 
-A digest is short, so it takes one page. Blocks an email shows stay; interactive ones
+From a report, a digest takes one page. Blocks an email shows stay; interactive ones
 become what a reader would see first (a DataTable's first rows, a Select's first panel);
-the rest is left out, and one warning names it.
+the rest is left out, and one warning names it. From Markdown, the author chose every
+slot, so a block an email can't show is an error instead.
 """
 from __future__ import annotations
 
@@ -10,12 +11,15 @@ import copy
 import re
 import typing as t
 import warnings
+from collections.abc import Mapping
+from pathlib import Path
 
 from briefing._error import BriefingError
 from briefing._experimental import experimental
+from briefing._markdown_first import items, read
 from briefing.blocks.asset import DataTable, Plot, Table
 from briefing.blocks.banner import Banner
-from briefing.blocks.base import Block
+from briefing.blocks.base import Block, wrap_block
 from briefing.blocks.chips import Chips
 from briefing.blocks.layout import Briefing, Card, Group, Page, Select
 from briefing.blocks.text import Alert, BigNumber, Text
@@ -168,4 +172,67 @@ def from_report(report: object, link: str | None = None, page: int | str = 0) ->
     return Digest(*blocks, link=link, footer=root.footer)
 
 
-__all__ = ["ROWS", "convert", "from_report"]
+def _slot(value: object, name: str, where: str) -> list[Block]:
+    """A slot in an email: only blocks a digest shows; a dataframe is a ``Table``."""
+    import pandas as pd
+
+    from briefing.email import _check
+
+    out: list[Block] = []
+    for item in items(value):
+        try:
+            block = Table(item) if isinstance(item, pd.DataFrame) else wrap_block(item)
+            _check(block)
+        except BriefingError as exc:
+            raise BriefingError(f"{where}: the slot {name!r}: {str(exc).removeprefix('Digest: ')}") from exc
+        out.append(block)
+    return out
+
+
+def from_markdown(
+    markdown: str | Path,
+    values: Mapping[str, t.Any] | None = None,
+    blocks: Mapping[str, t.Any] | None = None,
+    *,
+    link: str | None = None,
+    footer: str | None = None,
+) -> Digest:
+    """An email digest written in Markdown, with Python supplying its values and its blocks.
+
+    The Markdown is read as :func:`briefing.from_markdown` reads a report: prose filled
+    from ``values``, and a slot, a ``::: block <name>`` line closed by ``:::``, filled with
+    ``blocks[name]``. A slot holds only what an email shows: ``Text``, ``BigNumber``,
+    ``Alert``, ``Group``, ``Plot``, and a ``Table`` of up to 30 rows (a dataframe becomes
+    one). Any other block is an error that names the slot, since the author chose it.
+
+    Args:
+        markdown: The path of a ``.md`` file, or the Markdown itself.
+        values: Fills ``{name}`` and ``{name:spec}`` in the prose; each value shows as written.
+        blocks: What each slot holds: a block, a list of blocks, a string (``Text``) or a
+            dataframe of up to 30 rows (``Table``).
+        link: The full report's address: the digest's "Open the full report" button.
+        footer: The line at the foot of the email.
+
+    Returns:
+        The digest.
+
+    Raises:
+        BriefingError: With the file and line, for a block an email can't show, a missing
+            value or slot, a slot never closed or a block never used.
+
+    Example::
+
+        digest = bf.email.from_markdown("digest.md", values={"failing": 2},
+                                        blocks={"kpis": kpis}, link="https://example.com/report.html")
+        bf.email.to_eml(digest, "digest.eml", subject="Daily collection")
+    """
+    from briefing.email import Digest
+
+    sections, where = read(markdown, values, blocks, who="bf.email.from_markdown", take=_slot)
+    content = sections[0][2]
+    if not content:
+        raise BriefingError(f"{where}: the email is empty.")
+    return Digest(*content, link=link, footer=footer)
+
+
+__all__ = ["ROWS", "convert", "from_markdown", "from_report"]

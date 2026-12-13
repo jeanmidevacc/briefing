@@ -173,6 +173,69 @@ python -m briefing image q3-review.html --slide summary -o summary.png
 A deck isn't exported to PowerPoint: that would need another library and lose everything
 interactive.
 
+## Write it in Markdown
+
+{func}`~briefing.deck.from_markdown` writes a deck as an outline: the words in Markdown, Python
+supplying the numbers and the blocks. It reads the Markdown as {doc}`bf.from_markdown <markdown>`
+reads a report, then its headings make the slides.
+
+| In the Markdown | On the slides |
+| --- | --- |
+| `# Heading` | A {class}`~briefing.deck.Section` slide |
+| `## Heading` | Starts a slide with that title; `{#name}` or `{#auto}` names it |
+| `---` on its own line | Starts a slide that keeps the title |
+| `{name}`, `{name:spec}` | Filled from `values=`, as `Text(values=)` fills them |
+| `::: block <name>` … `:::` | `blocks[name]`: a block, a list of them, or a whole slide |
+| A slot holding a slide (`Cover`, `KeyMessage`…) | That slide; the prose after it keeps the title |
+| A `Banner` in the first slot | The title slide |
+
+```{briefing-example}
+:title: A deck written in Markdown
+:height: 420
+
+import briefing as bf
+
+outline = """
+::: block cover
+:::
+
+# Where we are {#where}
+
+## Revenue grew {growth:.0%} {#revenue}
+
+::: block revenue
+[Revenue against last quarter]
+:::
+
+All four regions grew; the **West** most.
+
+---
+
+The West opened two stores in August, and {stores} more open in Q4.
+
+## What's next {#next}
+
+::: block plan
+[The rollout, step by step]
+:::
+"""
+deck = bf.deck.from_markdown(
+    outline,
+    values={"growth": 0.12, "stores": 3},
+    blocks={
+        "cover": bf.deck.Cover("Q3 review", subtitle="Sales analytics", date="Oct 2026"),
+        "revenue": bf.BigNumber("Revenue", 4_200_000, prev_value=3_750_000, format="${:,.0f}"),
+        "plan": bf.Steps(["Pilot", "Two regions", "Everywhere"], current=1),
+    },
+    footer="Sales analytics",
+)
+bf.deck.save(deck, "markdown-deck.html", name="Q3 review")
+```
+
+Errors give the line: `deck.md:12: no value for {stores}`, `deck.md:9: no block for the slot
+'revenue'`, and a block given but never placed is an error too. The result is an ordinary
+`Deck`, to reorder or extend before saving. Headings and `---` lines inside code stay code.
+
 ## As JSON
 
 A deck has a JSON form, as a report does: `"slides"` in place of `"blocks"`, each slide

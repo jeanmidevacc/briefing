@@ -37,6 +37,10 @@ bf.save(report, "report.html", name="Daily collection")
   too, so a renamed slot isn't missed.
 - The report's own options (`footer`, `header`, `export`, `tabs`) go to `from_markdown`
   as they would to `Briefing`.
+- **Decks and emails** are written the same way:
+  {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` makes slides from the headings
+  (see {doc}`decks`), and {func}`bf.email.from_markdown <briefing.email.from_markdown>` an email
+  digest (see {doc}`email`).
 
 Plain Markdown with named slots is also what an agent edits best: the prose can change
 without touching the Python, and the Python without touching the prose.

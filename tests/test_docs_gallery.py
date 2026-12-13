@@ -49,8 +49,14 @@ def _report(example_id: str, tmp_path_factory: pytest.TempPathFactory) -> str:
 
 
 def _rules(example_id: str) -> dict[str, t.Any]:
-    """The contract of what the example saves: a report, or a fragment (full_html=False, #122)."""
-    return FRAGMENT_RULES if "full_html=False" in BY_ID[example_id].code else RULES
+    """The contract of what the example saves: a report, or a fragment (full_html=False, #122).
+
+    An email's HTML has no ``<title>``: the message's subject, given to ``to_message``, is its title.
+    """
+    code = BY_ID[example_id].code
+    if "bf.email.to_html" in code:
+        return {rule: check for rule, check in RULES.items() if rule != "document_head"}
+    return FRAGMENT_RULES if "full_html=False" in code else RULES
 
 
 def _cases() -> list[t.Any]:

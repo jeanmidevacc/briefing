@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Decks and emails written in Markdown (#284), as `bf.from_markdown` writes a report: the words
+  in Markdown, filled from `values=`, and a `::: block <name>` slot for each block Python
+  supplies. Unlike `from_report`, both are stable and give no `ExperimentalWarning`.
+  - `bf.deck.from_markdown(markdown, values, blocks, footer=, source=)`: a `# Heading` makes a
+    `bf.deck.Section` slide, a `## Heading` starts a slide (`{#name}` names it), a `---` line
+    starts a slide that keeps the title, and a slot may hold a whole slide (a `Cover`, a
+    `KeyMessage`…); a `Banner` in the first slot is the title slide.
+  - `bf.email.from_markdown(markdown, values, blocks, link=, footer=)`: a slot holds only what
+    an email shows (`Text`, `BigNumber`, `Alert`, `Group`, `Plot`, a `Table` of up to 30 rows;
+    a dataframe becomes a `Table`), and any other block is an error that names the slot.
 - Special slides (#273), each a `bf.deck.Slide` whose arguments are what goes on it, with its
   own `"type"` in the JSON form:
   - `bf.deck.Cover(title, subtitle=, by=, date=, logo=, image=)` opens the deck: the title large
