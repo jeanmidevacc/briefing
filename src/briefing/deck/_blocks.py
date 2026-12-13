@@ -73,6 +73,9 @@ class Slide(ContainerBlock):
         if not self.blocks and self.title is None:
             raise BriefingError("This Slide is empty: give it blocks, or a title for a section slide.")
 
+    def check_in(self, slides: Sequence[Slide]) -> None:
+        """Check this slide against the deck it is in, *slides*: an Agenda needs sections to list (#273)."""
+
     def __repr__(self) -> str:
         title = f", title={self.title!r}" if self.title else ""
         name = f", name={self.name!r}" if self.name else ""
@@ -118,6 +121,8 @@ class Deck:
                 )
         if footer is not None and not isinstance(footer, str):
             raise BriefingError(f"Deck 'footer' must be text such as 'Analytics team', not {footer!r}.")
+        for slide in resolved:
+            slide.check_in(resolved)
         self.slides: list[Slide] = resolved
         self.footer = _truncate(footer, _MAX_CAPTION_LEN) if footer else None
 

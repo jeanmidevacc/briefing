@@ -55,6 +55,7 @@ def _special() -> bf.deck.Deck:
     """One of each special slide (#273), and a big number."""
     return bf.deck.Deck(
         bf.deck.Cover("Q4 review", subtitle="Sales analytics", by="A. Martin, Data team", date="12 Dec 2026"),
+        bf.deck.Agenda(current=1),
         bf.deck.Section("Where we are", number=1, note="Revenue through Q3"),
         bf.deck.KeyMessage("Churn drops **30%** after the redesign", note="12 weeks, 48,000 users"),
         bf.deck.Slide(bf.BigNumber("Conversion", 0.124, prev_value=0.112, format="{:.1%}", change_as="points"),

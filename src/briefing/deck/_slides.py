@@ -206,9 +206,61 @@ class KeyMessage(Slide):
         return f"KeyMessage({self.message!r})"
 
 
+class Agenda(Slide):
+    """The talk's structure: the deck's sections, numbered in the accent colour, each a link to its slide.
+
+    It lists the :class:`Section` slides of its deck, but the quiet ones (the appendix), with
+    their numbers, or their place in the list when they have none. Put it after the cover, and
+    again between sections with ``current=`` to show how far the talk has come.
+
+    Args:
+        current: Which section to highlight, by its place in the list (1 for the first); the
+            others are muted. Leave it out to show them all alike.
+        title: The slide's heading.
+        name: Stable slide id (letters, digits, ``_`` and ``-``): its link in the deck (``#name``).
+
+    Example::
+
+        bf.deck.Agenda()            # after the cover
+        bf.deck.Agenda(current=2)   # before the second section
+    """
+
+    def __init__(self, current: int | None = None, title: str = "Agenda", name: BlockId | None = None) -> None:
+        if current is not None and (isinstance(current, bool) or not isinstance(current, int) or current < 1):
+            raise BriefingError(f"Agenda 'current' is a section's place in the list, 1 or more; not {current!r}.")
+        if not isinstance(title, str) or not title.strip():
+            raise BriefingError(f"Agenda 'title' is text such as 'Agenda', not {title!r}.")
+        super().__init__(title=title, name=name)
+        self.current = current
+
+    def check_in(self, slides: t.Sequence[Slide]) -> None:
+        sections = agenda_sections(slides)
+        if not sections:
+            raise BriefingError("This deck's Agenda has nothing to list: it lists the deck's bf.deck.Section "
+                                "slides. Add them, or leave the Agenda out.")
+        if self.current is not None and self.current > len(sections):
+            raise BriefingError(f"Agenda(current={self.current}), but the deck has {len(sections)} section(s) "
+                                "to list: current is a section's place in the list, from 1.")
+
+    def __repr__(self) -> str:
+        current = f"current={self.current}" if self.current is not None else ""
+        return f"Agenda({current})"
+
+
+def agenda_sections(slides: t.Sequence[Slide]) -> list[tuple[int, Section, str]]:
+    """What an Agenda lists: each Section that isn't quiet, with its place among the slides
+    (from 1) and the number it shows."""
+    found: list[tuple[int, Section, str]] = []
+    for place, slide in enumerate(slides, start=1):
+        if isinstance(slide, Section) and not slide.quiet:
+            number = slide.number if slide.number is not None else len(found) + 1
+            found.append((place, slide, str(number)))
+    return found
+
+
 #: The special slides, by the ``type`` their JSON form has.
 SPECIAL_SLIDES: dict[str, type[Slide]] = {
-    "Cover": Cover, "Closing": Closing, "Section": Section, "KeyMessage": KeyMessage,
+    "Cover": Cover, "Closing": Closing, "Section": Section, "KeyMessage": KeyMessage, "Agenda": Agenda,
 }
 
-__all__ = ["SPECIAL_SLIDES", "Closing", "Cover", "KeyMessage", "Section"]
+__all__ = ["SPECIAL_SLIDES", "Agenda", "Closing", "Cover", "KeyMessage", "Section", "agenda_sections"]

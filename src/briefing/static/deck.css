@@ -147,6 +147,31 @@ html.bf-deck-page { font-size: 22px; }
 .bf-message__text { margin: 0; font-size: 2.6rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
 .bf-message__note { margin: 0; font-size: 1rem; color: var(--bf-muted); }
 
+/* Agenda: the deck's sections, numbered in the accent colour, each a link to its slide. With
+   current=, that section is marked and the others muted. */
+.bf-agenda { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.bf-agenda__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; }
+.bf-agenda__link {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2rem;
+  padding: 0.35rem 1rem;
+  border-left: 6px solid transparent;
+  border-radius: 0 var(--bf-radius) var(--bf-radius) 0;
+  color: inherit;
+  text-decoration: none;
+}
+.bf-agenda__link:hover .bf-agenda__title, .bf-agenda__link:focus-visible .bf-agenda__title { text-decoration: underline; }
+.bf-agenda__number { min-width: 1.4em; font-size: 2rem; line-height: 1; font-weight: 800; color: var(--bf-accent);
+  font-variant-numeric: tabular-nums; }
+.bf-agenda__text { display: flex; flex-direction: column; gap: 0.15rem; }
+.bf-agenda__title { font-size: 1.4rem; font-weight: 700; }
+.bf-agenda__note { font-size: 0.85rem; color: var(--bf-muted); }
+.bf-agenda__item--current .bf-agenda__link { border-left-color: var(--bf-accent); background: var(--bf-surface); }
+.bf-slide--agenda-current .bf-agenda__item:not(.bf-agenda__item--current) :is(.bf-agenda__number, .bf-agenda__title) {
+  color: var(--bf-muted);
+}
+
 /* Big number: a BigNumber alone on a slide, or with one line of text, at an extra-large size in
    the accent colour, its comparison as the line of context. */
 .bf-slide--number .bf-bignumber { --bf-number-size: 5rem; background: none; border: 0; padding: 0; text-align: center; }

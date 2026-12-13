@@ -4903,6 +4903,61 @@
             "message"
           ],
           "additionalProperties": false
+        },
+        {
+          "description": "The talk's structure: the deck's sections, numbered in the accent colour, each a link to its slide.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "Agenda"
+            },
+            "current": {
+              "description": "Which section to highlight, by its place in the list (1 for the first); the others are muted. Leave it out to show them all alike.",
+              "anyOf": [
+                {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "title": {
+              "description": "The slide's heading.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": "Agenda"
+            },
+            "name": {
+              "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
         }
       ]
     }
