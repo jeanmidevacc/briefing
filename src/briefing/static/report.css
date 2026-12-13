@@ -342,6 +342,8 @@ html.bf-printing .bf-heading-actions { display: none; }
   border: 1px solid var(--bf-border);
   border-radius: var(--bf-radius);
   padding: 1.25rem 1.5rem;
+  container-type: inline-size;  /* the value is sized from the tile's width (#271) */
+  --bf-number-size: 2rem;
 }
 .bf-bignumber__heading {
   font-size: 0.75rem;
@@ -352,10 +354,18 @@ html.bf-printing .bf-heading-actions { display: none; }
   margin-bottom: 0.5rem;
 }
 .bf-bignumber__value {
-  font-size: 2rem;
+  font-size: var(--bf-number-size);
   font-weight: 700;
   color: var(--bf-text);
   line-height: 1.1;
+}
+/* A long value shrinks to fit its tile on one line, down to 60% of its size (#271). Python writes
+   how wide it is in em, --bf-value-ems: in a Group, the widest of its values, so a row shares one size. */
+@supports (width: 1cqi) {
+  .bf-bignumber__value {
+    font-size: clamp(calc(0.6 * var(--bf-number-size)), calc(100cqi / var(--bf-value-ems, 1)),
+                     var(--bf-number-size));
+  }
 }
 .bf-bignumber__change {
   display: inline-flex;
@@ -1063,7 +1073,7 @@ html.bf-printing .bf-heading-actions { display: none; }
 }
 @media (max-width: 640px) {
   .bf-group { grid-template-columns: 1fr !important; }
-  .bf-bignumber__value { font-size: 1.5rem; }
+  .bf-bignumber { --bf-number-size: 1.5rem; }
   .bf-report__header { flex-direction: column; gap: 0.25rem; }
   .bf-report__header:has(> .bf-report__heading, > .bf-report__logo) { align-items: flex-start; }
 }

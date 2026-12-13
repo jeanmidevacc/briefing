@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page too (`readers.example.org · Cold Machine`, or its path when it has no title), so they no
   longer read as duplicates (#268). A site cited once keeps its name alone, and every chip's
   tooltip now gives the full address.
+- `bf.BigNumber`: a long value no longer runs out of its tile (#271). It stays on one line and
+  shrinks to fit, down to 60% of its size, in reports, fragments and slides alike. In a `Group`,
+  the values share one size, the one the widest needs, so a row of tiles reads evenly. Short
+  values keep their size. This works without a script: Python writes each value's width
+  (`--bf-value-ems`) and CSS sizes it from its tile's width.
 
 ## [0.15.0] - 2026-12-06
 
