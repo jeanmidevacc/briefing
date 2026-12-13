@@ -44,6 +44,11 @@ bf.deck.save(deck, "q3-review.html", name="Q3 review", formatting=theme)
 Click the deck, then use the arrow keys. `O` shows every slide; `F` goes full screen. The
 theme is a report's (see the theming guide), and `theme.plotly_template()` puts the chart in it.
 
+{doc}`slide-layouts` shows every layout a deck needs, from the cover to the appendix, with its
+code. To start from a whole deck, the {doc}`../gallery/index` has six deck templates: a
+quarterly review, a project status update, experiment results, a model review, five
+findings, and every layout.
+
 ## Slides
 
 A {class}`~briefing.deck.Deck` holds {class}`~briefing.deck.Slide` objects, in order. A

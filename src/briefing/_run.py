@@ -52,6 +52,20 @@ def _comparable(saved: Path) -> Path:
     return saved
 
 
+def _write_spec(built: t.Any, path: Path) -> None:
+    """``--spec``: the JSON of what was built, next to its HTML."""
+    from briefing import to_spec
+
+    spec_path = path.with_suffix(".json")
+    spec, left_out = to_spec(built, inline=True)
+    if left_out:  # objects JSON can't hold: the saved file isn't the whole report
+        warnings.warn(f"--spec: {', '.join(sorted(left_out))} can't be written into JSON (a pandas Styler, a "
+                      "Matplotlib figure, a frame with an index of its own…), so --diff can't compare with the "
+                      "saved JSON. For a frame, reset_index() fixes it.", stacklevel=3)
+    spec_path.write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    print(f"{spec_path}: {format_size(spec_path.stat().st_size)}")
+
+
 def run(
     build: Callable[[], t.Any],
     out: str | Path = "reports/index.html",
@@ -65,8 +79,13 @@ def run(
     ``--max-size`` sets the size warning, and ``--deck`` also writes a first draft of a slide
     deck (experimental, :func:`briefing.deck.from_report`).
 
+    When ``build`` returns a :class:`~briefing.deck.Deck`, the deck is saved as
+    :func:`briefing.deck.save` saves it; ``--spec`` writes its JSON, and ``--diff`` and
+    ``--deck``, which are for reports, are errors.
+
     Args:
-        build: A function that returns the report (a ``Briefing``, or what ``save`` takes).
+        build: A function that returns the report (a ``Briefing``, or what ``save`` takes), or
+            a deck.
         out: Where to write the HTML, unless ``--out`` says otherwise.
         name: The report's title.
         formatting: The theme.
@@ -78,7 +97,7 @@ def run(
             bf.run(build, out="reports/index.html", name="Daily collection")
             # python build_report.py --open --spec --diff reports/yesterday.json --deck
     """
-    from briefing import save, stringify, to_spec
+    from briefing import save, stringify
     from briefing.diff import diff
 
     parser = argparse.ArgumentParser(description=f"Build {name} and save it as HTML.")
@@ -94,22 +113,30 @@ def run(
                         help="also write a first draft of a slide deck, as <out>-deck.html (experimental)")
     args = parser.parse_args(argv)
 
+    from briefing import deck
     from briefing.blocks.layout import Briefing
 
-    report = Briefing.wrap(build())
+    built = build()
     path: Path = args.out
+    if isinstance(built, deck.Deck):
+        for flag, given in (("--diff", args.diff is not None), ("--deck", args.deck)):
+            if given:
+                parser.exit(2, f"error: {flag} is for reports, and this script builds a deck.\n")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        deck.save(built, path, name=name, formatting=formatting, max_size=args.max_size)
+        print(f"{path}: {format_size(path.stat().st_size)}")
+        if args.spec:
+            _write_spec(built, path)
+        if args.open:
+            webbrowser.open(path.resolve().as_uri())
+        return path
+
+    report = Briefing.wrap(built)
     path.parent.mkdir(parents=True, exist_ok=True)
     save(report, str(path), name=name, formatting=formatting, max_size=args.max_size)
     print(f"{path}: {format_size(path.stat().st_size)}")
     if args.spec:
-        spec_path = path.with_suffix(".json")
-        spec, left_out = to_spec(report, inline=True)
-        if left_out:  # objects JSON can't hold: the saved file isn't the whole report
-            warnings.warn(f"--spec: {', '.join(sorted(left_out))} can't be written into JSON (a pandas Styler, a "
-                          "Matplotlib figure, a frame with an index of its own…), so --diff can't compare with the "
-                          "saved JSON. For a frame, reset_index() fixes it.", stacklevel=2)
-        spec_path.write_text(json.dumps(spec, indent=1), encoding="utf-8")
-        print(f"{spec_path}: {format_size(spec_path.stat().st_size)}")
+        _write_spec(report, path)
     if args.diff is not None:
         try:
             changed = diff(_comparable(args.diff), report)

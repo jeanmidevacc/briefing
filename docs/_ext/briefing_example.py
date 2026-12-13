@@ -103,10 +103,10 @@ def _frame(src: str, title: str, height: int) -> nodes.raw:
 
 
 class BriefingTemplate(SphinxDirective):
-    """A template's two variants as tabs over one live preview (#278)."""
+    """A template's two variants as tabs over one live preview (#278); ``:preview:`` shows only the preview."""
 
     required_arguments = 1
-    option_spec = {"height": directives.positive_int}
+    option_spec = {"height": directives.positive_int, "preview": directives.flag}
 
     def run(self) -> list[nodes.Node]:
         from briefing import gallery
@@ -122,6 +122,8 @@ class BriefingTemplate(SphinxDirective):
         (out / OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
 
         result: list[nodes.Node] = []
+        if "preview" in self.options:
+            return self._preview(template, up, out)
         tabs = "".join(
             f'<button type="button" role="tab" class="bf-template__tab" data-variant="{variant}" '
             f'aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">{html.escape(label)}</button>'
@@ -155,7 +157,10 @@ class BriefingTemplate(SphinxDirective):
             result.append(_raw(f'<p><a class="bf-template__download" href="{href}" download>'
                                f"Download the files ({archive.name})</a></p></div>"))
         result.append(_raw("</div>"))
+        return result + self._preview(template, up, out)
 
+    def _preview(self, template: Any, up: str, out: Path) -> list[nodes.Node]:
+        """The template's live preview, rendered from its Python variant."""
         with tempfile.TemporaryDirectory(prefix="briefing-template-") as tmp:
             try:
                 rendered = run_template(template.name, Path(tmp))
@@ -164,8 +169,7 @@ class BriefingTemplate(SphinxDirective):
             target = f"gallery-{template.name}.html"
             shutil.copyfile(rendered, out / OUTPUT_DIR / target)
         self.env.note_dependency(__file__)
-        result.append(_frame(f"{up}{OUTPUT_DIR}/{target}", template.title, self.options.get("height", 900)))
-        return result
+        return [_frame(f"{up}{OUTPUT_DIR}/{target}", template.title, self.options.get("height", 900))]
 
 
 class BriefingGallery(SphinxDirective):
