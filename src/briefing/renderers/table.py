@@ -91,12 +91,13 @@ def _number_key(f: float) -> str:
     return str(int(f)) if f.is_integer() and abs(f) < 2**53 else repr(f)
 
 
-def _td(text: str, key: str | None, href: str | None, wrap: bool = False) -> str:
+def _td(text: str, key: str | None, href: str | None, wrap: bool = False, num: bool = False) -> str:
     """A cell: its text (a link to *href*, #33), and its sort key when that differs from the text;
-    *wrap*: its text wraps (#151)."""
+    *wrap*: its text wraps (#151); *num*: a number, right-aligned (#310)."""
     sort_attr = "" if key is None or key == text else f' data-sort="{_html.escape(key)}"'
-    if wrap:
-        sort_attr = ' class="bf-dt__wrap"' + sort_attr
+    names = " ".join(name for name, on in (("bf-dt__wrap", wrap), ("bf-dt__num", num)) if on)
+    if names:
+        sort_attr = f' class="{names}"' + sort_attr
     shown = _html.escape(text)
     if href is not None:
         shown = f'<a href="{_html.escape(href)}" target="_blank" rel="noopener noreferrer">{shown}</a>'
@@ -110,7 +111,105 @@ def _use_index(df: t.Any) -> bool:
     return not isinstance(df.index, pd.RangeIndex) or df.index.name is not None
 
 
+def _numeric_index(df: t.Any) -> bool:
+    """Whether *df*'s index (of one level) holds numbers, not booleans."""
+    from pandas.api.types import is_bool_dtype, is_numeric_dtype
+
+    return df.index.nlevels == 1 and is_numeric_dtype(df.index.dtype) and not is_bool_dtype(df.index.dtype)
+
+
+#: Text that reads as a number (#310): a sign, a currency, digits with separators, a decimal part
+#: and a unit or a percentage, such as ``"$1,200"``, ``"-11.4%"``, ``"+0.8 pt"`` or ``"512 ms"``.
+_NUMBER_TEXT = re.compile(
+    r"[+\-\u2212\u00b1]?\s?[$\u20ac\u00a3\u00a5]?\s?[+\-\u2212]?\d[\d,\u202f\u00a0]*(?:\.\d+)?"
+    r"\s?(?:%|pp|pt|x|\u00d7|[kKMBT]|bn|ms|s|min|h|d)?"
+)
+#: Cells that hold nothing: they don't stop a column from being one of numbers.
+_BLANK = {"", "-", "\u2013", "\u2014", "nan", "NaN", "None", "<NA>"}
+#: How many of a text column's values are read to tell (enough for any table people read).
+_TEXT_SAMPLE = 10_000
+
+
+def _number_text(values: t.Iterable[t.Any]) -> bool:
+    """Whether every value that isn't blank is text that reads as a number, and one is."""
+    seen = False
+    for count, value in enumerate(values):
+        if count == _TEXT_SAMPLE:
+            break
+        if value is None or (isinstance(value, float) and math.isnan(value)):
+            continue
+        if not isinstance(value, str):
+            return False
+        text = value.strip()
+        if text in _BLANK:
+            continue
+        if _NUMBER_TEXT.fullmatch(text) is None:
+            return False
+        seen = True
+    return seen
+
+
+def numeric_columns(df: t.Any) -> set[int]:
+    """The positions of *df*'s columns of numbers, which a table right-aligns (#310): numbers by
+    their type, before any format (not booleans), and text that reads as a number in every cell,
+    as a column formatted before it reached the table (``"61%"``, ``"$4,716"``)."""
+    from pandas.api.types import is_bool_dtype, is_numeric_dtype, is_object_dtype, is_string_dtype
+
+    def numbers(j: int, dtype: t.Any) -> bool:
+        if is_numeric_dtype(dtype):
+            return not is_bool_dtype(dtype)
+        return (is_object_dtype(dtype) or is_string_dtype(dtype)) and _number_text(df.iloc[:, j].tolist())
+
+    return {j for j, dtype in enumerate(df.dtypes) if numbers(j, dtype)}
+
+
 # ── static Table ──────────────────────────────────────────────────────────────
+
+#: A static table's numeric cells (#310): right-aligned, with tabular figures (report.css).
+NUM_CLASS = "bf-table__num"
+
+_TR = re.compile(r"<tr\b[^>]*>.*?</tr>", re.S)
+_STYLER_CELL = re.compile(r'class="((?:data row\d+|col_heading level\d+) col(\d+))"')
+
+
+def _nth_tags(row: str, tag: str, wanted: set[int]) -> str:
+    """*row* with ``class="bf-table__num"`` on its bare ``<tag>`` cells at the *wanted* positions."""
+    seen = -1
+
+    def mark(match: re.Match[str]) -> str:
+        nonlocal seen
+        seen += 1
+        return f'<{tag} class="{NUM_CLASS}">' if seen in wanted else match.group(0)
+
+    return re.sub(f"<{tag}>", mark, row)
+
+
+def _align_plain(table_html: str, df: t.Any, index: bool) -> str:
+    """pandas' ``to_html`` of *df*, its numeric columns marked (#310): each body row has one
+    ``<td>`` per column, in order (the index is in ``<th>``s), and with one level of columns the
+    first header row has a ``<th>`` per index level, then one per column."""
+    numeric = numeric_columns(df)
+    if not numeric:
+        return table_html
+    head, tbody, body = table_html.partition("<tbody>")
+    body = _TR.sub(lambda m: _nth_tags(m.group(0), "td", numeric), body)
+    if df.columns.nlevels == 1:
+        skip = df.index.nlevels if index else 0
+        first = _TR.search(head)
+        if first is not None:
+            row = _nth_tags(first.group(0), "th", {skip + j for j in numeric})
+            head = head[:first.start()] + row + head[first.end():]
+    return head + tbody + body
+
+
+def _align_styler(table_html: str, df: t.Any) -> str:
+    """A Styler's HTML, the cells of *df*'s numeric columns marked (#310), found by the
+    ``colN`` class pandas gives each one. Its own ``text-align``, set on the cell's id, still wins."""
+    numeric = numeric_columns(df)
+    return _STYLER_CELL.sub(
+        lambda m: f'class="{m.group(1)} {NUM_CLASS}"' if int(m.group(2)) in numeric else m.group(0), table_html
+    )
+
 
 #: The ``class`` attribute in a Styler's table attributes, quoted either way or not at all.
 _CLASS_ATTR = re.compile(r"""(?<![\w-])class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", re.IGNORECASE)
@@ -152,15 +251,13 @@ def render_table(block: Table, idgen: IdGen | None = None) -> str:
         uuid = idgen.next("table")
         styled = copy.copy(data).set_uuid(uuid)
         own = getattr(styled, "table_attributes", None)  # not in pandas-stubs
-        table_html = styled.to_html(table_attributes=_with_table_class(own))
+        frame = t.cast(t.Any, styled).data  # not in pandas-stubs
+        table_html = _align_styler(styled.to_html(table_attributes=_with_table_class(own)), frame)
         if idgen.prefix:  # in a fragment (#122), every id and selector starts with its embed id
             table_html = table_html.replace(f"T_{uuid}", uuid)
     else:
-        table_html = data.to_html(
-            classes="bf-table__table",
-            border=0,
-            index=_use_index(data),
-        )
+        index = _use_index(data)
+        table_html = _align_plain(data.to_html(classes="bf-table__table", border=0, index=index), data, index)
 
     caption_html = (
         f'<div class="bf-table__caption">{inline_markdown(block.caption)}</div>'
@@ -193,16 +290,19 @@ def render_datatable(block: DataTable, receiver: bool = False) -> str:
     col_idx = 0
     if show_index:
         idx_name = _html.escape(str(df.index.name or ""))
+        num = " bf-dt__num" if _numeric_index(df) else ""
         header_cells += (
-            f'<th class="bf-dt__th" data-col="{col_idx}" scope="col">'
+            f'<th class="bf-dt__th{num}" data-col="{col_idx}" scope="col">'
             f"<span>{idx_name}</span>"
             f'<span class="bf-dt__sort-icon" aria-hidden="true"></span>'
             f"</th>"
         )
         col_idx += 1
-    for col in df.columns:
+    numeric = numeric_columns(df)
+    for j, col in enumerate(df.columns):
+        num = " bf-dt__num" if j in numeric else ""
         header_cells += (
-            f'<th class="bf-dt__th" data-col="{col_idx}" scope="col">'
+            f'<th class="bf-dt__th{num}" data-col="{col_idx}" scope="col">'
             f"<span>{_html.escape(str(col))}</span>"
             f'<span class="bf-dt__sort-icon" aria-hidden="true"></span>'
             f"</th>"
@@ -213,7 +313,7 @@ def render_datatable(block: DataTable, receiver: bool = False) -> str:
     big = from_json(block)
     columns = _columns(block, show_index)
     rows_html = "".join(
-        "<tr>" + "".join(_td(c.texts[i], c.keys[i], c.hrefs[i] if c.hrefs else None, c.wrap) for c in columns)
+        "<tr>" + "".join(_td(c.texts[i], c.keys[i], c.hrefs[i] if c.hrefs else None, c.wrap, c.num) for c in columns)
         + "</tr>"
         for i in range(min(len(df), PAGE_ROWS) if big else len(df))
     )
@@ -323,6 +423,7 @@ class _Column:
     keys: list[str | None]
     hrefs: list[str | None] | None
     wrap: bool = False
+    num: bool = False
 
 
 def _missing(value: t.Any) -> bool:
@@ -341,14 +442,15 @@ def _columns(block: DataTable, show_index: bool) -> list[_Column]:
     names = ([None] if show_index else []) + list(df.columns)
     values = ([df.index.tolist()] if show_index else []) + [df.iloc[:, j].tolist() for j in range(df.shape[1])]
     by_name = {str(name): column for name, column in zip(names, values, strict=True) if name is not None}
+    numeric = ({-1} if show_index and _numeric_index(df) else set()) | numeric_columns(df)
     columns = []
-    for name, column in zip(names, values, strict=True):
+    for j, (name, column) in enumerate(zip(names, values, strict=True), start=-1 if show_index else 0):
         how = formats.get(name) if name is not None else None
         template = links.get(name) if name is not None else None
         texts = _formatted(how, name, column) if how is not None else [_fmt(v) for v in column]
         hrefs = _hrefs(template, name, column, by_name) if template is not None else None
         wraps = name is not None and (block.wrap is True or (isinstance(block.wrap, list) and name in block.wrap))
-        columns.append(_Column(texts, [_sort_key(v) for v in column], hrefs, wraps))
+        columns.append(_Column(texts, [_sort_key(v) for v in column], hrefs, wraps, j in numeric))
     return columns
 
 
@@ -418,6 +520,9 @@ def _payload(rows: int, columns: list[_Column]) -> dict[str, t.Any]:
     wrap = [j for j, c in enumerate(columns) if c.wrap]
     if wrap:
         payload["wrap"] = wrap  # the columns whose text wraps (#151)
+    num = [j for j, c in enumerate(columns) if c.num]
+    if num:
+        payload["num"] = num  # the columns of numbers, right-aligned (#310)
     return payload
 
 

@@ -270,15 +270,20 @@ class _Writer:
 
     def table(self, block: Table) -> str:
         from briefing.renderers.inline import inline_markdown
-        from briefing.renderers.table import _fmt
+        from briefing.renderers.table import _fmt, numeric_columns
 
         frame = _frame(block)
         border, text = self.fmt.border_color, self.fmt.text_color
-        head = "".join(f'<th style="padding: 6px 8px; border-bottom: 2px solid {border}; text-align: left; '
-                       f'font-size: 13px; color: {text}">{_html.escape(str(c))}</th>' for c in frame.columns)
+        numeric = numeric_columns(frame)  # right-aligned, with digits of one width (#310)
+        align = ["text-align: right; font-variant-numeric: tabular-nums" if j in numeric else "text-align: left"
+                 for j in range(frame.shape[1])]
+        head = "".join(f'<th style="padding: 6px 8px; border-bottom: 2px solid {border}; {align[j]}; '
+                       f'font-size: 13px; color: {text}">{_html.escape(str(c))}</th>'
+                       for j, c in enumerate(frame.columns))
         body = "".join(
-            "<tr>" + "".join(f'<td style="padding: 6px 8px; border-bottom: 1px solid {border}; font-size: 13px; '
-                             f'color: {text}">{_html.escape(str(_fmt(v)))}</td>' for v in row) + "</tr>"
+            "<tr>" + "".join(f'<td style="padding: 6px 8px; border-bottom: 1px solid {border}; {align[j]}; '
+                             f'font-size: 13px; color: {text}">{_html.escape(str(_fmt(v)))}</td>'
+                             for j, v in enumerate(row)) + "</tr>"
             for row in frame.itertuples(index=False, name=None))
         caption = (f'<div style="margin-bottom: 6px; font-size: 13px; color: {self.fmt.muted_color}">'
                    f"{inline_markdown(block.caption)}</div>" if block.caption else "")
