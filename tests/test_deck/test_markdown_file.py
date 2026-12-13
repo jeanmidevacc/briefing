@@ -275,3 +275,29 @@ def test_the_command_line_says_where_and_fails_on_an_error(tmp_path: Path,
     assert "q4.md:3: there is no directive '::: kpi'" in capsys.readouterr().err
     assert not (tmp_path / "q4.html").exists()
     assert main(["render", str(tmp_path / "missing.md")]) == 1
+
+
+# ── charts need their library (#317) ─────────────────────────────────────────
+
+
+def test_chart_fences_are_found_with_their_kind_and_line_and_not_inside_code() -> None:
+    from briefing._mdfile import chart_fences
+
+    lines = ["## A", "```chart bar", "a, b", "```", "", "````markdown", "```chart line", "```", "````",
+             "::: block x", "~~~chart", "~~~", ":::", "```python", "print(1)", "```"]
+    assert chart_fences(lines) == [(2, "bar"), (11, "")]
+
+
+@pytest.mark.parametrize(("output", "library", "article"), [("deck", "plotly", "a"), ("email", "matplotlib", "an")])
+def test_a_missing_chart_library_names_itself_and_the_install_line(monkeypatch: pytest.MonkeyPatch, output: str,
+                                                                    library: str, article: str) -> None:
+    from briefing import _mdfile
+
+    monkeypatch.setattr(_mdfile, "_installed", lambda module: False)
+    document = _mdfile.read("## A\n\n```chart bar\na, b\n```\n\n```chart line\na, b\n```", _mdfile.DECK_KEYS, "test")
+    with pytest.raises(_mdfile.MarkdownError) as caught:
+        _mdfile.check_chart_library(document, output)
+    assert caught.value.code == "missing-library" and caught.value.line == 3
+    assert str(caught.value) == (f"<markdown>:3: this file's 2 charts need {library} to be drawn in {article} "
+                                 f"{output}, and it isn't installed. Install it with: pip install \"briefing[charts]\"")
+    _mdfile.check_chart_library(_mdfile.read("## A\n\nx", _mdfile.DECK_KEYS, "test"), output)  # no chart, no need

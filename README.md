@@ -55,6 +55,7 @@ cloud account required.
 ```bash
 pip install briefing                 # every block (lab included): reports, decks, email digests
 pip install "briefing[altair]"       # Altair charts: the Vega runtime they embed
+pip install "briefing[charts]"       # charts written in a Markdown file: Plotly and Matplotlib
 pip install "briefing[pillow]"       # lighter images: resize and re-encode them on the way in
 pip install "briefing[image]"        # PNG and PDF exports (then, once: playwright install chromium)
 ```

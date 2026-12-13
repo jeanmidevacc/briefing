@@ -50,6 +50,8 @@ CODES: dict[str, tuple[Severity, str]] = {
     "unknown-key": ("error", "A Markdown file's front matter has a key briefing doesn't read; the hint lists "
                              "them."),
     "missing-file": ("error", "A file a Markdown file names (a logo, a picture, a CSV) isn't next to it."),
+    "missing-library": ("error", "A Markdown file has a chart, and the library that draws it isn't installed; "
+                        "the hint gives the install line."),
     "too-big": ("warning", "The rendered report is bigger than max_size (10 MB by default); the message "
                            "names its largest parts."),
 }

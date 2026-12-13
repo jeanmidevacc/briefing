@@ -470,12 +470,14 @@ def _table(node: PipeTable, context: Context) -> Block:
 
 @dataclass
 class Document:
-    """A Markdown file read: its front matter, its nodes, and the name its errors use."""
+    """A Markdown file read: its front matter, its nodes, the name its errors use, and the line
+    and kind of each chart fence."""
 
     where: str
     front: FrontMatter
     nodes: list[Node]
     folder: Path
+    charts: list[tuple[int, str]] = field(default_factory=list)
 
 
 def read(markdown: str | Path, keys: Mapping[str, str], who: str) -> Document:
@@ -486,7 +488,58 @@ def read(markdown: str | Path, keys: Mapping[str, str], who: str) -> Document:
     folder = Path(markdown).expanduser().parent if where != "<markdown>" else Path.cwd()
     lines = text.splitlines()
     front, first = front_matter(lines, where, keys)
-    return Document(where, front, parse(lines, first, where), folder)
+    return Document(where, front, parse(lines, first, where), folder, chart_fences(lines, first))
+
+
+_CHART_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*chart\b[ \t]*(\S*)")
+
+
+def chart_fences(lines: list[str], first: int = 0) -> list[tuple[int, str]]:
+    """The line and kind (``bar``…) of each ```` ```chart ```` fence, inside directives too."""
+    found: list[tuple[int, str]] = []
+    fence: str | None = None
+    for index in range(first, len(lines)):
+        line = lines[index]
+        if fence is not None:
+            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                fence = None
+            continue
+        if (chart := _CHART_FENCE.match(line)) is not None:
+            found.append((index + 1, chart.group(2)))
+        if (opened := re.match(r"^[ \t]*(`{3,}|~{3,})", line)) is not None:
+            fence = opened.group(1)
+    return found
+
+
+#: The library that draws a Markdown file's charts, by what the file makes (#312, decided).
+CHART_LIBRARY = {"deck": "plotly", "report": "plotly", "email": "matplotlib"}
+#: How to install it.
+INSTALL_CHARTS = 'pip install "briefing[charts]"'
+
+
+def _installed(module: str) -> bool:
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def check_chart_library(document: Document, output: str) -> None:
+    """Raise, at its first chart, when *document* has charts and the library that draws them in
+    an *output* (``deck``, ``report`` or ``email``) isn't installed; before anything is drawn.
+    A file without charts needs no chart library."""
+    if not document.charts:
+        return
+    library = CHART_LIBRARY[output]
+    if not _installed(library):
+        line = document.charts[0][0]
+        count = len(document.charts)
+        what = "this chart needs" if count == 1 else f"this file's {count} charts need"
+        raise MarkdownError(document.where, line, "missing-library",
+                            f"{what} {library} to be drawn in {'an' if output == 'email' else 'a'} {output}, "
+                            f"and it isn't installed.", f"Install it with: {INSTALL_CHARTS}")
 
 
 @dataclass
@@ -665,6 +718,7 @@ def build_deck(
 ) -> Built:
     """The deck *document* describes, and the line each of its slides starts on; with *record*,
     the warnings its blocks give are kept with their line instead of shown."""
+    check_chart_library(document, "deck")
     context = Context(document.where, dict(values or {}), dict(blocks or {}), document.folder)
     builder = _DeckBuilder(document, context)
     caught: list[tuple[int, str]] = []

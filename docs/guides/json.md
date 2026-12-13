@@ -118,6 +118,7 @@ renders its blocks to be sure.
 | `too-big` | warning | The rendered report is bigger than `max_size` (10 MB by default); the message names its largest parts |
 | `invalid-markdown`, `unknown-directive`, `unknown-key` | error | In a deck's Markdown file: a line that can't be read (a directive never closed, a `kpis` line without its three parts…), a `::: directive` or a front-matter key that doesn't exist |
 | `missing-file` | error | A file a Markdown file names (a logo, a picture, a CSV) isn't next to it |
+| `missing-library` | error | A Markdown file has a chart, and the library that draws it isn't installed; the hint gives the install line |
 
 Without `data`, references aren't checked, and neither is rendering: `validate(spec)`
 checks the JSON alone. A Python report works too: `bf.validate(report)` checks it through

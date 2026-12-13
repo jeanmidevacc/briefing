@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   special slides; a `Source: …` line gives a slide its source. `python -m briefing validate
   q4.md` reports problems at their line (`q4.md:12`), with the new codes `invalid-markdown`,
   `unknown-directive`, `unknown-key` and `missing-file`. See the guide "One Markdown file".
+- A `charts` extra (#317): `pip install "briefing[charts]"` installs Plotly and Matplotlib, which
+  draw the charts written in a Markdown file (Plotly in decks and reports, Matplotlib in emails).
+  `pip install briefing` doesn't change, and `import briefing` still imports neither. A Markdown
+  file with a chart and no library to draw it stops `validate` and `render` at that chart, before
+  anything is drawn, with the install line (new code `missing-library`).
 
 ## [0.16.2] - 2026-12-13
 
