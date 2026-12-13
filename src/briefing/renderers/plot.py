@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import contextvars
 import functools
 import html as _html
 import io
@@ -395,11 +396,59 @@ def _scope_svg_ids(svg: str, prefix: str) -> str:
     )
 
 
+# ── slide sizes (#308) ───────────────────────────────────────────────────────
+
+#: Plotly font sizes on a 1280 × 720 slide, in CSS pixels: ticks and legend, then axis titles.
+SLIDE_FONT_SIZE = 14
+SLIDE_AXIS_TITLE_SIZE = 16
+
+_ON_SLIDE: contextvars.ContextVar[bool] = contextvars.ContextVar("briefing_plot_on_slide", default=False)
+
+
+@contextlib.contextmanager
+def on_slide() -> t.Iterator[None]:
+    """Draw the charts rendered inside it at slide sizes (a deck's slides, #308)."""
+    token = _ON_SLIDE.set(True)
+    try:
+        yield
+    finally:
+        _ON_SLIDE.reset(token)
+
+
+def slide_sized(fig: t.Any) -> t.Any:
+    """A copy of the Plotly figure *fig* with fonts that read on a slide: ticks and legend at
+    :data:`SLIDE_FONT_SIZE`, axis titles at :data:`SLIDE_AXIS_TITLE_SIZE`; each only where neither
+    the figure nor its template sets a size of its own."""
+    import plotly.graph_objects as go
+
+    fig = go.Figure(fig)
+    template = fig.layout.template.layout if fig.layout.template else None
+
+    def unset(own: t.Any, path: tuple[str, ...]) -> bool:
+        if own is not None:
+            return False
+        value: t.Any = template
+        for key in path:
+            value = getattr(value, key, None) if value is not None else None
+        return value is None
+
+    if unset(fig.layout.font.size, ("font", "size")):
+        fig.update_layout(font_size=SLIDE_FONT_SIZE)
+    for kind, axes in (("xaxis", fig.select_xaxes()), ("yaxis", fig.select_yaxes())):
+        for axis in axes:
+            if unset(axis.title.font.size, (kind, "title", "font", "size")):
+                axis.title.font.size = SLIDE_AXIS_TITLE_SIZE
+    return fig
+
+
 def _render_plotly(fig: t.Any, responsive: bool, div_id: str) -> str:
     try:
         import plotly.io as pio
     except ImportError as exc:
         raise BriefingError("plotly is not installed. Run: pip install plotly") from exc
+
+    if _ON_SLIDE.get():
+        fig = slide_sized(fig)
 
     return str(
         pio.to_html(

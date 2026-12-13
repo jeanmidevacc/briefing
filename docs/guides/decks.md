@@ -128,11 +128,14 @@ browser, so that the content fills the room under the title:
    and the room left is split above and below it. A row of `BigNumber`s grows no further
    than lets every value keep its size on one line.
 2. **A chart alone on a slide takes the room left** (a Plotly chart: other charts grow
-   with the text), its caption still under it. A `Card` beside it in a `Group` is as tall
-   as the chart.
+   with the text), its caption still under it. Text or a `Card` beside it in a `Group`
+   grows as short text does, in its own column, and the chart is as tall as the row.
 3. **Content too tall for its slide shrinks,** keeping the slide's width, down to 70%.
 4. Below that, the slide scrolls and shows a "Doesn't fit" mark, so nothing is cut
    without anyone noticing. Split the slide in two.
+
+On a slide, a Plotly chart's text is drawn at slide sizes: ticks and legend at 14 px, axis
+titles at 16 px, where the figure (or its template) sets no size of its own.
 
 `Slide(..., align="top")` keeps a slide's content at its size and at the top, for a slide
 meant to be read from the top down, such as a long list or a table to scan. Printing, the

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `bf.deck.Section` without `number=` shows its number, the one the agenda gives it: 1, 2, 3…
   in turn (#307). It used to leave its block of colour empty. `number=False` keeps it empty, and
   a quiet section (the appendix) stays unnumbered.
+- Charts on slides read from the back of the room (#308): a Plotly chart's ticks and legend are
+  drawn at 14 px and its axis titles at 16 px, unless the figure or its template sets a size.
+  The same figure in a report keeps its own sizes. Text or a `Card` beside a chart in a `Group`
+  now grows as short text does, and the chart takes the room left beside it.
 
 ## [0.16.0] - 2026-12-13
 

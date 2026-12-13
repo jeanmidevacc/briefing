@@ -33,6 +33,7 @@ _MEASURE = """() => Array.from(document.querySelectorAll('.bf-slide')).map(slide
     captionTop: caption ? box(caption).top : null,
     cell: plot ? box(plot.closest('.bf-group > *, .bf-slide__content > *')).height : null,
     card: card ? box(card).height : null,
+    zoom: Array.from(slide.querySelectorAll('.bf-group > *')).map(c => Number(c.style.zoom || 1)),
     values: Array.from(slide.querySelectorAll('.bf-bignumber__value')).map(v => getComputedStyle(v).fontSize),
     overflow: slide.classList.contains('bf-slide--overflow'),
   };
@@ -76,6 +77,41 @@ def test_a_card_beside_a_chart_is_as_tall_as_the_chart(viewer: Viewer) -> None:
                                                             widths=[2, 1]), title="Chart and takeaway")))
     assert slide["plot"] > 460
     assert abs(slide["card"] - slide["cell"]) < 2, slide
+
+
+def _two_columns(height: int = 300) -> bf.deck.Slide:
+    fig = plotly_figure()
+    fig.update_layout(height=height)
+    return bf.deck.Slide(bf.Group(bf.Text(_SHORT), bf.Plot(fig), columns=2), title="Words beside a chart")
+
+
+def test_a_chart_beside_text_fills_the_room_left_and_the_text_grows(viewer: Viewer) -> None:
+    """#308: on a two-column slide, the chart takes the room left and the text grows as short text does."""
+    [slide] = _measure(_open(viewer, _two_columns()))
+    assert slide["fit"] == 1
+    assert slide["plot"] > 440, slide  # from its own 300 px down to the footer
+    assert slide["below"] < 12, slide
+    text_zoom, chart_zoom = slide["zoom"]
+    assert 1 < text_zoom <= 1.5 and chart_zoom == 1, slide
+    assert not slide["overflow"]
+
+
+def test_a_card_beside_a_chart_grows_and_the_chart_stays_as_tall(viewer: Viewer) -> None:
+    takeaway = bf.Card(bf.Text("- North leads\n- South is flat\n- East grew"), title="Takeaway")
+    [slide] = _measure(_open(viewer, bf.deck.Slide(bf.Group(bf.Plot(plotly_figure()), takeaway, columns=2,
+                                                            widths=[2, 1]), title="Chart and takeaway")))
+    assert slide["zoom"][1] > 1, slide
+    assert abs(slide["card"] - slide["cell"]) < 2, slide
+    assert slide["below"] < 12, slide
+
+
+def test_fitting_a_chart_beside_text_again_changes_nothing(viewer: Viewer) -> None:
+    page = _open(viewer, _two_columns())
+    first = _measure(page)
+    for _ in range(2):
+        page.locator(".bf-slide--current .bf-slide__title").click()
+        page.wait_for_timeout(50)
+    assert _measure(page) == first
 
 
 def test_a_row_of_numbers_grows_no_further_than_its_values_allow(viewer: Viewer) -> None:
