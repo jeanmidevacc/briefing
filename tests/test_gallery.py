@@ -91,9 +91,8 @@ def test_new_writes_a_templates_files_and_no_more(tmp_path: Path, template: gall
     variant = "python" if python_only else "markdown"
     assert sorted(p.name for p in folder.iterdir()) == sorted([*template.files(variant), "README.md"])
     script = (folder / template.script).read_text(encoding="utf-8")
-    assert 'TITLE = "My report"' in script
-    assert script.replace('TITLE = "My report"', f'TITLE = "{template.title}"') == \
-        template.path(variant, template.script).read_text(encoding="utf-8")  # the file, as the docs show it
+    assert f'TITLE = "{template.title}"' in script  # the template's own name, not the folder's (#311)
+    assert script == template.path(variant, template.script).read_text(encoding="utf-8")  # as the docs show it
     readme = (folder / "README.md").read_text(encoding="utf-8")
     assert f"pip install {template.install}" in readme
     assert (f"`{template.data}` sample" if template.data else "its rows are written in it") in readme

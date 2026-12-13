@@ -147,6 +147,21 @@ def test_new_writes_a_project(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert "python build_report.py --open" in capsys.readouterr().out  # the pipeline-health template (#278)
 
 
+def test_a_template_gives_its_own_name_as_the_title(tmp_path: Path) -> None:
+    """#311: `new some-folder --template kpi-review` is titled "KPI review", not "Some folder"."""
+    def title(folder: Path) -> str:
+        script = (folder / "build_report.py").read_text(encoding="utf-8")
+        return script.split("TITLE = ", 1)[1].split("\n", 1)[0]
+
+    main(["new", str(tmp_path / "some-folder"), "--template", "kpi-review"])
+    assert title(tmp_path / "some-folder") == '"KPI review"'
+    assert "# KPI review" in (tmp_path / "some-folder" / "README.md").read_text(encoding="utf-8")
+    main(["new", str(tmp_path / "mine"), "--template", "kpi-review", "--title", "Sales in May"])
+    assert title(tmp_path / "mine") == '"Sales in May"'  # --title still wins
+    main(["new", str(tmp_path / "my-report")])  # without --template: the folder's name, as before
+    assert title(tmp_path / "my-report") == '"My report"'
+
+
 def test_new_wont_overwrite_without_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     main(["new", str(tmp_path), "--title", "One"])
     assert main(["new", str(tmp_path), "--title", "Two"]) == 1
