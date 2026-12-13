@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-13
+
 ### Added
 
 - A deck in one Markdown file (#313): `python -m briefing render q4.md` makes the slides with no
@@ -1059,7 +1061,8 @@ First public release.
   inherits its base's renderer.
 - Ships inline type hints (`py.typed`). Python 3.11+.
 
-[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/jeanmidevacc/briefing/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/jeanmidevacc/briefing/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/jeanmidevacc/briefing/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/jeanmidevacc/briefing/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/jeanmidevacc/briefing/compare/v0.15.2...v0.16.0
