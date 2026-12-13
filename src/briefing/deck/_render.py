@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import base64
 import html as _html
-import re
 import warnings
 from collections.abc import Sequence
 
@@ -19,6 +18,7 @@ from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.layout import Briefing
 from briefing.blocks.text import BigNumber, Text
 from briefing.deck._blocks import Deck, Slide
+from briefing.deck._rules import MAX_WORDS
 from briefing.deck._slides import Agenda, Closing, Cover, KeyMessage, Section, agenda_sections, section_number
 from briefing.renderers.formatting import Formatting
 from briefing.renderers.html import (
@@ -35,17 +35,14 @@ from briefing.renderers.html import (
 from briefing.renderers.inline import inline_markdown, inline_plain
 from briefing.renderers.links import claim_slide_links
 from briefing.renderers.plot import get_runtime_scripts, on_slide, runtime_script, runtime_sources, scan_for_plots
-from briefing.renderers.registry import IdGen, iter_blocks, renderer_for
+from briefing.renderers.registry import IdGen, renderer_for
 from briefing.renderers.size import Part, block_parts, runtime_label
 
 #: The size every slide is drawn at, in CSS pixels (16:9); deck.js scales it to the window.
 WIDTH, HEIGHT = 1280, 720
-#: Above this many words of text, a slide is flagged: it reads best with less.
-MAX_WORDS = 120
 
 _DECK_CSS = _load_static("deck.css")
 _DECK_JS = _load_static("deck.js")
-_WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 
 def _one_line(block: Block) -> bool:
@@ -229,21 +226,11 @@ def _with_link(html: str, link: str | None) -> str:
     return html.replace("<section ", f'<section id="{_html.escape(link)}" data-bf-link ', 1)
 
 
-def _words(slide: Slide) -> int:
-    """How many words of text *slide* holds, in its Text blocks however deep."""
-    return sum(len(_WORD.findall(block.content)) for block in iter_blocks(slide) if isinstance(block, Text))
-
-
 def long_text(deck: Deck) -> list[tuple[int, str]]:
     """Each slide with more text than a slide reads well with: its index, and what to say."""
-    found = []
-    for index, slide in enumerate(deck.slides):
-        words = _words(slide)
-        if words > MAX_WORDS:
-            named = f" ({inline_plain(slide.title)!r})" if slide.title else ""
-            found.append((index, f"Slide {index + 1}{named} holds {words} words of text; a slide reads best with "
-                                 f"fewer than about {MAX_WORDS}. Shorten it, or split it over two slides."))
-    return found
+    from briefing.deck._rules import deck_rules
+
+    return [(index, message) for index, code, message in deck_rules(deck) if code == "long-slide"]
 
 
 def _warn_long_text(deck: Deck, stacklevel: int) -> None:

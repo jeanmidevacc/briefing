@@ -92,7 +92,7 @@ def build(data: dict[str, pd.DataFrame]) -> bf.deck.Deck:
     facts = {
         "on_track": int(counts.get("on track", 0)), "workstreams": len(work),
         "next": upcoming["milestone"].split(",")[0].lower(), "next_day": day(upcoming["date"]),
-        "risks": len(risks),
+        "risks": len(risks), "updated": day(UPDATED),
     }
     return bf.deck.from_markdown(HERE / "deck.md", values=facts, blocks={
         "cover": cover, "chips": chips, "table": table, "timeline": timeline, "risks": cards, "closing": closing,

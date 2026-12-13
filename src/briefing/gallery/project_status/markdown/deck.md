@@ -12,6 +12,8 @@ How many workstreams have each status.
 Each workstream: its owner, status, progress and next step.
 :::
 
+Source: The workstream leads' updates, {updated}
+
 ## Next: the {next}, on {next_day} {#milestones}
 
 ::: block timeline

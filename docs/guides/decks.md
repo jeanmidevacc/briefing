@@ -257,7 +257,7 @@ A deck has a JSON form, as a report does: `"slides"` in place of `"blocks"`, eac
 with its own `"title"`, `"name"` and `"blocks"`.
 
 ```json
-{"briefing": 1, "footer": "Sales analytics", "slides": [
+{"briefing": 1, "footer": "Sales analytics", "source": "Sales sample, 2025", "slides": [
   {"title": "Q3 review"},
   {"title": "Summary", "name": "summary", "blocks": [
     {"type": "Text", "text": "Revenue grew in **every** region."}

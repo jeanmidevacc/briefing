@@ -264,12 +264,20 @@ passes through as it does there.
 A problem in the file is an error that names its line: `q4.md:12: there is no directive
 '::: kpi'. Did you mean 'kpis'?`. `python -m briefing validate q4.md` reports the same
 problems without raising, each with a code a script can act on (see {doc}`json`), and then
-the deck's own checks, such as a slide with too many words, pointed at the line its slide
-starts on:
+the rules of {doc}`slide-layouts` as warnings, each pointed at the line its slide starts on:
+
+| Code | The slide… | What to do |
+| --- | --- | --- |
+| `long-slide` | holds more than about 120 words of text | Shorten it, or split it over two slides |
+| `missing-source` | shows a chart, a table or numbers, with no source from the slide (`Source: …`) or the front matter (`source:`) | Give its source |
+| `long-table` | holds a table of more than 7 rows | Keep the rows that make the point; the whole table goes in the appendix |
+| `long-title` | has a title of more than 12 words | Say the point in fewer words, the rest on the slide |
 
 ```text
 error unknown-directive at q4.md:12: there is no directive '::: kpi'. Did you mean 'kpis'? …
-warning block-warning at q4.md:5: Slide 2 ('Long') holds 400 words of text; …
+warning long-slide at q4.md:5: Slide 2 ('Long') holds 400 words of text; …
+warning missing-source at q4.md:18: Slide 4 ('Numbers') shows numbers but cites no source. …
 ```
 
-`render` stops on the first error and writes nothing.
+`render` stops on the first error and writes nothing; it renders a deck with warnings. The
+same rules apply to any deck `validate` checks, written in Python or JSON.

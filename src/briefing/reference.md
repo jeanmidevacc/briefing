@@ -461,7 +461,7 @@ A deck (`bf.deck.Deck` in Python) puts the same blocks on slides. Its JSON has `
 place of `"blocks"`; each slide is an object with its own `"blocks"`, written as in a report:
 
 ```json
-{"briefing": 1, "footer": "Sales analytics", "slides": [
+{"briefing": 1, "footer": "Sales analytics", "source": "Sales sample, 2025", "slides": [
   {"title": "Q3 review"},
   {"title": "Summary", "name": "summary", "blocks": [
     {"type": "Text", "text": "Revenue grew in **every** region."},
@@ -629,6 +629,10 @@ or rendered; a warning means it renders but is worth a look.
 - `unknown-key` (error): A Markdown file's front matter has a key briefing doesn't read; the hint lists them.
 - `missing-file` (error): A file a Markdown file names (a logo, a picture, a CSV) isn't next to it.
 - `missing-library` (error): A Markdown file has a chart, and the library that draws it isn't installed; the hint gives the install line.
+- `long-slide` (warning): A slide with more than about 120 words of text: shorten it, or split it over two.
+- `missing-source` (warning): A slide with a chart, a table or numbers, and no source from the slide or the deck.
+- `long-table` (warning): A table of more than 7 rows on a slide: keep the rows that make the point, and put the whole table in the appendix.
+- `long-title` (warning): A slide title of more than 12 words: say the point in fewer, the rest on the slide.
 - `too-big` (warning): The rendered report is bigger than max_size (10 MB by default); the message names its largest parts.
 
 ## A complete example
