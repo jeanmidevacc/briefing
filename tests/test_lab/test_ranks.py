@@ -132,6 +132,24 @@ def test_entries_and_exits_are_marked() -> None:
     assert [n.get_text() for n in find_one(soup, '.bf-rt__item[aria-label^="a:"]').select(".bf-rt__name")] == ["a", "a"]
 
 
+def test_the_last_date_label_has_room() -> None:
+    # 30 dates labelled every 3 steps: the 28th date's label used to run into the 30th's (#267).
+    from briefing.lab._render_ranks import _LEFT, _STEP
+
+    days = pd.date_range("2026-10-01", periods=30, freq="D")
+    frame = pd.DataFrame([{"date": day, "item": item, "rank": r + 1}
+                          for day in days for r, item in enumerate("abc")])
+    labels = _soup(bf.lab.RankTracker(frame, top=3)).select("text.bf-rt__step")
+    steps = [(int(attr(label, "x")) - _LEFT) // _STEP for label in labels]
+    every = 3  # ceil(84 px a label / 28 px a step)
+    assert steps[0] == 0 and steps[-1] == 29
+    assert labels[0].get_text() == "2026-10-01" and labels[-1].get_text() == "2026-10-30"
+    assert min(b - a for a, b in zip(steps, steps[1:], strict=False)) >= every
+    assert steps == [0, 3, 6, 9, 12, 15, 18, 21, 24, 29]
+    short = _soup(bf.lab.RankTracker(frame[frame["date"] < days[2]], top=3)).select("text.bf-rt__step")
+    assert [label.get_text() for label in short] == ["2026-10-01", "2026-10-02"]  # both ends, even when close
+
+
 def test_cards_link_only_web_addresses() -> None:
     tracking = bf.lab.RankTracker(_frame(), top=3).tracking
     card = parse(card_html(tracking.items[0], tracking))

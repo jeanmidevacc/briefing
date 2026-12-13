@@ -134,10 +134,20 @@ def _axes(tracking: Tracking) -> str:
                   for r in range(1, tracking.top + 1))
     every = max(1, math.ceil(84 / _STEP))
     bottom = _y(tracking.top) + _AXIS - 4
-    for i, step in enumerate(tracking.steps):
-        if i % every == 0 or i == len(tracking.steps) - 1:
-            out += f'<text class="bf-rt__step" x="{_x(i)}" y="{bottom}" text-anchor="middle">{_e(step)}</text>'
+    for i in _labelled(len(tracking.steps), every):
+        step = tracking.steps[i]
+        out += f'<text class="bf-rt__step" x="{_x(i)}" y="{bottom}" text-anchor="middle">{_e(step)}</text>'
     return out
+
+
+def _labelled(steps: int, every: int) -> list[int]:
+    """The steps whose date is written under the chart: every ``every``-th, and the last (#267).
+
+    A regular label closer to the last one than ``every`` steps would overlap it, so it's dropped.
+    The first step keeps its label even when the series is shorter than ``every``.
+    """
+    last = steps - 1
+    return [i for i in range(steps) if i in (0, last) or (i % every == 0 and last - i >= every)]
 
 
 def _selection(block: RankTracker, targets: Targets | None) -> tuple[str, dict[str, str]]:
