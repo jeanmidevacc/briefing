@@ -8,7 +8,7 @@ every machine, so an example you share shows the same report to whoever runs it.
 ```python
 import briefing as bf
 
-bf.datasets.names()     # ['collection_log', 'corpus', 'embeddings', 'evals', 'recsys', 'sales', 'train_test']
+bf.datasets.names()     # ['collection_log', 'corpus', 'embeddings', 'evals', 'experiment', 'recsys', 'sales', 'train_test']
 
 sales = bf.datasets.load("sales")                       # a pandas DataFrame, 1,000 rows
 sales = bf.datasets.load("sales", n=50_000, seed=1)     # bigger, and other rows of the same shape
@@ -33,6 +33,7 @@ you read by name, as an attribute or a key: `rec.history` or `rec["history"]`.
 | `train_test` | Two customer splits with drift | customers (2,000) | comparing datasets |
 | `recsys` | Films, watch history, two models' recommendations | users (200) | inspecting recommendations |
 | `evals` | A library assistant's evaluation: two versions, judged | test cases (240) | evaluating models |
+| `experiment` | An A/B test of a new checkout, with three planted effects | users (20,000) | experiment readouts |
 | `embeddings` | 2D points in six clusters | points (1,500) | embedding maps in `DataDive` |
 
 ## `sales`
@@ -253,6 +254,54 @@ bf.save(
     ),
     "evals.html",
     name="Evaluation",
+)
+```
+
+## `experiment`
+
+An A/B test of a new checkout: `n` users, half shown the new one, over four weeks from
+5 October 2026.
+
+| Column | |
+| --- | --- |
+| `user_id` | `U000001`…, in the order users entered the test |
+| `variant` | `control` or `treatment`, half each |
+| `assigned_at` | when the user entered the test, a timestamp |
+| `platform` | `web`, `ios` or `android` |
+| `new_user` | whether the user signed up during the test |
+| `converted` | whether the user bought anything |
+| `revenue` | what they spent: 0 when they didn't buy |
+| `latency_ms` | a guardrail: the checkout's load time, in milliseconds |
+| `refunded` | a guardrail: whether their purchase was refunded |
+
+Planted, for a readout to find:
+
+- the treatment wins overall: its conversion is about 1.8 points higher, and the 95% interval
+  of the difference excludes 0;
+- but it loses on Android, by about 3.5 points, an interval below 0;
+- and the guardrails hold: load times and refunds are the same in both arms, intervals
+  around 0.
+
+Each rate is planted exactly, so the three effects show at any seed from 10,000 users, the
+smallest `n` it takes.
+
+```{briefing-example}
+:title: An A/B test, by platform
+:height: 360
+
+import briefing as bf
+
+users = bf.datasets.load("experiment")
+rates = users.pivot_table(index="platform", columns="variant", values="converted").reset_index()
+rates["change"] = (rates["treatment"] - rates["control"]) * 100
+bf.save(
+    bf.Briefing(
+        bf.Text("The new checkout converts better on the web and on iOS, and worse on Android."),
+        bf.DataTable(rates, formats={"control": "{:.1%}", "treatment": "{:.1%}", "change": "{:+.1f} pt"},
+                     caption="Conversion by platform, and the change in percentage points"),
+    ),
+    "experiment.html",
+    name="Checkout test",
 )
 ```
 

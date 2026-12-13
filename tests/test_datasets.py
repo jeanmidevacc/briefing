@@ -23,6 +23,7 @@ CHECKSUMS = {
     ("evals", "predictions"): "d38789d6bd3747c3",
     ("evals", "responses"): "b8fccf2cdd184288",
     ("evals", "sources"): "9605e4d38ed6394f",
+    ("experiment", "experiment"): "b18925e002f194f7",
     ("recsys", "history"): "95f75bd5f3835abc",
     ("recsys", "recs"): "392c8fc20b66d236",
     ("recsys", "catalog"): "ff9cefafb1fd04d4",
@@ -42,11 +43,12 @@ def _digest(frame: pd.DataFrame) -> str:
 
 
 def test_names() -> None:
-    assert bf.datasets.names() == ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"]
+    assert bf.datasets.names() == ["collection_log", "corpus", "embeddings", "evals", "experiment", "recsys", "sales",
+                                   "train_test"]
     assert {name for name, _ in CHECKSUMS} == set(bf.datasets.names())
 
 
-@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"])
+@pytest.mark.parametrize("name", bf.datasets.names())
 def test_the_same_name_size_and_seed_give_the_same_rows(name: str) -> None:
     tables = _tables(name)
     assert {(name, table) for table in tables} == {key for key in CHECKSUMS if key[0] == name}
@@ -65,7 +67,7 @@ def _as_pandas(frame: t.Any) -> pd.DataFrame:
 
 
 @pytest.mark.parametrize("engine", ["polars", "pyarrow"])
-@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"])
+@pytest.mark.parametrize("name", bf.datasets.names())
 def test_every_engine_gets_the_same_data(name: str, engine: str) -> None:
     pytest.importorskip(engine)
     expected = _tables(name, n=None)
@@ -175,10 +177,10 @@ def test_embeddings_are_six_clusters() -> None:
     assert min(gaps) > spread.max(), "the clusters stand apart"
 
 
-@pytest.mark.parametrize("name", ["collection_log", "corpus", "embeddings", "evals", "recsys", "sales", "train_test"])
+@pytest.mark.parametrize("name", bf.datasets.names())
 def test_every_table_makes_a_report(name: str) -> None:
     for frame in _tables(name, n=None).values():
-        soup = parse_report(bf.stringify(bf.Briefing(bf.DataTable(frame))))
+        soup = parse_report(bf.stringify(bf.Briefing(bf.DataTable(frame, max_rows=max(len(frame), 1)))))
         for check in RULES.values():
             if check is not check_user_text_escaped:  # it looks for a marker these tables don't carry
                 check(soup)
@@ -191,7 +193,8 @@ def test_every_table_makes_a_report(name: str) -> None:
     ("args", "kwargs", "message"),
     [
         (("tips",), {},
-         r"no dataset 'tips'\. Pass one of collection_log, corpus, embeddings, evals, recsys, sales, train_test"),
+         r"no dataset 'tips'\. Pass one of collection_log, corpus, embeddings, evals, experiment, recsys, sales, "
+         r"train_test"),
         (("sales",), {"n": 0}, r"'sales' needs n= as a whole number of order lines, at least 1; got 0"),
         (("sales",), {"n": 2.5}, r"whole number"),
         (("sales",), {"n": True}, r"whole number"),
@@ -244,3 +247,35 @@ def test_evals_answers_cite_and_change_as_planted() -> None:
     grades = data.scores[data.scores["metric"] == "grade"].set_index(["case", "model"])["value"]
     first = data.responses[data.responses["run"] == 1].set_index(["case", "model"])
     assert (first["rationale"].str.startswith("Doesn't answer") == (grades.reindex(first.index) == 0)).all()
+
+
+def _difference(control: pd.Series, treatment: pd.Series) -> tuple[float, float]:
+    """The 95% interval of treatment's mean minus control's, by the normal approximation."""
+    gap = float(treatment.mean() - control.mean())
+    spread = float((control.var() / len(control) + treatment.var() / len(treatment)) ** 0.5)
+    return gap - 1.96 * spread, gap + 1.96 * spread
+
+
+@pytest.mark.parametrize("n", [None, 10_000], ids=["default", "least"])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_experiment_plants_its_three_effects(n: int | None, seed: int) -> None:
+    users = bf.datasets.load("experiment", n=n, seed=seed)
+    assert len(users) == (n or 20_000)
+    assert users["variant"].value_counts().to_dict() == {"control": len(users) // 2, "treatment": len(users) // 2}
+    assert users["assigned_at"].is_monotonic_increasing
+    assert users["assigned_at"].dt.normalize().nunique() == 28
+    control, treatment = (users[users["variant"] == arm] for arm in ("control", "treatment"))
+    low, _ = _difference(control["converted"].astype(float), treatment["converted"].astype(float))
+    assert low > 0  # the treatment wins overall
+    android = users[users["platform"] == "android"]
+    _, high = _difference(*(android.loc[android["variant"] == arm, "converted"].astype(float)
+                            for arm in ("control", "treatment")))
+    assert high < 0  # but loses on Android
+    for guardrail, among in (("latency_ms", users), ("refunded", users[users["converted"]])):
+        low, high = _difference(*(among.loc[among["variant"] == arm, guardrail].astype(float)
+                                  for arm in ("control", "treatment")))
+        assert low < 0 < high, guardrail  # the guardrails hold
+    bought = users["converted"]
+    assert (users.loc[~bought, "revenue"] == 0).all() and (users.loc[bought, "revenue"] > 0).all()
+    assert not (users["refunded"] & ~users["converted"]).any()
+
