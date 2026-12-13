@@ -61,6 +61,14 @@ html.bf-deck-page { font-size: 22px; }
 .bf-slide--banner .bf-slide__content { height: 100%; }
 .bf-slide--banner .bf-banner { height: 100%; border-radius: 0; }
 .bf-slide--banner .bf-slide__footer { position: absolute; left: 64px; right: 64px; bottom: 20px; }
+/* There the footer sits over the banner's colour or image: each part gets a backdrop of the page's
+   own colours, so it reads over any image (#272). */
+.bf-slide--banner .bf-slide__footer > * {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bf-bg) 90%, transparent);
+  color: var(--bf-text);
+}
 
 /* What still doesn't fit at 0.7 scrolls, and the slide says so: it is never cut silently. */
 .bf-slide--overflow .bf-slide__body { overflow-y: auto; }

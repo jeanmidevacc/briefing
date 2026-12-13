@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   style and the row dividers (#270). Its header cells used to run together. The Styler's own
   rules still win where they set the same property, so a highlighted cell keeps its colour, and
   a `class` set with `set_table_attributes` is kept.
+- Decks: the footer of a title slide (a `Banner` alone) can be read over the banner, whatever
+  its colour or image (#272). Each part of it sits on a backdrop of the page's own colours, in
+  the body text colour. Other slides don't change.
 
 ## [0.15.0] - 2026-12-06
 
