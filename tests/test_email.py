@@ -87,7 +87,7 @@ def test_the_plain_text_part() -> None:
     lambda: bf.Group(bf.DataTable(pd.DataFrame({"a": [1]}))),
 ])
 def test_interactive_blocks_are_refused(block: t.Callable[[], bf.Block]) -> None:
-    with pytest.raises(bf.BriefingError, match="mail apps run no script. A digest takes Text, BigNumber, Alert"):
+    with pytest.raises(bf.BriefingError, match="lay out only simple HTML. A digest takes Text, BigNumber, Alert"):
         bf.email.Digest(block())
 
 

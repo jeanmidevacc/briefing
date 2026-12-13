@@ -24,6 +24,8 @@ Highlights
    :undoc-members:
 .. autoclass:: Chips
 .. autoclass:: Chip
+.. autoclass:: Steps
+.. autoclass:: Timeline
 .. autoclass:: Banner
 .. autoclass:: Image
 .. autoclass:: Attachment

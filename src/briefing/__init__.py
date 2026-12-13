@@ -59,9 +59,11 @@ from briefing.blocks import (
     Plot,
     Select,
     SelectType,
+    Steps,
     Table,
     TabStyle,
     Text,
+    Timeline,
     Toggle,
     VAlign,
     wrap_block,
@@ -278,6 +280,9 @@ __all__: list[str] = [
     "DataTable",
     "Plot",
     "Table",
+    # blocks — drawings (#273)
+    "Steps",
+    "Timeline",
     # custom-visualisation subpackage (bf.lab.DataProfile / bf.lab.DataDive)
     "lab",
     # inputs the report's own HTML uses (bf.inputs.Slider…), experimental (#259)

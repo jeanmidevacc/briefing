@@ -181,6 +181,34 @@ report = [
 bf.save(report, "chips.html", name="Chips")
 ```
 
+## Processes and timelines with `Steps` and `Timeline`
+
+Two drawings no chart makes well, drawn in HTML and CSS by Python, so they need no script and
+work in reports, fragments and slides alike:
+
+- {class}`~briefing.Steps` lays out a process from left to right: equal boxes joined by
+  arrows, such as data → features → model → output. `current=` highlights one, the step
+  you're discussing or the output. On a narrow screen, the boxes stack.
+- {class}`~briefing.Timeline` spaces milestones evenly on a line, each a `(when, what)` pair.
+  `now=` says where things stand on the milestones' scale: `2` marks the second milestone
+  current, and `2.5` puts a "Today" marker halfway between the second and the third. What
+  comes before is marked done.
+
+Labels take inline Markdown. Emails leave both out: mail apps can't lay them out reliably.
+
+```{briefing-example}
+:title: A process and a roadmap
+:height: 380
+
+import briefing as bf
+
+report = [
+    bf.Steps(["Raw events", "Features", "Model", ("Score", "one per user, daily")], current=4),
+    bf.Timeline([("Jan", "Discovery"), ("Mar", "Pilot"), ("Jun", "Rollout"), ("Sep", "Review")], now=2.5),
+]
+bf.save(report, "process.html", name="Process and roadmap")
+```
+
 ## Inline Markdown in short fields
 
 Captions (of charts, tables, images, code and formulas), `Alert` titles and messages,

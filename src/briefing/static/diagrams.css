@@ -1,0 +1,148 @@
+/* bf.Steps and bf.Timeline (#273): inlined only where one of them is. */
+
+/* ── Steps: equal boxes, left to right, joined by arrows ──────────────────── */
+.bf-steps { container-type: inline-size; }
+.bf-steps__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--bf-steps, 4), minmax(0, 1fr));
+  column-gap: 2.25rem;
+  align-items: stretch;
+}
+.bf-steps__step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 4.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--bf-border);
+  border-radius: var(--bf-radius);
+  background: var(--bf-surface);
+  text-align: left;
+}
+/* The arrow to the next step: a line and a head, in the gap. */
+.bf-steps__step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -1.85rem;
+  width: 1.4rem;
+  height: 2px;
+  background: var(--bf-muted);
+}
+.bf-steps__step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -1.9rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-top: 2px solid var(--bf-muted);
+  border-right: 2px solid var(--bf-muted);
+  transform: translateY(-50%) rotate(45deg);
+}
+.bf-steps__number { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: var(--bf-muted); }
+.bf-steps__text { font-size: 1.05rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.bf-steps__note { font-size: 0.85rem; line-height: 1.35; color: var(--bf-muted); }
+.bf-steps__step--current {
+  border: 2px solid var(--bf-accent);
+  background: color-mix(in srgb, var(--bf-accent) 10%, var(--bf-bg));
+}
+.bf-steps__step--current .bf-steps__number { color: var(--bf-accent); }
+/* Too narrow for a row: the steps stack, the arrows pointing down. */
+@container (max-width: 36rem) {
+  .bf-steps__list { grid-template-columns: minmax(0, 1fr); row-gap: 1.75rem; }
+  .bf-steps__step { min-height: 0; }
+  .bf-steps__step:not(:last-child)::before { top: auto; right: auto; bottom: -1.45rem; left: 1.6rem; width: 2px; height: 1.1rem; }
+  .bf-steps__step:not(:last-child)::after { top: auto; right: auto; bottom: -1.5rem; left: calc(1.6rem - 0.22rem);
+    transform: rotate(135deg); }
+}
+
+/* ── Timeline: milestones evenly spaced on a line, and where things stand ── */
+.bf-timeline { position: relative; --bf-when-height: 1.2rem; --bf-dot: 18px; }
+.bf-timeline--now { padding-top: 2rem; }  /* room for the "Today" marker's label */
+.bf-timeline__list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--bf-milestones, 4), minmax(0, 1fr));
+}
+/* The line, from the first dot to the last; the part before now in the accent colour. */
+.bf-timeline__list::before,
+.bf-timeline--now .bf-timeline__list::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--bf-when-height) + 0.6rem + var(--bf-dot) / 2 - 2px);
+  left: calc(50% / var(--bf-milestones, 4));
+  height: 4px;
+  border-radius: 2px;
+}
+.bf-timeline__list::before { right: calc(50% / var(--bf-milestones, 4)); background: var(--bf-border); }
+.bf-timeline--now .bf-timeline__list::after {
+  width: calc(var(--bf-now) * 100% - 50% / var(--bf-milestones, 4));
+  background: var(--bf-accent);
+}
+.bf-timeline__milestone {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.4rem;
+  text-align: center;
+}
+.bf-timeline__when {
+  height: var(--bf-when-height);
+  line-height: var(--bf-when-height);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--bf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bf-timeline__dot {
+  flex: none;
+  width: var(--bf-dot);
+  height: var(--bf-dot);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid var(--bf-accent);
+  background: var(--bf-bg);
+}
+.bf-timeline__milestone--done .bf-timeline__dot { background: var(--bf-accent); }
+.bf-timeline__milestone--current .bf-timeline__dot { background: var(--bf-accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--bf-accent) 25%, transparent); }
+.bf-timeline__milestone--current .bf-timeline__when { color: var(--bf-accent); }
+.bf-timeline__what { font-size: 0.95rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+/* Between two milestones: a marker of its own, its label above the line. */
+.bf-timeline__now {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(var(--bf-now) * 100%);
+  height: calc(2rem + var(--bf-when-height) + 0.6rem + var(--bf-dot));
+  border-left: 2px dashed var(--bf-accent);
+}
+.bf-timeline__now-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--bf-accent);
+  color: var(--bf-on-accent, var(--bf-bg));
+}

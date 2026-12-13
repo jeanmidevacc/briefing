@@ -25,6 +25,7 @@ from briefing.blocks.asset import DataTable, Plot, Table
 from briefing.blocks.banner import Banner
 from briefing.blocks.base import _NAME_RE, Block, ContainerBlock
 from briefing.blocks.chips import Chips
+from briefing.blocks.diagrams import Steps, Timeline
 from briefing.blocks.files import Attachment, Image
 from briefing.blocks.inputs import Bar, Choice, Number, Range, Slider, Switch
 from briefing.blocks.inputs import Text as TextInput
@@ -61,6 +62,8 @@ _TYPES: tuple[tuple[str, type[Block]], ...] = (
     ("BigNumber", BigNumber),
     ("Alert", Alert),
     ("Chips", Chips),
+    ("Steps", Steps),
+    ("Timeline", Timeline),
     ("Legend", Legend),
     ("Banner", Banner),
     ("Image", Image),
@@ -101,6 +104,7 @@ _ATTRS: dict[tuple[str, str], str | None] = {
     ("HTML", "html"): "content",
     ("Code", "code"): "content",
     ("Formula", "formula"): "content",
+    ("Steps", "steps"): "steps_spec",
 }
 
 def accepted(field: Field) -> bool:

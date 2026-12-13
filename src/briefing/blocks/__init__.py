@@ -6,6 +6,7 @@ from briefing.blocks.asset import DataTable, Plot, Table
 from briefing.blocks.banner import Banner
 from briefing.blocks.base import Block, BlockId, BlockOrPrimitive, ContainerBlock, wrap_block
 from briefing.blocks.chips import Chip, Chips
+from briefing.blocks.diagrams import Steps, Timeline
 from briefing.blocks.files import Attachment, Image
 from briefing.blocks.header import Header
 from briefing.blocks.layout import Briefing, Card, Group, Page, Select, SelectType, TabStyle, Toggle, VAlign
@@ -46,4 +47,7 @@ __all__: list[str] = [
     "DataTable",
     "Plot",
     "Table",
+    # drawings (#273)
+    "Steps",
+    "Timeline",
 ]

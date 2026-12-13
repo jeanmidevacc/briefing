@@ -39,6 +39,12 @@
           "$ref": "#/$defs/Chips"
         },
         {
+          "$ref": "#/$defs/Steps"
+        },
+        {
+          "$ref": "#/$defs/Timeline"
+        },
+        {
           "$ref": "#/$defs/Legend"
         },
         {
@@ -981,6 +987,191 @@
       "required": [
         "type",
         "items"
+      ],
+      "additionalProperties": false
+    },
+    "Steps": {
+      "description": "A process from left to right: equal boxes joined by arrows, one of them highlighted.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "Steps"
+        },
+        "steps": {
+          "description": "The steps, in order: each a text, or a `(text, note)` pair for a line under it. Inline Markdown, as in captions. Three to five read best; at most eight.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "current": {
+          "description": "Which step to highlight, from 1: the step you're discussing, or the output.",
+          "anyOf": [
+            {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Tab or dropdown label when the block is inside a `Select`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "Timeline": {
+      "description": "Milestones along a line, evenly spaced, with where things stand now.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "Timeline"
+        },
+        "milestones": {
+          "description": "The milestones, in order: each a `(when, what)` pair of texts, such as `(\"Mar\", \"Pilot\")`. Inline Markdown, as in captions. Three to six read best; at most ten.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "now": {
+          "description": "Where things stand, on the milestones' scale from 1: `2` is the second milestone (marked current), and `2.5` halfway between the second and the third, where a \"Today\" marker shows. Leave it out to mark nothing.",
+          "anyOf": [
+            {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "now_label": {
+          "description": "The text on the marker between milestones.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": "Today"
+        },
+        "name": {
+          "description": "Stable block id (letters, digits, `_` and `-`), its link in the report (`#page/name`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "description": "Tab or dropdown label when the block is inside a `Select`.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "milestones"
       ],
       "additionalProperties": false
     },

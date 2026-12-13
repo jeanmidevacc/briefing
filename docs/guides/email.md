@@ -28,8 +28,8 @@ with smtplib.SMTP("localhost") as smtp:  # or the Gmail API, SES…: sending is 
 ```
 
 - **Blocks:** `Text`, `BigNumber`, `Alert`, `Group`, `Plot` and `Table` (up to 30 rows).
-  Anything interactive (`DataTable`, `Select`, `Toggle`, lab blocks) is an error: link to
-  the full report for it.
+  Anything interactive (`DataTable`, `Select`, `Toggle`, lab blocks) or laid out in CSS
+  (`Steps`, `Timeline`) is an error: link to the full report for it.
 - **Links:** `link=` adds an "Open the full report" button, and `#anchor` links in `Text`
   lead into that report (`report.html#detail/sources`); see {doc}`links`.
 - **Charts** become PNG images attached to the email. Matplotlib draws them itself,
@@ -70,7 +70,7 @@ message = bf.email.to_message(digest, subject="Q3 review", to="team@example.com"
 | `DataTable`, a long `Table` | A `Table` of the first 30 rows (formats applied), and a line saying it was cut |
 | `Select` | Its first panel |
 | `Card`, `Banner`, `Chips` | Their text (a card's title in bold, then its blocks) |
-| `Toggle`, `Image`, `Attachment`, `Code`, `Formula`, `HTML`, lab blocks | Left out, named in one warning |
+| `Toggle`, `Image`, `Attachment`, `Code`, `Formula`, `HTML`, `Steps`, `Timeline`, lab blocks | Left out, named in one warning |
 
 `page=` picks the page (an index, a title or a name; the first by default), since a digest is
 short. Without `link=`, links into the report keep only their words; with it, they lead into
