@@ -29,7 +29,7 @@ from briefing.renderers.html import render_content, render_report
 from briefing.renderers.normalize import normalize
 from briefing.renderers.registry import IdGen, clash_message, lookup_renderer
 from briefing.renderers.size import DEFAULT_MAX_SIZE, Part, over_budget, parse_size
-from briefing.spec._convert import Reader, load, to_spec
+from briefing.spec._convert import Reader, load, to_spec, warning_code
 from briefing.spec._diagnostic import Diagnostic
 
 _ISSUES = "https://github.com/jeanmidevacc/briefing/issues"
@@ -158,8 +158,7 @@ def _draw_each(report: Briefing, paths: dict[int, str]) -> list[Diagnostic]:
                                         if not isinstance(exc, BriefingError) else str(exc)))
         found += tracer.found
         for warning in caught:
-            code = "deprecated" if issubclass(warning.category, DeprecationWarning) else "block-warning"
-            found.append(Diagnostic("warning", code, path, str(warning.message)))
+            found.append(Diagnostic("warning", warning_code(warning.category), path, str(warning.message)))
         if box := _PLACEHOLDER.search(html):
             text = _html.unescape(re.sub(r"<[^>]+>", "", box[1])).strip().lstrip("⚠").strip()
             if isinstance(block, Plot):  # a figure it can't draw: the chart is missing

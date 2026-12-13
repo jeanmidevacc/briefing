@@ -26,6 +26,13 @@ _SIZE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([kmg]?b?)\s*$", re.I)
 RUNTIME_NAMES = {"Plotly": "the Plotly runtime", "vegaEmbed": "the Vega runtime"}
 
 
+def runtime_label(defined: str) -> str:
+    """How the size budget names a runtime: ``the Plotly runtime``, ``the world_110m map outlines`` (#257)."""
+    if defined.startswith("PlotlyGeoAssets.topojson."):
+        return f"the {defined.rsplit('.', 1)[1]} map outlines"
+    return RUNTIME_NAMES.get(defined, defined)
+
+
 def parse_size(value: int | str | None) -> int | None:
     """``max_size`` in bytes: a number of bytes, or text such as ``"10 MB"`` (``None``: no budget)."""
     if value is None:

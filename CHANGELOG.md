@@ -33,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Decks: the footer of a title slide (a `Banner` alone) can be read over the banner, whatever
   its colour or image (#272). Each part of it sits on a backdrop of the page's own colours, in
   the body text colour. Other slides don't change.
+- Plotly's outline maps (`px.scatter_geo`, `px.line_geo`, `px.choropleth`) now draw offline
+  (#257). plotly.js downloaded their outlines from its CDN as the report opened, so offline the
+  map stayed blank; briefing now embeds the outlines each map needs, once per report, from
+  Natural Earth (about 55 KB for the world at 1:110m, 300 KB at 1:50m). Tile maps
+  (`px.scatter_map`, `px.density_map`, `px.choropleth_map`, the `*_mapbox` ones) and Bokeh tile
+  sources still need the internet: `bf.Plot` now warns `bf.OnlineMapWarning` for them, and
+  `bf.validate` reports them as `online-map`.
 
 ## [0.15.0] - 2026-12-06
 

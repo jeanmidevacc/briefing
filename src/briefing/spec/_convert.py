@@ -19,7 +19,7 @@ import warnings
 from collections.abc import Mapping
 from pathlib import Path
 
-from briefing._error import BriefingError
+from briefing._error import BriefingError, OnlineMapWarning
 from briefing._experimental import ExperimentalWarning
 from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.chips import Chip
@@ -228,6 +228,13 @@ def _suggest(word: object, choices: t.Iterable[str]) -> str | None:
 
 def _join(path: str, key: str | int) -> str:
     return f"{path}/{str(key).replace('~', '~0').replace('/', '~1')}"
+
+
+def warning_code(category: type[Warning]) -> str:
+    """The diagnostic code of a warning a block gives: ``deprecated``, ``online-map`` (#257) or ``block-warning``."""
+    if issubclass(category, DeprecationWarning):
+        return "deprecated"
+    return "online-map" if issubclass(category, OnlineMapWarning) else "block-warning"
 
 
 class Reader:
@@ -582,8 +589,7 @@ class Reader:
                     continue  # reported as too-few-panels
                 if issubclass(warning.category, ExperimentalWarning):
                     continue  # about briefing, not the JSON; and given once per session, so validate would vary
-                code = "deprecated" if issubclass(warning.category, DeprecationWarning) else "block-warning"
-                self._add("warning", code, path, message)
+                self._add("warning", warning_code(warning.category), path, message)
         if block is not None:
             self.paths[id(block)] = path
         return block

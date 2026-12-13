@@ -20,10 +20,6 @@ from briefing.renderers.inline import inline_plain
 #: A markdown heading on the first line, without its ``{#name}``.
 _FIRST_HEADING = re.compile(r"\s*#{1,6}[ \t]+([^\n]+?)(?:[ \t]*\{#[\w-]+\})?[ \t]*(?:\n|$)")
 
-#: The global each chart library's runtime defines (``renderers/plot.py``).
-RUNTIME_GLOBALS = {"plotly": "Plotly", "altair": "vegaEmbed"}
-
-
 def embed_label(block: Block, page: bool = False) -> str | None:
     """What the button of *block* names (``Copy embed code for <label>``), or ``None``: no button.
 

@@ -33,6 +33,10 @@ class Plot(Block):
     - **Matplotlib / Seaborn / Plotnine** → embedded as inline SVG
     - **Bokeh** → embedded with inline resources
 
+    Plotly's outline maps (``px.scatter_geo``, ``px.choropleth``) work offline: briefing embeds
+    the outlines they draw. A tile map (``px.scatter_map``, a Bokeh tile source) loads its tiles
+    from the internet when the report opens, so it warns.
+
     Args:
         figure: A Plotly, Altair, Matplotlib (or Seaborn / Plotnine) or Bokeh figure.
         caption: Optional caption shown below the chart.
@@ -61,6 +65,9 @@ class Plot(Block):
         self.figure = figure
         self.caption = _truncate(caption, _MAX_CAPTION_LEN) if caption else caption
         self.responsive = responsive
+        from briefing.renderers.plot import warn_online_map
+
+        warn_online_map(figure)  # a tile map stays blank offline (#257)
 
 
 class Table(Block):

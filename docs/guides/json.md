@@ -113,6 +113,7 @@ renders its blocks to be sure.
 | `too-deep`, `internal-error` | error | Blocks nested too deeply to check, or a bug in briefing itself (please report it) |
 | `too-few-panels`, `missing-label` | warning | A `Select` with fewer than two panels, or a panel or page without a label |
 | `deprecated` | warning | An option that will go away |
+| `online-map` | warning | A `Plot` whose map loads its tiles from the internet, so it stays blank offline |
 | `block-warning`, `placeholder` | warning | What a block warns about (rows dropped, a sample drawn…), or a block with nothing to draw |
 | `too-big` | warning | The rendered report is bigger than `max_size` (10 MB by default); the message names its largest parts |
 

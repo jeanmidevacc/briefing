@@ -51,3 +51,4 @@ Errors
 
 .. autoexception:: BriefingError
 .. autoexception:: ExperimentalWarning
+.. autoexception:: OnlineMapWarning
