@@ -153,6 +153,21 @@ A wrapping row of pills: labels, tags, or values that rose or fell.
 
 - `items` (required): a list of texts or a chip {"texts": "...", "tooltip": "...", "color": "up"}. The pills: text, or Chip for a tooltip or a colour.
 
+### Steps
+
+A process from left to right: equal boxes joined by arrows, one of them highlighted.
+
+- `steps` (required): a list of texts or a list of 2 textss. The steps, in order: each a text, or a `(text, note)` pair for a line under it. Inline Markdown, as in captions. Three to five read best; at most eight.
+- `current`: a whole number. Which step to highlight, from 1: the step you're discussing, or the output.
+
+### Timeline
+
+Milestones along a line, evenly spaced, with where things stand now.
+
+- `milestones` (required): a list of a list of 2 textss. The milestones, in order: each a `(when, what)` pair of texts, such as `("Mar", "Pilot")`. Inline Markdown, as in captions. Three to six read best; at most ten.
+- `now`: a number. Where things stand, on the milestones' scale from 1: `2` is the second milestone (marked current), and `2.5` halfway between the second and the third, where a "Today" marker shows. Leave it out to mark nothing.
+- `now_label`: text, default `"Today"`. The text on the marker between milestones.
+
 ### Legend
 
 One legend for the blocks that share a Scale, such as a page of calendars.

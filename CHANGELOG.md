@@ -29,6 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slide's footer with "Source: …", and `bf.deck.Deck(..., source=...)` sets it for every slide
   that holds blocks. Inline Markdown, so it can be a link.
 
+- `bf.Steps` and `bf.Timeline` (#273), two drawings in HTML and CSS, for reports, fragments and
+  slides alike. `bf.Steps(["Data", "Features", "Model", "Output"], current=4)` lays out a
+  process: equal boxes joined by arrows, one highlighted, stacked on a narrow screen.
+  `bf.Timeline([("Jan", "Discovery"), ("Mar", "Pilot"), ...], now=2.5)` spaces milestones
+  evenly on a line, marks those before `now` done, and puts a "Today" marker between two
+  milestones (or marks one current). Emails leave them out.
+
 ### Changed
 
 - Slides fill the slide (#273). Short content grows, up to 1.5 times its size, until it fills

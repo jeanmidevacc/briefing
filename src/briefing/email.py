@@ -79,7 +79,8 @@ class Digest:
 def _check(block: Block) -> None:
     if not isinstance(block, ALLOWED):
         names = ", ".join(cls.__name__ for cls in ALLOWED)
-        raise BriefingError(f"Digest: an email can't show a {type(block).__name__}: mail apps run no script. "
+        raise BriefingError(f"Digest: an email can't show a {type(block).__name__}: mail apps run no script "
+                            "and lay out only simple HTML. "
                             f"A digest takes {names}; link to the full report for the rest.")
     if isinstance(block, Group):
         for child in block.blocks:

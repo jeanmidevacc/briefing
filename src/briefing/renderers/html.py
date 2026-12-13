@@ -40,6 +40,7 @@ from briefing.blocks.files import Attachment, Image
 from briefing.blocks.inputs import Bar
 from briefing.blocks.layout import Briefing, Card, Group, Select, SelectType, Toggle, VAlign
 from briefing.blocks.text import HTML, Alert, BigNumber, Code, Formula, Text
+from briefing.renderers import diagrams as _diagrams  # noqa: F401  (registers Steps and Timeline)
 from briefing.renderers.copy_embed import embed_label, sections
 from briefing.renderers.formatting import Formatting
 from briefing.renderers.formula import latex_to_mathml
