@@ -102,9 +102,10 @@ def build(df: pd.DataFrame) -> bf.deck.Deck:
                    template=THEME.plotly_template(), labels={"x": "", "y": ""})
     chart.update_traces(marker_color=[THEME.accent_color if m.asfreq("Q") == now else pale for m in monthly.index])
     by_month = bf.Plot(on_slide(chart))
+    best = monthly.index[int(monthly.to_numpy().argmax())].to_timestamp()  # the year's best month
     takeaway = bf.Group(by_month, bf.Card(f"""
         - {quarter} brought in {this["revenue"] / monthly.sum():.0%} of the year's revenue.
-        - Its best month, {monthly.idxmax().strftime('%B')}, was the year's best.
+        - Its best month, {best:%B}, was the year's best.
         - The quieter months come before it.
     """, title="What it shows"), columns=2, widths=[2, 1])
 
