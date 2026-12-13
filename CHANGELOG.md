@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A deck's controls (‹ 2/8 › ■ ⛶) no longer mix with the footer's text (#334). Since the
+  footer grew in 0.16.1 a long one runs under them, and they were drawn half-transparent:
+  they now show opaque, as a control laid over it, and still fade two seconds after the mouse
+  last moved.
+
 ## [0.16.1] - 2026-12-13
 
 ### Fixed
