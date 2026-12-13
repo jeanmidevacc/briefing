@@ -110,6 +110,31 @@ def run_example(code: str, workdir: Path, *, where: str = "<example>") -> Path:
     return reports[0]
 
 
+def run_template(name: str, workdir: Path, *, variant: str = "python") -> Path:
+    """Render a template of the gallery (#278) into *workdir*, as its ``bf.run`` would, and return the file.
+
+    Raises:
+        ExampleError: When the template raises or warns.
+    """
+    from briefing import gallery as templates
+
+    where = f"the {name} template ({variant})"
+    with _environment(workdir), warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            html = templates.render(templates.get(name), variant)
+        except Exception as exc:
+            raise ExampleError(f"{where} raised {type(exc).__name__}: {exc}") from exc
+        finally:
+            _close_figures()
+    if caught:
+        first = caught[0]
+        raise ExampleError(f"{where} warned ({first.category.__name__}): {first.message}")
+    out = workdir / f"{name}.html"
+    out.write_text(html, encoding="utf-8")
+    return out
+
+
 def _close_figures() -> None:
     """Free Matplotlib figures between examples, if Matplotlib was used."""
     import sys

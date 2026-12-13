@@ -35,3 +35,57 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+/* A template's two variants as tabs (#278): the reader's choice stays from page to page. */
+(function () {
+  'use strict';
+  var KEY = 'bf-template-variant';
+  function remembered() {
+    try { return window.localStorage.getItem(KEY); } catch (e) { return null; }
+  }
+  function remember(variant) {
+    try { window.localStorage.setItem(KEY, variant); } catch (e) { /* private browsing */ }
+  }
+  function show(box, variant) {
+    var tabs = box.querySelectorAll('.bf-template__tab');
+    var found = false;
+    for (var i = 0; i < tabs.length; i++) if (tabs[i].getAttribute('data-variant') === variant) found = true;
+    if (!found) return;
+    for (var j = 0; j < tabs.length; j++) {
+      var on = tabs[j].getAttribute('data-variant') === variant;
+      tabs[j].setAttribute('aria-selected', String(on));
+      tabs[j].tabIndex = on ? 0 : -1;
+    }
+    var panels = box.querySelectorAll('.bf-template__panel');
+    for (var k = 0; k < panels.length; k++) panels[k].hidden = panels[k].getAttribute('data-variant') !== variant;
+  }
+  function init() {
+    var boxes = document.querySelectorAll('.bf-template');
+    var chosen = remembered();
+    for (var i = 0; i < boxes.length; i++) {
+      (function (box) {
+        if (chosen) show(box, chosen);
+        var tabs = box.querySelectorAll('.bf-template__tab');
+        for (var j = 0; j < tabs.length; j++) {
+          tabs[j].addEventListener('click', function (event) {
+            var variant = event.currentTarget.getAttribute('data-variant');
+            remember(variant);
+            var all = document.querySelectorAll('.bf-template');
+            for (var k = 0; k < all.length; k++) show(all[k], variant);
+          });
+          tabs[j].addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            var list = Array.prototype.slice.call(box.querySelectorAll('.bf-template__tab'));
+            var next = list[(list.indexOf(event.currentTarget) + (event.key === 'ArrowRight' ? 1 : list.length - 1))
+              % list.length];
+            next.focus();
+            next.click();
+            event.preventDefault();
+          });
+        }
+      })(boxes[i]);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

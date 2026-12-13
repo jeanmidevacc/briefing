@@ -47,6 +47,20 @@ def test_spec_warns_when_json_cant_hold_the_report(tmp_path: Path) -> None:
         bf.run(lambda: bf.Briefing(bf.DataTable(frame)), argv=["--out", str(tmp_path / "r.html"), "--spec"])
 
 
+def test_diff_says_when_the_saved_json_isnt_the_whole_report(tmp_path: Path,
+                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    # A Styler can't be written into JSON: --diff used to fail with a traceback (#278).
+    styled = pd.DataFrame({"a": [1.5, 2.25]}).style.format("{:.1f}")
+    out = tmp_path / "r.html"
+    with pytest.warns(UserWarning, match="a pandas Styler"):
+        bf.run(lambda: bf.Briefing(bf.Table(styled)), argv=["--out", str(out), "--spec"])
+    with pytest.raises(SystemExit) as stop:
+        bf.run(lambda: bf.Briefing(bf.Table(styled)), argv=["--out", str(out), "--diff", str(out.with_suffix(".json"))])
+    assert stop.value.code == 1
+    err = capsys.readouterr().err
+    assert "error: --diff:" in err and "doesn't hold table-1" in err and "DataTable(formats=)" in err
+
+
 def test_deck_also_writes_a_draft_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = tmp_path / "index.html"
     report = bf.Briefing(bf.Page(bf.Text("## One\n\na\n\n## Two\n\nb"), title="Summary", name="summary"))
@@ -72,9 +86,9 @@ def test_run_rejects_a_bad_size(tmp_path: Path) -> None:
 def test_new_writes_a_project(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     folder = tmp_path / "pipeline-health"
     assert main(["new", str(folder)]) == 0
-    assert sorted(p.name for p in folder.iterdir()) == ["README.md", "build_report.py", "report.md", "theme.py"]
-    assert "TITLE = 'Pipeline health'" in (folder / "build_report.py").read_text(encoding="utf-8")
-    assert "python build_report.py --open" in capsys.readouterr().out
+    assert sorted(p.name for p in folder.iterdir()) == ["README.md", "build_report.py", "report.md"]
+    assert 'TITLE = "Pipeline health"' in (folder / "build_report.py").read_text(encoding="utf-8")
+    assert "python build_report.py --open" in capsys.readouterr().out  # the pipeline-health template (#278)
 
 
 def test_new_wont_overwrite_without_force(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -96,7 +110,7 @@ def test_the_new_project_runs_and_its_report_keeps_the_contract(tmp_path: Path) 
     soup = parse_report(html)
     for rule in RULES.values():
         rule(soup)
-    assert "Data through November 20, 2026:" in soup.get_text()
+    assert "The last run, on November 20, 2026, loaded" in soup.get_text()
     again = subprocess.run([sys.executable, "build_report.py", "--diff", "reports/index.json"], cwd=project,
                            capture_output=True, text=True, timeout=300, check=False)
     assert again.returncode == 0, again.stderr

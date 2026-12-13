@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A template gallery in the docs (#278): whole reports to copy, each written two ways that make
+  the same HTML, byte for byte. "Markdown + Python" keeps the words in `report.md`; "Python"
+  writes everything in `build_report.py`. Each template's page shows both as tabs over a live
+  preview, with a zip of the files. The first two are the KPI review (`sales`) and pipeline
+  health (`collection_log`), which replace the two report recipes.
+- `python -m briefing new --template NAME` writes a template, `--python-only` its Python
+  variant, and `--list` lists them. Without `--template`, `new` writes the pipeline-health
+  template, which now draws with Plotly (`pip install briefing plotly`) and keeps its theme in
+  `build_report.py` rather than a `theme.py`.
+
+### Fixed
+
+- `bf.run(... --diff)` no longer fails with a traceback when the saved JSON can't hold the whole
+  report (a pandas `Styler`, a Matplotlib figure): it says which blocks are missing and how to
+  keep them (#278). `--spec`'s warning names a `Styler` among the blocks JSON can't hold.
+
 ## [0.15.1] - 2026-12-13
 
 ### Fixed

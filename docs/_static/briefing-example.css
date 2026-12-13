@@ -14,3 +14,80 @@
   margin-top: 0.35rem;
   font-size: 0.85em;
 }
+
+/* A template's two variants as tabs (docs/_ext/briefing_example.py, #278). */
+.bf-template {
+  margin: 1rem 0 1.5rem;
+}
+.bf-template__tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--color-background-border, #ddd);
+}
+.bf-template__tab {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--color-foreground-secondary, #555);
+  font: inherit;
+  cursor: pointer;
+}
+.bf-template__tab[aria-selected="true"] {
+  border-color: var(--color-background-border, #ddd);
+  background: var(--color-background-primary, #fff);
+  color: var(--color-foreground-primary, #111);
+  font-weight: 600;
+  margin-bottom: -1px;
+}
+.bf-template__panel {
+  padding-top: 0.5rem;
+}
+.bf-template__file {
+  margin: 0.9rem 0 0.25rem;
+  font-size: 0.9em;
+  color: var(--color-foreground-secondary, #555);
+}
+
+/* The gallery's cards. */
+.bf-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+.bf-gallery__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem;
+  border: 1px solid var(--color-background-border, #ddd);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.bf-gallery__card:hover {
+  border-color: var(--color-brand-primary, #2962ff);
+}
+.bf-gallery__card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+  border: 1px solid var(--color-background-border, #ddd);
+}
+.bf-gallery__family {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-foreground-secondary, #555);
+}
+.bf-gallery__title {
+  font-weight: 600;
+}
+.bf-gallery__summary {
+  font-size: 0.9em;
+  color: var(--color-foreground-secondary, #555);
+}

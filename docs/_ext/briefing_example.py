@@ -15,6 +15,12 @@ an iframe that grows to the report's height, with an "Open full page" link.
 A fragment (saved with ``full_html=False``, #122) goes into the page itself, so
 the docs show it on a real host page. An exception or a warning while running an
 example stops the build.
+
+The ``briefing-template`` directive shows a template of the gallery (#278): its two
+variants as tabs, "Markdown + Python" and "Python", each file in a code block, the
+command that writes them and a zip to download, then one live preview. It runs the
+template's own files from the package, as ``python -m briefing new`` writes them.
+``briefing-gallery`` lists the templates as cards, by what they make and their family.
 """
 from __future__ import annotations
 
@@ -22,6 +28,7 @@ import html
 import shutil
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -32,9 +39,11 @@ from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
 
 sys.path.insert(0, str(Path(__file__).parent))
-from gallery import ExampleError, run_example  # noqa: E402
+from gallery import ExampleError, run_example, run_template  # noqa: E402
 
 OUTPUT_DIR = "_examples"
+TEMPLATES_DIR = "_templates"  # each variant's files, zipped
+THUMBNAILS = Path(__file__).resolve().parents[1] / "_static" / "gallery"
 
 
 class BriefingExample(SphinxDirective):
@@ -80,8 +89,117 @@ class BriefingExample(SphinxDirective):
         return [literal, frame]
 
 
+def _raw(markup: str) -> nodes.raw:
+    return nodes.raw("", markup, format="html")
+
+
+def _frame(src: str, title: str, height: int) -> nodes.raw:
+    src, title = html.escape(src), html.escape(title)
+    return _raw(
+        f'<div class="bf-example"><iframe class="bf-example__frame" src="{src}" title="{title}" loading="lazy" '
+        f'style="height: {height}px"></iframe>'
+        f'<a class="bf-example__open" href="{src}" target="_blank" rel="noopener">Open full page ↗</a></div>'
+    )
+
+
+class BriefingTemplate(SphinxDirective):
+    """A template's two variants as tabs over one live preview (#278)."""
+
+    required_arguments = 1
+    option_spec = {"height": directives.positive_int}
+
+    def run(self) -> list[nodes.Node]:
+        from briefing import gallery
+        from briefing._scaffold import _readme
+
+        try:
+            template = gallery.get(self.arguments[0])
+        except Exception as exc:
+            raise ExtensionError(f"{self.env.doc2path(self.env.docname)}:{self.lineno}: {exc}") from exc
+        up = "../" * self.env.docname.count("/")
+        out = Path(self.env.app.outdir)
+        (out / TEMPLATES_DIR).mkdir(parents=True, exist_ok=True)
+        (out / OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
+
+        result: list[nodes.Node] = []
+        tabs = "".join(
+            f'<button type="button" role="tab" class="bf-template__tab" data-variant="{variant}" '
+            f'aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">{html.escape(label)}</button>'
+            for i, (variant, label) in enumerate(gallery.VARIANTS.items())
+        )
+        result.append(_raw(f'<div class="bf-template" data-bf-template="{template.name}"><div '
+                           f'class="bf-template__tabs" role="tablist" aria-label="How it is written">{tabs}</div>'))
+        for i, variant in enumerate(gallery.VARIANTS):
+            hidden = "" if i == 0 else " hidden"
+            result.append(_raw(f'<div class="bf-template__panel" role="tabpanel" data-variant="{variant}"{hidden}>'))
+            command = f"python -m briefing new my-{template.output} --template {template.name}"
+            command += " --python-only" if variant == "python" else ""
+            result.append(_raw('<p class="bf-template__file">Write these files into a new folder:</p>'))
+            block = nodes.literal_block(command, command)
+            block["language"] = "bash"
+            result.append(block)
+            archive = out / TEMPLATES_DIR / f"{template.name}-{variant}.zip"
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+                for file in template.files(variant):
+                    path = template.path(variant, file)
+                    self.env.note_dependency(str(path))
+                    code = path.read_text(encoding="utf-8")
+                    bundle.writestr(zipfile.ZipInfo(f"{template.name}/{file}", (2024, 1, 1, 0, 0, 0)), code)
+                    result.append(_raw(f'<p class="bf-template__file"><code>{html.escape(file)}</code></p>'))
+                    block = nodes.literal_block(code, code)
+                    block["language"] = "markdown" if file.endswith(".md") else "python"
+                    result.append(block)
+                bundle.writestr(zipfile.ZipInfo(f"{template.name}/README.md", (2024, 1, 1, 0, 0, 0)),
+                                _readme(template, variant, template.title))
+            href = html.escape(f"{up}{TEMPLATES_DIR}/{archive.name}")
+            result.append(_raw(f'<p><a class="bf-template__download" href="{href}" download>'
+                               f"Download the files ({archive.name})</a></p></div>"))
+        result.append(_raw("</div>"))
+
+        with tempfile.TemporaryDirectory(prefix="briefing-template-") as tmp:
+            try:
+                rendered = run_template(template.name, Path(tmp))
+            except ExampleError as exc:
+                raise ExtensionError(str(exc)) from exc
+            target = f"gallery-{template.name}.html"
+            shutil.copyfile(rendered, out / OUTPUT_DIR / target)
+        self.env.note_dependency(__file__)
+        result.append(_frame(f"{up}{OUTPUT_DIR}/{target}", template.title, self.options.get("height", 900)))
+        return result
+
+
+class BriefingGallery(SphinxDirective):
+    """The templates as cards, grouped by what they make and their family (#278)."""
+
+    option_spec = {"output": directives.unchanged_required}
+
+    def run(self) -> list[nodes.Node]:
+        from briefing import gallery
+
+        output = self.options.get("output", "report")
+        up = "../" * self.env.docname.count("/")
+        cards = []
+        for family in gallery.FAMILIES:
+            for template in (t for t in gallery.TEMPLATES if t.output == output and t.family == family):
+                thumbnail = THUMBNAILS / f"{template.name}.png"
+                if not thumbnail.is_file():
+                    raise ExtensionError(f"no thumbnail for the {template.name} template: run nox -s docs-assets")
+                self.env.note_dependency(str(thumbnail))
+                page = self.env.app.builder.get_relative_uri(self.env.docname, f"gallery/{template.name}")
+                cards.append(
+                    f'<a class="bf-gallery__card" href="{html.escape(page)}">'
+                    f'<img src="{html.escape(up)}_static/gallery/{template.name}.png" alt="" loading="lazy">'
+                    f'<span class="bf-gallery__family">{html.escape(family)}</span>'
+                    f'<span class="bf-gallery__title">{html.escape(template.title)}</span>'
+                    f'<span class="bf-gallery__summary">{html.escape(template.summary)}</span></a>'
+                )
+        return [_raw(f'<div class="bf-gallery">{"".join(cards)}</div>')]
+
+
 def setup(app: Sphinx) -> dict[str, Any]:
     app.add_directive("briefing-example", BriefingExample)
+    app.add_directive("briefing-template", BriefingTemplate)
+    app.add_directive("briefing-gallery", BriefingGallery)
     app.add_css_file("briefing-example.css")
     app.add_js_file("briefing-example.js")
     return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}

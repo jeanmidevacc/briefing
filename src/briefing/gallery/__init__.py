@@ -1,0 +1,120 @@
+"""The template gallery (#262, #278): whole reports to copy, each written two ways.
+
+A template is a folder here (``kpi_review``, ``kpi-review`` on the command line) with two
+variants of the same report:
+
+- ``markdown/``: the words in ``report.md``, with ``{values}`` and ``::: block`` slots, and
+  ``build_report.py``, which loads the data, works out the numbers and fills them in;
+- ``python/``: ``build_report.py`` alone, the words written in Python.
+
+Each ``build_report.py`` defines ``TITLE``, ``THEME``, ``load()`` and ``build(df)`` and ends
+with ``bf.run(...)`` under ``if __name__ == "__main__":``. The documentation, the tests and
+``python -m briefing new --template`` all read these files, and a test checks that both
+variants of a template render the same HTML, byte for byte.
+
+The ``__init__.py`` files only make each script a module of its own, so mypy and ruff check
+the templates like the rest of the package; ``new`` doesn't copy them.
+"""
+from __future__ import annotations
+
+import typing as t
+from collections.abc import Mapping
+from dataclasses import dataclass
+from importlib.resources import files
+from pathlib import Path
+
+from briefing._error import BriefingError
+
+#: The two ways each template is written, as the docs' tabs name them.
+VARIANTS: Mapping[str, str] = {"markdown": "Markdown + Python", "python": "Python"}
+
+#: The families the gallery groups templates in, in the order it shows them.
+FAMILIES = ("business", "data health", "experiment", "model")
+
+
+@dataclass(frozen=True)
+class Template:
+    """A template of the gallery.
+
+    Args:
+        name: Its name on the command line: ``kpi-review``.
+        title: Its title in the gallery: ``KPI review``.
+        output: What it makes: ``"report"``, and with #285 and #286 ``"deck"`` or ``"email"``.
+        family: Its family in the gallery: one of :data:`FAMILIES`.
+        data: The :mod:`briefing.datasets` sample it runs on.
+        summary: What it shows, in a sentence.
+        install: What to install before running it, as ``pip install`` takes it.
+    """
+
+    name: str
+    title: str
+    output: str
+    family: str
+    data: str
+    summary: str
+    install: str = "briefing plotly"
+
+    @property
+    def script(self) -> str:
+        """The build script's file name: ``build_report.py``."""
+        return f"build_{self.output}.py"
+
+    @property
+    def markdown(self) -> str:
+        """The Markdown variant's words: ``report.md``."""
+        return f"{self.output}.md"
+
+    def files(self, variant: str) -> list[str]:
+        """A variant's files, in the order the docs show them: the words first."""
+        _check_variant(variant)
+        return [self.markdown, self.script] if variant == "markdown" else [self.script]
+
+    def path(self, variant: str, file: str) -> Path:
+        """Where one of a variant's files is, in the installed package."""
+        _check_variant(variant)
+        return Path(str(files(__name__) / self.name.replace("-", "_") / variant / file))
+
+
+TEMPLATES: tuple[Template, ...] = (
+    Template("kpi-review", "KPI review", "report", "business", "sales",
+             "The latest month against the one before: four numbers with their trends, revenue by month "
+             "and by region, and the products that brought in the most."),
+    Template("pipeline-health", "Pipeline health", "report", "data health", "collection_log",
+             "How a daily pipeline ran: today's status, rows per day, failures week by week, the failed "
+             "runs, and every run to search."),
+)
+
+
+def _check_variant(variant: str) -> None:
+    if variant not in VARIANTS:
+        raise BriefingError(f"A template's variant is 'markdown' or 'python', not {variant!r}.")
+
+
+def get(name: str) -> Template:
+    """The template called *name* on the command line (``kpi-review``)."""
+    for template in TEMPLATES:
+        if template.name == name:
+            return template
+    raise BriefingError(f"No template {name!r}. Pass one of: {', '.join(t.name for t in TEMPLATES)}.")
+
+
+def run(template: Template, variant: str) -> tuple[t.Any, dict[str, t.Any]]:
+    """Run a variant's build script as the docs do: ``build(load())``, without its ``__main__`` part.
+
+    Returns what ``build`` returns and the script's names (its ``TITLE`` and ``THEME``).
+    """
+    script = template.path(variant, template.script)
+    namespace: dict[str, t.Any] = {"__name__": "__example__", "__file__": str(script)}
+    exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), namespace)  # noqa: S102 - our own files
+    return namespace["build"](namespace["load"]()), namespace
+
+
+def render(template: Template, variant: str, **options: t.Any) -> str:
+    """A variant's HTML, as its ``bf.run(...)`` would save it; *options* go to ``bf.stringify``."""
+    from briefing import stringify
+
+    built, names = run(template, variant)
+    return stringify(built, name=names["TITLE"], formatting=names["THEME"], **options)
+
+
+__all__ = ["FAMILIES", "TEMPLATES", "VARIANTS", "Template", "get", "render", "run"]

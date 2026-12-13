@@ -33,11 +33,13 @@ bf.save(
 | **Start here** | {doc}`quickstart` | {doc}`guides/decks` | {doc}`guides/email` |
 
 {doc}`concepts` explains how the pieces fit: blocks, names and links, the theme, and the
-three outputs.
+three outputs. To start from a whole report, pick one in the {doc}`gallery/index`: each
+template runs as it is, written in Markdown and Python or in Python alone.
 
 ## Find your way
 
 - **Get started:** install, a first report, how briefing works, a report project.
+- **Templates:** whole reports to copy, each written two ways, with a live preview.
 - **Blocks:** every block, shared by the three outputs: text and numbers, tables, charts,
   images and files, banners, layout, links, inputs for your own HTML, and the lab's custom
   views.
@@ -45,7 +47,7 @@ three outputs.
 - **Slide decks** and **email digests:** each output's own guide.
 - **Ways to write it:** Markdown-first reports, notebooks, JSON, and coding agents.
 - **Look:** themes, and colours and scales.
-- **Examples** and the **API reference**.
+- The **API reference**.
 
 ```{toctree}
 :caption: Get started
@@ -56,6 +58,14 @@ quickstart
 concepts
 guides/project
 guides/datasets
+```
+
+```{toctree}
+:caption: Templates
+:maxdepth: 1
+:hidden:
+
+gallery/index
 ```
 
 ```{toctree}
@@ -122,13 +132,6 @@ guides/theming
 guides/colours
 ```
 
-```{toctree}
-:caption: Examples
-:maxdepth: 1
-:hidden:
-
-recipes
-```
 
 ```{toctree}
 :caption: API reference

@@ -1,4 +1,4 @@
-"""Regenerate the sample images and PDF shown in guides/export.md.
+"""Regenerate the sample images and PDF shown in guides/export.md, and the gallery's thumbnails.
 
 The documentation build has no browser, so these files are committed. Run
 ``nox -s docs-assets`` (or this script, with ``briefing[image]`` installed and
@@ -7,6 +7,7 @@ The documentation build has no browser, so these files are committed. Run
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 import matplotlib
@@ -20,6 +21,7 @@ import briefing as bf  # noqa: E402
 from briefing.export._render import open_report  # noqa: E402
 
 OUT = Path(__file__).parent / "_static" / "export"
+THUMBNAILS = Path(__file__).parent / "_static" / "gallery"
 
 
 def sample_report(*, export: tuple[str, ...] = ()) -> bf.Briefing:
@@ -116,8 +118,29 @@ def main() -> None:
         page.screenshot(path=str(OUT / "email.png"), full_page=True)
         browser.close()
 
-    for path in sorted(OUT.iterdir()):
+    gallery_thumbnails()
+    for path in sorted([*OUT.iterdir(), *THUMBNAILS.iterdir()]):
         print(f"{path.relative_to(Path(__file__).parent)}  {path.stat().st_size // 1024} KB")
+
+
+def gallery_thumbnails() -> None:
+    """A thumbnail of each template of the gallery (#278): the top of its report, 4:3, 640 px wide."""
+    from playwright.sync_api import sync_playwright
+
+    from briefing import gallery
+
+    THUMBNAILS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="briefing-gallery-") as tmp, sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1000, "height": 750}, device_scale_factor=0.64)
+        for template in gallery.TEMPLATES:
+            source = Path(tmp) / f"{template.name}.html"
+            source.write_text(gallery.render(template, "python"), encoding="utf-8")
+            page.goto(source.as_uri())
+            page.wait_for_load_state("load")
+            page.wait_for_timeout(1500)  # the charts draw
+            page.screenshot(path=str(THUMBNAILS / f"{template.name}.png"))
+        browser.close()
 
 
 if __name__ == "__main__":
