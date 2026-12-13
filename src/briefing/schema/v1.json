@@ -4475,79 +4475,436 @@
       "additionalProperties": false
     },
     "slide": {
-      "description": "One slide of a deck: a title over blocks stacked top to bottom, as in a report.",
-      "type": "object",
-      "properties": {
-        "type": {
-          "description": "Optional: a slide is known by its place in \"slides\".",
-          "const": "Slide"
-        },
-        "title": {
-          "description": "The slide's heading, with inline Markdown as in captions.",
-          "anyOf": [
-            {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            {
-              "$ref": "#/$defs/ref"
-            }
-          ],
-          "default": null
-        },
-        "name": {
-          "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/name"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/ref"
-            }
-          ],
-          "default": null
-        },
-        "align": {
-          "description": "`\"center\"` (the default) fills the slide: short content grows and sits in the middle, and a chart alone takes the room left. `\"top\"` keeps the content at its size and at the top, for a slide meant to be read from the top down.",
-          "anyOf": [
-            {
-              "enum": [
-                "center",
-                "top"
-              ]
-            },
-            {
-              "$ref": "#/$defs/ref"
-            }
-          ],
-          "default": "center"
-        },
-        "blocks": {
-          "description": "The slide's blocks, top to bottom.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/block"
-          }
-        }
-      },
+      "description": "A slide: blocks under a title, or a special slide with its own \"type\".",
       "anyOf": [
         {
-          "required": [
-            "blocks"
-          ]
+          "description": "One slide of a deck: a title over blocks stacked top to bottom, as in a report.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "description": "Optional: a slide is known by its place in \"slides\".",
+              "const": "Slide"
+            },
+            "title": {
+              "description": "The slide's heading, with inline Markdown as in captions.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "name": {
+              "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "align": {
+              "description": "`\"center\"` (the default) fills the slide: short content grows and sits in the middle, and a chart alone takes the room left. `\"top\"` keeps the content at its size and at the top, for a slide meant to be read from the top down.",
+              "anyOf": [
+                {
+                  "enum": [
+                    "center",
+                    "top"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": "center"
+            },
+            "blocks": {
+              "description": "The slide's blocks, top to bottom.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/block"
+              }
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "blocks"
+              ]
+            },
+            {
+              "required": [
+                "title"
+              ]
+            }
+          ],
+          "additionalProperties": false
         },
         {
+          "description": "The deck's first slide: its title, large and left-aligned, on the theme's accent colour.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "Cover"
+            },
+            "title": {
+              "description": "The deck's title, with inline Markdown as in captions.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ]
+            },
+            "subtitle": {
+              "description": "A line under the title.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "by": {
+              "description": "Who presents it, such as `\"A. Martin, Data team\"`.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "date": {
+              "description": "When, as text: `\"12 Dec 2026\"`.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "logo": {
+              "description": "A logo shown above the title: an image file's path, or its bytes.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "image": {
+              "description": "A full-bleed background picture: an image file's path, or its bytes.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "name": {
+              "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            }
+          },
           "required": [
+            "type",
             "title"
-          ]
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The deck's last slide: the cover's look, with the main takeaway or next step and a contact.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "Closing"
+            },
+            "title": {
+              "description": "What it says, large: `\"Questions?\"` by default.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": "Questions?"
+            },
+            "note": {
+              "description": "The takeaway or the next step, a line under the title.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "contact": {
+              "description": "How to reach the presenter, such as an address or a channel.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "logo": {
+              "description": "A logo shown above the title: an image file's path, or its bytes.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "image": {
+              "description": "A full-bleed background picture: an image file's path, or its bytes.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "name": {
+              "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A section divider: the section's number and title on a block of the accent colour.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "Section"
+            },
+            "title": {
+              "description": "The section's title, with inline Markdown as in captions.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ]
+            },
+            "number": {
+              "description": "Its number, shown large; leave it out for an unnumbered section.",
+              "anyOf": [
+                {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "note": {
+              "description": "A line under the title, such as what the section covers.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "quiet": {
+              "description": "Draw it in a neutral colour, as for the appendix.",
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": false
+            },
+            "name": {
+              "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "type",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "One finding, in one sentence: large and centred, with an optional supporting line.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "KeyMessage"
+            },
+            "message": {
+              "description": "The sentence, with inline Markdown as in captions.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ]
+            },
+            "note": {
+              "description": "A supporting line under it, such as the evidence.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            },
+            "name": {
+              "description": "Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/name"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "type",
+            "message"
+          ],
+          "additionalProperties": false
         }
-      ],
-      "additionalProperties": false
+      ]
     }
   }
 }

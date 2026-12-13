@@ -23,6 +23,7 @@ from briefing.spec._model import (
     deck_type,
     root_type,
     slide_type,
+    slide_types,
 )
 
 #: Options every block takes, described once instead of under each block.
@@ -175,6 +176,10 @@ def _block(kind: BlockType) -> str:
 def _decks() -> str:
     deck = "\n".join(_option(f) for f in deck_type().fields)
     slide = "\n".join(_option(f) for f in slide_type().fields)
+    special = "\n\n".join(
+        "\n".join([f"### {name}", "", kind.description, "", *(_option(f) for f in kind.fields)])
+        for name, kind in slide_types().items() if name != "Slide"
+    )
     return f"""\
 ## Decks
 
@@ -213,6 +218,11 @@ The deck's options:
 A slide's options:
 
 {slide}
+
+A special slide has its own `"type"` and its options in place of `"blocks"`:
+`{{"type": "Cover", "title": "Q4 review", "subtitle": "Sales analytics"}}`. Their options:
+
+{special}
 """
 
 

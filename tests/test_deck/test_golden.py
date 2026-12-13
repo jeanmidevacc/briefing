@@ -51,12 +51,29 @@ def _from_report() -> bf.deck.Deck:
         return bf.deck.from_report(report, title="Q3 review")
 
 
+def _special() -> bf.deck.Deck:
+    """One of each special slide (#273), and a big number."""
+    return bf.deck.Deck(
+        bf.deck.Cover("Q4 review", subtitle="Sales analytics", by="A. Martin, Data team", date="12 Dec 2026"),
+        bf.deck.Section("Where we are", number=1, note="Revenue through Q3"),
+        bf.deck.KeyMessage("Churn drops **30%** after the redesign", note="12 weeks, 48,000 users"),
+        bf.deck.Slide(bf.BigNumber("Conversion", 0.124, prev_value=0.112, format="{:.1%}", change_as="points"),
+                      "Treatment against control.", title="The headline"),
+        bf.deck.Section("Appendix", quiet=True),
+        bf.deck.Closing(note="Next step: a pilot in January", contact="data-team@example.com"),
+        bf.deck.Cover("With a picture", image=RED_SVG),
+        footer="Sales analytics",
+    )
+
+
 DECKS: dict[str, tuple[Callable[[], bf.deck.Deck], bf.Formatting | None]] = {
     "basic": (_basic, None),
     "from-report": (_from_report, None),
     "dark-theme": (_basic, bf.Formatting.dark()),
     "plotly": (lambda: bf.deck.Deck(bf.deck.Slide(bf.Plot(plotly_figure()), title="A chart")), None),
     "tabs": (lambda: bf.deck.Deck(bf.deck.Slide(bf.Select(bf.Text("a", label="A"), bf.Text("b", label="B")))), None),
+    "special-slides": (_special, None),
+    "special-slides-dark": (_special, bf.Formatting.dark()),
 }
 
 
