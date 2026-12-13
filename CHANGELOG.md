@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     block of the accent colour beside its title; `quiet=True` is the appendix divider;
   - `bf.deck.KeyMessage(message, note=)`: one sentence, large and centred;
   - `bf.deck.Closing("Questions?", note=, contact=)` ends the talk in the cover's look.
+  - `bf.deck.Agenda(current=)` lists the deck's sections, numbered in the accent colour, each a
+    link to its slide; placed again between sections, `current=` marks where the talk is.
 
   Text on the accent is white or dark, whichever contrasts more with it. A `BigNumber` alone
   on a slide, or with one line of text, now takes an extra-large size in the accent colour.

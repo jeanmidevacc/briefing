@@ -175,7 +175,7 @@ def test_each_has_its_type_in_json_and_comes_back_the_same() -> None:
     ({"type": "KeyMessage", "message": "x", "blocks": []},
      ("unknown-option", "/slides/0/blocks", 'no option "blocks"')),
     ({"type": "Section", "title": "S", "number": "one"}, ("wrong-type", "/slides/0/number", "")),
-    ({"type": "Agenda"}, ("unknown-type", "/slides/0/type", '"Cover", "Closing", "Section", "KeyMessage"')),
+    ({"type": "Chapter"}, ("unknown-type", "/slides/0/type", '"Cover", "Closing", "Section", "KeyMessage", "Agenda"')),
 ])
 def test_validate_points_at_what_is_wrong(slide: dict[str, t.Any], expected: tuple[str, str, str]) -> None:
     [finding] = [f for f in bf.validate({"briefing": 1, "slides": [slide]}) if f.severity == "error"]
@@ -190,3 +190,56 @@ def test_each_says_what_it_is() -> None:
     assert repr(bf.deck.Section("Where we are", number=1)) == "Section('Where we are', number=1)"
     assert repr(bf.deck.KeyMessage("Churn drops")) == "KeyMessage('Churn drops')"
     assert repr(bf.deck.Closing()) == "Closing('Questions?')"
+
+
+# ── the agenda ───────────────────────────────────────────────────────────────
+
+
+def _talk(*agendas: bf.deck.Agenda) -> list[bf.deck.Slide]:
+    return [
+        bf.deck.Cover("Q4 review"),
+        *agendas,
+        bf.deck.Section("Where we are", number=1, note="Revenue through Q3"),
+        bf.deck.Slide("Revenue grew.", title="Revenue"),
+        bf.deck.Section("What drove it"),
+        bf.deck.Section("Appendix", quiet=True),
+    ]
+
+
+def test_an_agenda_lists_the_sections_but_the_appendix_each_a_link() -> None:
+    agenda = _slides(*_talk(bf.deck.Agenda()))[1]
+    assert "bf-slide--agenda" in classes(agenda) and "bf-slide--agenda-current" not in classes(agenda)
+    assert agenda.select_one(".bf-slide__title").get_text() == "Agenda"
+    items = agenda.select(".bf-agenda__link")
+    assert [a.select_one(".bf-agenda__number").get_text() for a in items] == ["1", "2"]  # its own number, or its place
+    assert [a.select_one(".bf-agenda__title").get_text() for a in items] == ["Where we are", "What drove it"]
+    assert [a["href"] for a in items] == ["#3", "#5"]  # the section slides' places in the deck
+    assert items[0].select_one(".bf-agenda__note").get_text() == "Revenue through Q3"
+
+
+def test_current_marks_one_section() -> None:
+    agenda = _slides(*_talk(bf.deck.Agenda(current=2, title="Where we're going")))[1]
+    assert "bf-slide--agenda-current" in classes(agenda)
+    current = agenda.select(".bf-agenda__item--current")
+    assert [item.select_one(".bf-agenda__title").get_text() for item in current] == ["What drove it"]
+    assert current[0].select_one("a")["aria-current"] == "step"
+    assert agenda.select_one(".bf-slide__title").get_text() == "Where we're going"
+
+
+def test_an_agenda_needs_sections_and_a_current_among_them() -> None:
+    with pytest.raises(bf.BriefingError, match="Agenda has nothing to list"):
+        bf.deck.Deck(bf.deck.Agenda(), bf.deck.Section("Appendix", quiet=True))
+    with pytest.raises(bf.BriefingError, match=r"Agenda\(current=3\), but the deck has 2 section\(s\)"):
+        bf.deck.Deck(*_talk(bf.deck.Agenda(current=3)))
+    with pytest.raises(bf.BriefingError, match="Agenda 'current' is a section's place in the list"):
+        bf.deck.Agenda(current=0)
+
+
+def test_an_agenda_round_trips_and_validate_finds_one_with_nothing_to_list() -> None:
+    deck = bf.deck.Deck(*_talk(bf.deck.Agenda(), bf.deck.Agenda(current=1)))
+    spec, data = bf.to_spec(deck)
+    assert spec["slides"][1:3] == [{"type": "Agenda"}, {"type": "Agenda", "current": 1}]
+    assert bf.to_spec(bf.deck.from_spec(spec, data)) == (spec, data)
+    [finding] = bf.validate({"briefing": 1, "slides": [{"type": "Agenda"}, {"title": "Only a title"}]})
+    assert finding.code == "invalid-value" and "nothing to list" in finding.message
+    assert repr(bf.deck.Agenda(current=2)) == "Agenda(current=2)"

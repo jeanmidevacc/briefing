@@ -3,7 +3,7 @@ number alone on a slide takes the extra-large size."""
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 import briefing as bf
 from tests.banner_images import RED_SVG
@@ -59,3 +59,11 @@ def test_a_big_number_alone_is_extra_large_in_the_accent(viewer: Viewer) -> None
     assert big.evaluate("el => getComputedStyle(el).color") == page.evaluate(
         "c => { const d = document.createElement('div'); d.style.color = c; document.body.append(d);"
         " const v = getComputedStyle(d).color; d.remove(); return v; }", accent)
+
+
+def test_an_agenda_item_opens_its_section(viewer: Viewer) -> None:
+    page = _open(viewer, bf.deck.Agenda(), bf.deck.Section("Where we are", number=1),
+                 bf.deck.Slide("Revenue grew.", title="Revenue"), bf.deck.Section("What's next", number=2))
+    page.locator(".bf-slide--current .bf-agenda__link").nth(1).click()
+    expect(page.locator(".bf-slide--current")).to_have_attribute("data-bf-slide", "4")
+    assert page.url.endswith("#4")

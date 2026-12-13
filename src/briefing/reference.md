@@ -524,6 +524,14 @@ One finding, in one sentence: large and centred, with an optional supporting lin
 - `note`: text. A supporting line under it, such as the evidence.
 - `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
 
+### Agenda
+
+The talk's structure: the deck's sections, numbered in the accent colour, each a link to its slide.
+
+- `current`: a whole number. Which section to highlight, by its place in the list (1 for the first); the others are muted. Leave it out to show them all alike.
+- `title`: text, default `"Agenda"`. The slide's heading.
+- `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
+
 ## Inputs (experimental)
 
 `inputs.Slider`, `inputs.Range`, `inputs.Number`, `inputs.Text`, `inputs.Switch` and `inputs.Choice`

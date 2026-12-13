@@ -10,6 +10,7 @@ import base64
 import html as _html
 import re
 import warnings
+from collections.abc import Sequence
 
 from briefing._error import BriefingError
 from briefing._version import __version__
@@ -18,7 +19,7 @@ from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.layout import Briefing
 from briefing.blocks.text import BigNumber, Text
 from briefing.deck._blocks import Deck, Slide
-from briefing.deck._slides import Closing, Cover, KeyMessage, Section
+from briefing.deck._slides import Agenda, Closing, Cover, KeyMessage, Section, agenda_sections
 from briefing.renderers.formatting import Formatting
 from briefing.renderers.html import (
     _CSS,
@@ -113,8 +114,30 @@ def _message(slide: KeyMessage) -> tuple[str, str]:
                                   f'{inline_markdown(slide.message)}</p>{note}</div>')
 
 
-def _special(slide: Slide) -> tuple[str, str] | None:
-    """A special slide's classes and HTML (#273), or ``None`` for a slide of blocks."""
+def _agenda(slide: Agenda, slides: Sequence[Slide]) -> tuple[str, str]:
+    """An agenda: the deck's sections, numbered, each a link to its slide; *current* highlighted."""
+    items = []
+    for i, (place, section, number) in enumerate(agenda_sections(slides), start=1):
+        here = slide.current == i
+        note = f'<span class="bf-agenda__note">{inline_markdown(section.note)}</span>' if section.note else ""
+        current = ' aria-current="step"' if here else ""
+        items.append(
+            f'<li class="bf-agenda__item{" bf-agenda__item--current" if here else ""}">'
+            f'<a class="bf-agenda__link" href="#{place}"{current}>'
+            f'<span class="bf-agenda__number">{_html.escape(number)}</span>'
+            f'<span class="bf-agenda__text"><span class="bf-agenda__title">{inline_markdown(section.title or "")}'
+            f'</span>{note}</span></a></li>'
+        )
+    classes = " bf-slide--agenda" + (" bf-slide--agenda-current" if slide.current is not None else "")
+    title = f'<h2 class="bf-slide__title">{inline_markdown(slide.title or "")}</h2>'
+    return classes, f'{title}<div class="bf-agenda"><ol class="bf-agenda__list">{"".join(items)}</ol></div>'
+
+
+def _special(slide: Slide, slides: Sequence[Slide] = ()) -> tuple[str, str] | None:
+    """A special slide's classes and HTML (#273), or ``None`` for a slide of blocks; *slides* are
+    the deck's, which an agenda lists."""
+    if isinstance(slide, Agenda):
+        return _agenda(slide, slides)
     if isinstance(slide, Cover | Closing):
         return _cover(slide)
     if isinstance(slide, Section):
@@ -125,9 +148,10 @@ def _special(slide: Slide) -> tuple[str, str] | None:
 
 
 def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int | None = None,
-               footer: str = "") -> str:
-    """A slide: its title, its blocks top to bottom, and with *number* its footer line and number."""
-    special = _special(slide)
+               footer: str = "", slides: Sequence[Slide] = ()) -> str:
+    """A slide: its title, its blocks top to bottom, and with *number* its footer line and number.
+    *slides* are the deck's, which an agenda lists."""
+    special = _special(slide, slides)
     if special is not None:
         kind, inner = special
     else:
@@ -175,7 +199,7 @@ def render_slides(deck: Deck, idgen: IdGen) -> str:
     claim_slide_links(deck.slides, idgen)
     footer = footer_text(deck.footer)
     total = len(deck.slides)
-    html = "\n".join(_with_link(slide_html(slide, idgen, i, total, footer), idgen.link(slide))
+    html = "\n".join(_with_link(slide_html(slide, idgen, i, total, footer, deck.slides), idgen.link(slide))
                      for i, slide in enumerate(deck.slides, start=1))
     idgen.check_links()
     return html
