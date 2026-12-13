@@ -211,9 +211,10 @@ class _Tracer(IdGen):
 
 def _render_deck(deck: Deck, paths: dict[int, str]) -> list[Diagnostic]:
     """Render a deck's slides together, as :func:`_render` does a report's blocks."""
-    from briefing.deck._render import long_text, render_slides
+    from briefing.deck._render import render_slides
+    from briefing.deck._rules import deck_rules
 
-    found = [Diagnostic("warning", "block-warning", f"/slides/{i}", message) for i, message in long_text(deck)]
+    found = [Diagnostic("warning", code, f"/slides/{i}", message) for i, code, message in deck_rules(deck)]
     tracer = _Tracer(paths)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

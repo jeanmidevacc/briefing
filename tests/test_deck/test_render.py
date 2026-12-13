@@ -150,5 +150,5 @@ def test_slides_changed_after_the_deck_was_built_are_checked_again() -> None:
 def test_validate_reports_long_text_and_size_at_their_slide() -> None:
     spec = {"briefing": 1, "slides": [{"title": "a"}, {"blocks": [{"type": "Text", "text": "word " * 130}]}]}
     found = [(d.code, d.path) for d in bf.validate(spec)]
-    assert found == [("block-warning", "/slides/1")]
+    assert found == [("long-slide", "/slides/1")]
     assert ("too-big", "") in [(d.code, d.path) for d in bf.validate(spec, max_size=1_000)]

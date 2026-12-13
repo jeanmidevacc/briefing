@@ -14,6 +14,7 @@ from tests.scenarios import SCENARIOS, Frames
 DECK: dict[str, t.Any] = {
     "briefing": 1,
     "footer": "Sales analytics",
+    "source": "Sales sample, 2025",
     "slides": [
         {"title": "Q3 review"},
         {"title": "Summary", "name": "summary", "blocks": [

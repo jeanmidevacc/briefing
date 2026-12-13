@@ -37,6 +37,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Numbers may be written `5,020`, `"$2,430"` or `12%`, and the axis keeps the `$` or `%`. A
   wrong row, a column of text or a missing file is an error at its line. `bf.deck.from_markdown`
   takes `data=`.
+- The slide-layout rules as `validate` warnings (#316), for any deck and pointed at their line in a
+  Markdown file: `long-slide` (over about 120 words of text), `missing-source` (a chart, a table
+  or numbers with no source from the slide or the deck), `long-table` (over 7 rows) and
+  `long-title` (over 12 words). Each code says what to do, so a script or an agent can act on it.
+
+### Changed
+
+- `validate` reports a deck slide with too much text as `long-slide`, no longer as the general
+  `block-warning` (#316).
+- The `project-status` template cites the source of its status table: the workstream leads'
+  updates (#316).
 
 ## [0.16.2] - 2026-12-13
 

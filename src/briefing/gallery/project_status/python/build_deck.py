@@ -97,7 +97,7 @@ def build(data: dict[str, pd.DataFrame]) -> bf.deck.Deck:
     return bf.deck.Deck(
         cover,
         bf.deck.Slide(chips, table, title=f"{facts['on_track']} of {facts['workstreams']} workstreams on track",
-                      name="status"),
+                      name="status", source=f"The workstream leads' updates, {day(UPDATED)}"),
         bf.deck.Slide(timeline, bf.Text("Dates move only with the steering group's agreement."),
                       title=f"Next: the {facts['next']}, on {facts['next_day']}", name="milestones"),
         bf.deck.Slide(cards, title=f"{facts['risks']} risks to watch", name="risks"),

@@ -274,10 +274,10 @@ def test_validate_points_at_the_line(tmp_path: Path, markdown: str, expected: tu
     assert _problems(tmp_path, markdown) == [expected]
 
 
-def test_validate_points_a_blocks_warning_at_its_line(tmp_path: Path) -> None:
+def test_validate_points_a_decks_warning_at_its_line(tmp_path: Path) -> None:
     words = " ".join(["word"] * 400)
     found = _problems(tmp_path, f"## A\n\nx\n\n## Long\n\n{words}")
-    assert found == [("warning", "block-warning", "q4.md:5")]  # the line its slide starts on
+    assert found == [("warning", "long-slide", "q4.md:5")]  # the line its slide starts on
 
 
 def test_the_command_line_says_where_and_fails_on_an_error(tmp_path: Path,

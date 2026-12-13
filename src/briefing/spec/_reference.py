@@ -187,7 +187,7 @@ A deck (`bf.deck.Deck` in Python) puts the same blocks on slides. Its JSON has `
 place of `"blocks"`; each slide is an object with its own `"blocks"`, written as in a report:
 
 ```json
-{{"briefing": {FORMAT_VERSION}, "footer": "Sales analytics", "slides": [
+{{"briefing": {FORMAT_VERSION}, "footer": "Sales analytics", "source": "Sales sample, 2025", "slides": [
   {{"title": "Q3 review"}},
   {{"title": "Summary", "name": "summary", "blocks": [
     {{"type": "Text", "text": "Revenue grew in **every** region."}},
