@@ -147,7 +147,15 @@ class Directive:
     body: list[tuple[int, str]]  # each line of what it holds, with its number
 
 
-Node = Heading | Break | Prose | PipeTable | SourceLine | Directive
+@dataclass
+class Picture:
+    line: int
+    alt: str
+    path: str
+    caption: str | None
+
+
+Node = Heading | Break | Prose | PipeTable | SourceLine | Directive | Picture
 
 _FENCE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
 _HEADING = re.compile(r"^[ ]{0,3}(#{1,2})[ \t]+(.*?)(?:[ \t]+\{#([A-Za-z][\w-]*)\})?[ \t#]*$")
@@ -155,6 +163,7 @@ _BREAK = re.compile(r"^[ ]{0,3}(?:-[ \t]*){3,}$")
 _OPEN = re.compile(r"^:::[ \t]*([A-Za-z][\w-]*)[ \t]*(.*?)[ \t]*$")
 _CLOSE = re.compile(r"^:::[ \t]*$")
 _SOURCE = re.compile(r"^[ \t]*Source:[ \t]*(.+?)[ \t]*$")
+_PICTURE = re.compile(r'^[ \t]*!\[([^\]]*)\]\(([^)\s]+)(?:[ \t]+"([^"]*)")?\)[ \t]*$')
 _DELIMITER = re.compile(r"^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
 
 
@@ -205,6 +214,11 @@ def _prose_nodes(lines: list[tuple[int, str]]) -> list[Node]:
         if alone and (found := _SOURCE.match(line)) is not None:
             keep()
             nodes.append(SourceLine(number, found.group(1)))
+            index += 1
+            continue
+        if alone and (picture := _PICTURE.match(line)) is not None:
+            keep()
+            nodes.append(Picture(number, picture.group(1), picture.group(2), picture.group(3)))
             index += 1
             continue
         text.append((number, line))
@@ -427,6 +441,162 @@ def _slot(directive: Directive, context: Context) -> list[t.Any]:
         raise context.error(directive.line, f"the block for the slot {name!r}: {exc}", code="invalid-value") from exc
 
 
+@dataclass
+class Beside:
+    """A takeaway: a ``Card`` to set beside the chart or table just before it (the builder does)."""
+
+    line: int
+    card: Block
+
+
+def _part_blocks(part: list[tuple[int, str]], context: Context, what: str) -> list[t.Any]:
+    """The blocks of a part of a directive (a column, a side of a comparison), from its Markdown."""
+    from briefing.deck._blocks import Slide
+
+    lines = [line for _, line in part]
+    first = part[0][0] if part else 1
+    blocks: list[t.Any] = []
+    for node in parse([""] * (first - 1) + lines, first - 1, context.where):
+        if isinstance(node, Heading | Break | SourceLine):
+            raise context.error(node.line, f"{what} holds text, tables, pictures and directives such as "
+                                           f"'::: kpis'; not a heading, a '---' line or a 'Source:' line.")
+        for piece in node_blocks(node, context):
+            if isinstance(piece, Slide | Beside):
+                raise context.error(node.line, f"{what} can't hold '::: {t.cast(Directive, node).name}'.")
+            blocks.append(piece)
+    return blocks
+
+
+def _cell(blocks: list[t.Any]) -> t.Any:
+    """One grid cell: the block, or several under one another."""
+    from briefing.blocks.layout import Group
+
+    return blocks[0] if len(blocks) == 1 else Group(*blocks)
+
+
+def _takeaway(directive: Directive, context: Context) -> list[t.Any]:
+    from briefing.blocks.layout import Card
+
+    body = [(number, context.fill(line, number)) for number, line in directive.body]
+    blocks = _part_blocks(body, context, "'::: takeaway'")
+    if not blocks:
+        raise context.error(directive.line, "'::: takeaway' holds the points to take away, such as a list.")
+    title = context.fill(directive.args, directive.line) or None
+    return [Beside(directive.line, Card(*blocks, title=title))]
+
+
+_SPLIT = re.compile(r"^[ \t]*\+\+\+[ \t]*$")
+
+
+def _columns(directive: Directive, context: Context) -> list[t.Any]:
+    from briefing.blocks.layout import Group
+
+    parts: list[list[tuple[int, str]]] = [[]]
+    for number, line in directive.body:
+        if _SPLIT.match(line):
+            parts.append([])
+        else:
+            parts[-1].append((number, context.fill(line, number)))
+    if not 2 <= len(parts) <= 3:
+        raise context.error(directive.line, f"'::: columns' holds two or three columns, split by '+++' lines; "
+                                            f"this one has {len(parts)}.")
+    cells = []
+    for index, part in enumerate(parts, 1):
+        blocks = _part_blocks(part, context, f"column {index}")
+        if not blocks:
+            raise context.error(part[0][0] if part else directive.line, f"column {index} of '::: columns' is empty.")
+        cells.append(_cell(blocks))
+    return [Group(*cells, columns=len(cells))]
+
+
+_SIDE = re.compile(r"^[ ]{0,3}###[ \t]+(.+?)[ \t#]*$")
+
+
+def _compare(directive: Directive, context: Context) -> list[t.Any]:
+    from briefing.blocks.layout import Card, Group
+
+    sides: list[tuple[int, str, list[tuple[int, str]]]] = []
+    for number, line in directive.body:
+        if (side := _SIDE.match(line)) is not None:
+            sides.append((number, context.fill(side.group(1), number), []))
+        elif not sides:
+            if line.strip():
+                raise context.error(number, "'::: compare' starts each side with a '### Heading' line.")
+        else:
+            sides[-1][2].append((number, context.fill(line, number)))
+    if len(sides) != 2:
+        raise context.error(directive.line, f"'::: compare' holds two sides, each starting with a '### Heading' "
+                                            f"line; this one has {len(sides)}.")
+    cards = [Card(*_part_blocks(part, context, f"the side {title!r}"), title=title) for _, title, part in sides]
+    return [Group(*cards, columns=2)]
+
+
+_ITEM = re.compile(r"^[ \t]*(?:[-+*]|\d+[.)])[ \t]+(.*?)[ \t]*$")
+_CURRENT_MARK = re.compile(r"[ \t]+\*$")
+
+
+def _steps(directive: Directive, context: Context) -> list[t.Any]:
+    from briefing.blocks.diagrams import Steps
+
+    steps: list[str | tuple[str, str]] = []
+    current = None
+    for number, line in _lines(directive, context):
+        item = _ITEM.match(line)
+        if item is None:
+            raise context.error(number, f"'::: steps' holds a list, one '- step' line each; not {line!r}.",
+                                "End the current step with ' *': '- Two regions *'.")
+        text = item.group(1)
+        if _CURRENT_MARK.search(text):
+            if current is not None:
+                raise context.error(number, "only one step is the current one; this is the second marked ' *'.")
+            current, text = len(steps) + 1, _CURRENT_MARK.sub("", text)
+        parts = [part.strip() for part in re.split(r"(?<!\\)\|", text)]
+        if len(parts) > 2:
+            raise context.error(number, f"a step is 'text' or 'text | note', not {text!r}.")
+        steps.append((parts[0], parts[1]) if len(parts) == 2 else parts[0])
+    if not steps:
+        raise context.error(directive.line, "'::: steps' holds a list of steps.")
+    try:
+        return [Steps(steps, current=current)]
+    except BriefingError as exc:
+        raise context.error(directive.line, str(exc), code="invalid-value") from exc
+
+
+_WHEN = re.compile(r"^(.+?)[ \t]*:[ \t]*(.*)$")
+
+
+def _timeline(directive: Directive, context: Context) -> list[t.Any]:
+    from briefing.blocks.diagrams import Timeline
+
+    milestones: list[tuple[str, str]] = []
+    now: tuple[int, str] | None = None
+    for number, line in _lines(directive, context):
+        found = _WHEN.match(line)
+        if found is None:
+            raise context.error(number, f"'::: timeline' holds 'when: what' lines, and 'now: <when>'; not {line!r}.",
+                                "Such as 'Mar: Pilot', then 'now: Mar'.")
+        when, what = found.group(1).strip(), found.group(2).strip()
+        if when.lower() == "now":
+            now = (number, what)
+        else:
+            milestones.append((when, what))
+    position = None
+    if now is not None:
+        whens = [when for when, _ in milestones]
+        if now[1] in whens:
+            position = float(whens.index(now[1]) + 1)
+        else:
+            try:
+                position = float(now[1])
+            except ValueError:
+                raise context.error(now[0], f"'now: {now[1]}' names no milestone; they are {whens!r}.",
+                                    "Give one of them, or a position such as 2.5.") from None
+    try:
+        return [Timeline(milestones, now=position)]
+    except BriefingError as exc:
+        raise context.error(directive.line, str(exc), code="invalid-value") from exc
+
+
 #: Each directive a deck reads, with its handler and what it makes.
 DIRECTIVES: dict[str, tuple[Handler, str]] = {
     "kpis": (_kpis, "a row of numbers: one 'label | value | change' line each"),
@@ -434,6 +604,11 @@ DIRECTIVES: dict[str, tuple[Handler, str]] = {
     "message": (_message, "a key message slide: one sentence, then an optional line"),
     "agenda": (_agenda, "the agenda slide, listing the deck's sections"),
     "closing": (_closing, "the closing slide: a title, then lines for the next step and a contact"),
+    "takeaway": (_takeaway, "a card beside the chart or table just before it, in a 2:1 row"),
+    "columns": (_columns, "two or three columns, split by '+++' lines"),
+    "compare": (_compare, "two cards side by side, each starting with a '### Heading' line"),
+    "steps": (_steps, "a process: a list, the current step ending with ' *'"),
+    "timeline": (_timeline, "milestones: 'when: what' lines, and 'now: <when>'"),
     "block": (_slot, "a slot filled from Python: '::: block <name>'"),
 }
 
@@ -467,6 +642,36 @@ def _table(node: PipeTable, context: Context) -> Block:
 
 # ── the deck ─────────────────────────────────────────────────────────────────
 
+
+
+def _picture(node: Picture, context: Context) -> Block:
+    from briefing.blocks.files import Image
+
+    path = context.folder / node.path
+    if not path.is_file():
+        raise context.error(node.line, f"there is no picture {node.path!r} next to {context.where}.",
+                            "Give the path of an image file next to the Markdown file.", code="missing-file")
+    try:
+        return Image(path, alt=node.alt or None, caption=node.caption)
+    except BriefingError as exc:
+        raise context.error(node.line, str(exc), code="invalid-value") from exc
+
+
+def node_blocks(node: Prose | PipeTable | Picture | Directive, context: Context) -> list[t.Any]:
+    """The blocks (and whole slides, or a takeaway) a node of a slide's body makes."""
+    from briefing.blocks.text import Text
+
+    if isinstance(node, Prose):
+        return [Text(context.fill(node.text, node.line))]
+    if isinstance(node, PipeTable):
+        return [_table(node, context)]
+    if isinstance(node, Picture):
+        return [_picture(node, context)]
+    entry = DIRECTIVES.get(node.name)
+    if entry is None:
+        raise MarkdownError(context.where, node.line, "unknown-directive",
+                            f"there is no directive '::: {node.name}'.", closest(node.name, DIRECTIVES))
+    return entry[0](node, context)
 
 @dataclass
 class Document:
@@ -638,7 +843,6 @@ class _DeckBuilder:
 
     def node(self, node: Node) -> None:
         from briefing.blocks.banner import Banner
-        from briefing.blocks.text import Text
         from briefing.deck._blocks import Slide
         from briefing.deck._slides import Section
 
@@ -656,23 +860,17 @@ class _DeckBuilder:
             kept = self.draft.title
             self.flush()
             self.draft = _Draft(line=node.line + 1, title=kept)
-        elif isinstance(node, Prose):
-            if not self.draft.blocks and self.draft.title is None:
-                self.draft.line = node.line
-            self.draft.blocks.append(Text(context.fill(node.text, node.line)))
-        elif isinstance(node, PipeTable):
-            self.draft.blocks.append(_table(node, context))
         elif isinstance(node, SourceLine):
             if self.draft.source is not None:
                 raise context.error(node.line, "a slide has one 'Source:' line; this is its second.")
             self.draft.source = context.fill(node.text, node.line)
         else:
-            entry = DIRECTIVES.get(node.name)
-            if entry is None:
-                raise MarkdownError(self.where, node.line, "unknown-directive",
-                                    f"there is no directive '::: {node.name}'.", closest(node.name, DIRECTIVES))
-            for piece in entry[0](node, context):
-                if isinstance(piece, Banner) and not self.slides and not self.draft.blocks and self.draft.title is None:
+            if isinstance(node, Prose) and not self.draft.blocks and self.draft.title is None:
+                self.draft.line = node.line
+            for piece in node_blocks(node, context):
+                if isinstance(piece, Beside):
+                    self.beside(piece)
+                elif isinstance(piece, Banner) and not (self.slides or self.draft.blocks or self.draft.title):
                     self.add(Slide(piece), node.line)  # a Banner first is the title slide
                 elif isinstance(piece, Slide):
                     kept = self.draft.title
@@ -681,6 +879,19 @@ class _DeckBuilder:
                     self.draft = _Draft(line=node.line + 1, title=kept)
                 else:
                     self.draft.blocks.append(piece)
+
+    def beside(self, takeaway: Beside) -> None:
+        """Set a takeaway's card beside the chart or table just before it, 2:1 (a slide grows the
+        card's text beside them)."""
+        from briefing.blocks.asset import DataTable, Plot, Table
+        from briefing.blocks.layout import Group
+
+        blocks = self.draft.blocks
+        if not blocks or not isinstance(blocks[-1], Plot | Table | DataTable):
+            after = f"a {type(blocks[-1]).__name__}" if blocks else "nothing on this slide"
+            raise self.context.error(takeaway.line, f"'::: takeaway' goes right after a chart or a table, to sit "
+                                                    f"beside it; here it follows {after}.")
+        blocks[-1] = Group(blocks[-1], takeaway.card, columns=2, widths=[2, 1])
 
     def deck(self, footer: str | None, source: str | None) -> Deck:
         from briefing.deck._blocks import Deck

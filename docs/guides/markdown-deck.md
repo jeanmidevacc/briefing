@@ -105,6 +105,12 @@ Headings and `---` lines inside a code fence stay code.
 | `::: message`: a sentence, then an optional line | A {class}`~briefing.deck.KeyMessage` slide |
 | `::: agenda`, optionally `current: 2` | An {class}`~briefing.deck.Agenda` slide |
 | `::: closing`: a title, a note, a contact | A {class}`~briefing.deck.Closing` slide |
+| `::: takeaway` right after a chart or a table | A {class}`~briefing.Card` beside it, in a {class}`~briefing.Group` with `widths=[2, 1]`; `::: takeaway Title` gives the card a title |
+| `::: columns`, its parts split by `+++` lines | A {class}`~briefing.Group` of two or three columns |
+| `::: compare`: two parts, each starting with a `### Heading` | Two {class}`~briefing.Card`s side by side |
+| `::: steps`: a list, the current step ending with ` *` | {class}`~briefing.Steps`; `- Pilot \| 5% of traffic` adds a note |
+| `::: timeline`: `when: what` lines, and `now: <when>` | {class}`~briefing.Timeline`, the marker at that milestone (or at a position such as `2.5`) |
+| `![alt](picture.png "caption")` alone on its line | An {class}`~briefing.Image`, the file next to the Markdown file |
 | `::: block <name>` … `:::` | A block given from Python, as `blocks={name: ...}` |
 
 **The arrow of a number** comes from its change's sign: `+4%` points up, `-11.4%` down, and a
@@ -118,6 +124,80 @@ Conversion
 12.4% | +1.2 pt
 Treatment against control, 4 weeks.
 :::
+```
+
+## Layouts
+
+A column, a side of a comparison and a takeaway hold Markdown of their own: text, a table, a
+picture, or a directive such as `::: kpis`.
+
+```{briefing-example}
+:title: Layout directives in a Markdown deck
+:height: 420
+
+import briefing as bf
+
+slides = """---
+footer: Sales analytics · Internal
+source: Sales sample, 2025
+---
+
+## South fell more than any other region
+
+| Region | November | December |
+|--------|---------:|---------:|
+| South  | $2,430   | $1,950   |
+| East   | $1,416   | $1,220   |
+| West   | $1,300   | $1,250   |
+
+::: takeaway What it means
+- South drove the fall
+- West held up
+:::
+
+## Build or buy
+
+::: compare
+### Build
+- Six months
+- Our own data
+
+### Buy
+- Six weeks
+- A licence a year
+:::
+
+## Where we stand
+
+::: columns
+**Revenue** fell 11% in December, as every year.
++++
+::: kpis
+Orders | 130 | -10.3%
+:::
++++
+January usually recovers.
+:::
+
+## The rollout
+
+::: steps
+- Pilot | 5% of traffic
+- Two regions *
+- Everywhere
+:::
+
+## The plan
+
+::: timeline
+Sep: Kick-off
+Oct: Design
+Jan: Pilot
+Mar: Rollout
+now: Oct
+:::
+"""
+bf.deck.save(bf.deck.from_markdown(slides), "layouts.html", name="Layouts")
 ```
 
 ## Escaping
