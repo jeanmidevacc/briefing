@@ -22,8 +22,8 @@ also a good example to point an agent to.
 
 - `--template NAME` starts from another template; `python -m briefing new --list` lists them.
 - `--python-only` writes the template in Python alone: `build_report.py` holds the words too.
-- `--title` sets the report's title (by default, the folder's name), and `--force` replaces
-  the files if they are already there.
+- `--title` sets the title (by default, the template's name, such as "KPI review"; without
+  `--template`, the folder's name), and `--force` replaces the files if they are already there.
 
 ## The command line: `bf.run`
 

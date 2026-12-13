@@ -69,12 +69,13 @@ def _parser() -> argparse.ArgumentParser:
                               description="Write a template of the gallery into a folder, ready to run: "
                               "build_report.py, report.md and a README. --list lists the templates.")
     new.add_argument("folder", type=Path, nargs="?", help="the project's folder (created if needed)")
-    new.add_argument("--template", default="pipeline-health", metavar="NAME",
+    new.add_argument("--template", metavar="NAME",
                      help="the template to start from (default: pipeline-health)")
     new.add_argument("--python-only", action="store_true",
                      help="the template written in Python alone, without its Markdown")
     new.add_argument("--list", action="store_true", help="list the templates, and write nothing")
-    new.add_argument("--title", help="the report's title (default: from the folder's name)")
+    new.add_argument("--title", help="the title (default: the template's name, or without --template the "
+                                      "folder's name)")
     new.add_argument("--force", action="store_true", help="replace the project's files if they are there")
 
     commands.add_parser("reference", help="print the reference for agents: the JSON format, every block and option",
@@ -303,7 +304,7 @@ def _skill(args: argparse.Namespace) -> int:
 
 def _new(args: argparse.Namespace) -> int:
     from briefing import gallery
-    from briefing._scaffold import list_templates, new_project
+    from briefing._scaffold import DEFAULT_TEMPLATE, list_templates, new_project
 
     if args.list:
         print(list_templates())
@@ -315,7 +316,7 @@ def _new(args: argparse.Namespace) -> int:
                           python_only=args.python_only)
     for path in written:
         print(f"wrote {path}")
-    template = gallery.get(args.template)
+    template = gallery.get(args.template or DEFAULT_TEMPLATE)
     print(f"next: pip install {template.install}, then cd {args.folder} && python {template.script} --open")
     return 0
 

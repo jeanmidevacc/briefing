@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cell is text that reads as one (`"$4,716"`, `"25%"`, `"+0.8 pt"`), as in tables formatted
   before they reach briefing. A pandas `Styler` is aligned by its frame, and its own
   `text-align` still wins.
+- `python -m briefing new my-folder --template kpi-review` titles the project "KPI review", the
+  template's own name, instead of the folder's name capitalised ("My folder") (#311). `--title`
+  still wins, and without `--template` the folder's name stays the default.
 
 ## [0.16.0] - 2026-12-13
 

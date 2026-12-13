@@ -85,22 +85,27 @@ def new_project(
     folder: str | Path,
     title: str | None = None,
     force: bool = False,
-    template: str = DEFAULT_TEMPLATE,
+    template: str | None = None,
     python_only: bool = False,
 ) -> list[Path]:
     """Write a template of the gallery into *folder*, ready to run; returns the files written.
 
     Args:
         folder: The project's folder; created if needed.
-        title: The report's title (default: the folder's name).
+        title: The report's title. Without it, the template's own name (``KPI review``) when
+            *template* is given, else the folder's name.
         force: Replace the project's files if they are already there.
-        template: The template's name, as ``python -m briefing new --list`` lists them.
+        template: The template's name, as ``python -m briefing new --list`` lists them; without
+            it, ``pipeline-health``.
         python_only: Write the variant in Python alone, without its Markdown.
     """
-    chosen = gallery.get(template)
+    chosen = gallery.get(template or DEFAULT_TEMPLATE)
     variant = "python" if python_only else "markdown"
     root = Path(folder).expanduser()
-    title = (title or root.resolve().name.replace("-", " ").replace("_", " ").strip().capitalize() or "Report")
+    if not title:  # a template's own name is a better title than a folder's (#311)
+        folder_name = root.resolve().name.replace("-", " ").replace("_", " ").strip().capitalize()
+        title = chosen.title if template else folder_name
+    title = title or "Report"
     plain = title.replace("\n", " ")
     names = [chosen.script, *(f for f in chosen.files(variant) if f != chosen.script), "README.md"]
     there = [name for name in names if (root / name).exists()]
