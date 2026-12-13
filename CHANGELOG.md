@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drawn at 14 px and its axis titles at 16 px, unless the figure or its template sets a size.
   The same figure in a report keeps its own sizes. Text or a `Card` beside a chart in a `Group`
   now grows as short text does, and the chart takes the room left beside it.
+- A slide's footer reads when presenting (#309): it is drawn at `0.75rem` (16 px on a slide), up
+  from `0.55rem`, with the source line in the text colour and the rest muted. A long source
+  wraps to two lines at most, then ends with "…", its whole text in a tooltip. Fitting measures
+  the room the footer leaves.
 
 ## [0.16.0] - 2026-12-13
 

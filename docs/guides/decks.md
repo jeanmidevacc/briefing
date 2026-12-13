@@ -64,7 +64,9 @@ optional `title` (inline Markdown, as in captions). Strings become `Text` and da
   the slide's number.
 - **A source line** starts the footer with "Source: …": `Slide(..., source="Sales sample,
   2025")` for one slide, `Deck(..., source=...)` for every slide that holds blocks. Data
-  audiences expect one on every chart. It takes inline Markdown, so it can be a link.
+  audiences expect one on every chart. It takes inline Markdown, so it can be a link. It is
+  drawn in the text colour, the rest of the footer muted; a long one wraps to two lines, then
+  ends with "…", its whole text in a tooltip.
 
 ## Special slides
 
