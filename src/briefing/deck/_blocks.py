@@ -13,6 +13,15 @@ SLIDE_IN_REPORT = ("bf.deck.Slide goes in a bf.deck.Deck, saved with bf.deck.sav
                    "for a page or bf.Group to keep blocks together.")
 
 
+def _one_line_text(value: object, kind: str, what: str) -> str | None:
+    """*value* as one line of text, or ``None``; *kind* and *what* name it in the error."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or "\n" in value.strip():
+        raise BriefingError(f"{kind} '{what}' is one line of text, such as 'Sales sample, 2025'; not {value!r}.")
+    return _truncate(value.strip(), _MAX_CAPTION_LEN) or None
+
+
 class Slide(ContainerBlock):
     """One slide of a deck: a title over blocks stacked top to bottom, as in a report.
 
@@ -34,6 +43,8 @@ class Slide(ContainerBlock):
         align: ``"center"`` (the default) fills the slide: short content grows and sits in the
             middle, and a chart alone takes the room left. ``"top"`` keeps the content at its
             size and at the top, for a slide meant to be read from the top down.
+        source: Where the slide's data comes from, at the start of its footer: ``"Source: …"``.
+            Inline Markdown, so it may be a link. :class:`Deck`'s ``source`` is the default.
 
     Example::
 
@@ -57,6 +68,7 @@ class Slide(ContainerBlock):
         title: str | None = None,
         name: BlockId | None = None,
         align: str = "center",
+        source: str | None = None,
     ) -> None:
         if title is not None and not isinstance(title, str):
             raise BriefingError(f"Slide 'title' must be text such as 'Summary', not {title!r}.")
@@ -65,6 +77,7 @@ class Slide(ContainerBlock):
         super().__init__(*arg_blocks, blocks=blocks, name=name)
         self.title = _truncate(title.strip(), _MAX_CAPTION_LEN) if title and title.strip() else None
         self.align = align
+        self.source = _one_line_text(source, "Slide", "source")
         for child in self.blocks:
             if isinstance(child, Slide):
                 raise BriefingError("A Slide can't hold another Slide: put both in the Deck, one after the other.")
@@ -94,6 +107,9 @@ class Deck:
         slides: The slides as a list, instead of positional arguments.
         footer: Text before the "Made with briefing" line at the foot of every slide, such
             as a team name.
+        source: The default source line of the slides that hold blocks (``Slide(source=...)``
+            sets one slide's): ``"Source: …"`` at the start of their footer. Covers, section
+            slides and the other special slides go without.
 
     Example::
 
@@ -109,6 +125,7 @@ class Deck:
         *arg_slides: Slide,
         slides: Sequence[Slide] | None = None,
         footer: str | None = None,
+        source: str | None = None,
     ) -> None:
         resolved = list(slides if slides is not None else arg_slides)
         if not resolved:
@@ -125,6 +142,7 @@ class Deck:
             slide.check_in(resolved)
         self.slides: list[Slide] = resolved
         self.footer = _truncate(footer, _MAX_CAPTION_LEN) if footer else None
+        self.source = _one_line_text(source, "Deck", "source")
 
     def __iter__(self) -> t.Iterator[Slide]:
         return iter(self.slides)
@@ -134,7 +152,8 @@ class Deck:
 
     def __repr__(self) -> str:
         footer = f", footer={self.footer!r}" if self.footer else ""
-        return f"Deck({len(self.slides)} slide(s){footer})"
+        source = f", source={self.source!r}" if self.source else ""
+        return f"Deck({len(self.slides)} slide(s){footer}{source})"
 
 
 __all__ = ["SLIDE_IN_REPORT", "Deck", "Slide"]

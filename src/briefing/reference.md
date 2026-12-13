@@ -473,12 +473,14 @@ place of `"blocks"`; each slide is an object with its own `"blocks"`, written as
 The deck's options:
 
 - `footer`: text. Text before the "Made with briefing" line at the foot of every slide, such as a team name.
+- `source`: text. The default source line of the slides that hold blocks (`Slide(source=...)` sets one slide's): `"Source: …"` at the start of their footer. Covers, section slides and the other special slides go without.
 
 A slide's options:
 
 - `title`: text. The slide's heading, with inline Markdown as in captions.
 - `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
 - `align`: one of "center", "top", default `"center"`. `"center"` (the default) fills the slide: short content grows and sits in the middle, and a chart alone takes the room left. `"top"` keeps the content at its size and at the top, for a slide meant to be read from the top down.
+- `source`: text. Where the slide's data comes from, at the start of its footer: `"Source: …"`. Inline Markdown, so it may be a link. Deck's `source` is the default.
 
 A special slide has its own `"type"` and its options in place of `"blocks"`:
 `{"type": "Cover", "title": "Q4 review", "subtitle": "Sales analytics"}`. Their options:
