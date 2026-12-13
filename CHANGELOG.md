@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about what its question asks for. The columns, the sizes and the planted patterns don't change,
   and neither do `scores` and `predictions`; `words` now runs from 5 to 20, and the answers cite
   other made-up titles.
+- The lab guide is a page per block (#282). `guides/lab.html` is an overview: a table of the ten
+  blocks with the question each answers, and a short section per block that links to its page,
+  so links to the old sections still land. The pages sit under Data, Models and evals, and Time
+  in the sidebar, plus one on linked selection, and each follows the same outline: a live
+  example, the data it takes, what you see and do, options, linked selection, limits, its JSON
+  form, and see also. The `RankTracker` example follows sixteen sites that drift a little each
+  day and reshuffle once, after an update, rather than dozens of one-day entries.
 
 ### Fixed
 
