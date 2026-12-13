@@ -121,6 +121,39 @@ def test_it_draws_the_default_threshold_and_carries_every_other() -> None:
     assert data["labels"] is None and soup.select("[data-bf-hit]") == []
 
 
+def test_every_chart_labels_both_axes() -> None:
+    # The charts labelled their x axis with 0 and 1 only, and their y axis not at all (#269).
+    from briefing.lab._render_threshold import _Y0, _Y1
+
+    soup = _soup(bf.lab.Threshold(bf.datasets.load("evals").predictions))
+    for chart in ("pr", "roc", "hist"):
+        svg = find_one(soup, f"svg.bf-thr__{chart}")
+        assert [x.get_text() for x in svg.select("text.bf-thr__tick:not(.bf-thr__tick--y)")] == ["0", "0.5", "1"]
+        ticks = svg.select("text.bf-thr__tick--y")
+        if chart != "hist":
+            assert [y.get_text() for y in ticks] == ["0", "0.5", "1"]
+            assert [float(attr(y, "y")) - 3 for y in ticks] == [_Y1, (_Y0 + _Y1) / 2, _Y0]
+            continue
+        # The histogram's top tick is a count, placed on the bars' own scale.
+        bars = svg.select("rect.bf-thr__bar")
+        scale = {round(float(attr(b, "height")) / int(b.get_text().replace(",", "")), 6) for b in bars}
+        assert len(scale) == 1  # pixels per example, the same for every bar
+        zero, top = ticks
+        assert zero.get_text() == "0" and float(attr(zero, "y")) - 3 == _Y1
+        value = int(top.get_text().replace("k", "000"))
+        assert float(attr(top, "y")) - 3 == pytest.approx(_Y1 - value * scale.pop(), abs=0.01)
+
+
+@pytest.mark.parametrize(("top", "tick"), [
+    (0, (1, "1")), (7, (7, "7")), (37, (30, "30")), (999, (900, "900")), (1234, (1000, "1k")),
+    (99_999, (90_000, "90k")), (2_500_000, (2_000_000, "2M")),
+])
+def test_the_histogram_tick_is_a_round_count_written_short(top: int, tick: tuple[int, str]) -> None:
+    from briefing.lab._render_threshold import count_tick
+
+    assert count_tick(top) == tick
+
+
 def test_a_matrix_cell_selects_its_score_range_and_class() -> None:
     soup = _soup(bf.lab.Threshold(_SMALL, selects="rows"), bf.DataTable(_SMALL, name="rows"))
     tests = {attr(c, "data-cell"): json.loads(attr(c, "data-bf-test")) for c in soup.select("[data-bf-hit]")}

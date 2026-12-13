@@ -38,18 +38,41 @@ def _y(v: float) -> float:
     return round(_Y1 - v * (_Y1 - _Y0), 2)
 
 
-def _svg(cls: str, label: str, inner: str, x_title: str, y_title: str) -> str:
+#: Where the axes are labelled, as a fraction of the axis and its text (#269).
+_TICKS = ((0.0, "0"), (0.5, "0.5"), (1.0, "1"))
+
+
+def _svg(cls: str, label: str, inner: str, x_title: str, y_title: str,
+         y_ticks: t.Sequence[tuple[float, str]] = _TICKS) -> str:
+    x_labels = "".join(f'<text class="bf-thr__tick" x="{_x(v)}" y="{_Y1 + 11}" text-anchor="middle">{_e(text)}</text>'
+                       for v, text in _TICKS)
+    y_labels = "".join(f'<text class="bf-thr__tick bf-thr__tick--y" x="{_X0 - 3}" y="{round(_y(v) + 3, 2)}" '
+                       f'text-anchor="end">{_e(text)}</text>' for v, text in y_ticks)
+    middle = (_Y0 + _Y1) / 2
     axes = (
         f'<line class="bf-thr__axis" x1="{_X0}" y1="{_Y1}" x2="{_X1}" y2="{_Y1}"/>'
         f'<line class="bf-thr__axis" x1="{_X0}" y1="{_Y0}" x2="{_X0}" y2="{_Y1}"/>'
-        f'<text class="bf-thr__tick" x="{_X0}" y="{_Y1 + 11}" text-anchor="middle">0</text>'
-        f'<text class="bf-thr__tick" x="{_X1}" y="{_Y1 + 11}" text-anchor="middle">1</text>'
+        f'{x_labels}{y_labels}'
         f'<text class="bf-thr__title" x="{(_X0 + _X1) / 2}" y="{_H - 4}" text-anchor="middle">{_e(x_title)}</text>'
-        f'<text class="bf-thr__title" x="10" y="{(_Y0 + _Y1) / 2}" text-anchor="middle" '
-        f'transform="rotate(-90 10 {(_Y0 + _Y1) / 2})">{_e(y_title)}</text>'
+        f'<text class="bf-thr__title" x="7" y="{middle}" text-anchor="middle" '
+        f'transform="rotate(-90 7 {middle})">{_e(y_title)}</text>'
     )
     return (f'<svg class="bf-thr__svg {cls}" viewBox="0 0 {_W} {_H}" role="img" aria-label="{_e(label)}">'
             f"{axes}{inner}</svg>")
+
+
+def count_tick(top: int) -> tuple[int, str]:
+    """The histogram's top tick: the largest bin's count, floored to one significant digit (#269).
+
+    It's written short (``2k``, ``30k``, ``1M``) so it fits left of the axis.
+    """
+    if top < 1:
+        return 1, "1"
+    tick = int(str(top)[0]) * 10 ** (len(str(top)) - 1)
+    for size, suffix in ((10**9, "G"), (10**6, "M"), (10**3, "k")):
+        if tick >= size:
+            return tick, f"{tick // size}{suffix}"
+    return tick, str(tick)
 
 
 def _point(x: float | None, y: float | None) -> str:
@@ -83,9 +106,10 @@ def _curves(metrics: Metrics) -> str:
                 bars += (f'<rect class="bf-thr__bar {cls}" x="{round(x + offset, 2)}" y="{round(_Y1 - height, 2)}" '
                          f'width="{round(step / 2, 2)}" height="{height}"><title>{count:,}</title></rect>')
     line = _x(DEFAULT / 100)
+    tick, tick_text = count_tick(max(positives + negatives))
     hist_svg = _svg("bf-thr__hist", "Scores by label, with the threshold",
                     f'{bars}<line class="bf-thr__line" x1="{line}" y1="{_Y0}" x2="{line}" y2="{_Y1}"/>',
-                    "score", "examples")
+                    "score", "examples", ((0.0, "0"), (tick / top, tick_text)))
     return (f'<div class="bf-thr__charts">{pr_svg}{roc_svg}<figure class="bf-thr__hist-box">{hist_svg}'
             '<figcaption class="bf-thr__legend"><span class="bf-thr__key bf-thr__key--yes"></span>actually yes '
             '<span class="bf-thr__key bf-thr__key--no"></span>actually no</figcaption></figure></div>')
