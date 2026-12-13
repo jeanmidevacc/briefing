@@ -24,7 +24,7 @@ python __SCRIPT__ --open
 
 | File | What it holds |
 | --- | --- |
-__FILES__| `reports/` | What the build writes: `index.html`, and with `--spec` its JSON. |
+__FILES__| `reports/` | __WRITES__ |
 
 To use your own data, change `load()` in `__SCRIPT__`: __DATA__. The theme is `THEME`, near
 the top.
@@ -58,6 +58,14 @@ _OPTIONS = {
               "first draft of a slide deck from the report (experimental: `reports/index-deck.html`).",
     "deck": "`python __SCRIPT__ --help` lists the options: `--open`, `--max-size`, and `--spec` for the\n"
             "deck's JSON. The deck's guide has the keys to present it and how to print it to PDF.",
+    "email": "`python __SCRIPT__ --open` opens the email in a browser. Open `reports/index.eml` in a mail\n"
+             "app to see it there, or send it from Python with `bf.email.to_message` (the email guide).",
+}
+#: What the build writes, for each kind of output.
+_WRITES = {
+    "report": "What the build writes: `index.html`, and with `--spec` its JSON.",
+    "deck": "What the build writes: `index.html`, and with `--spec` its JSON.",
+    "email": "What the build writes: `index.html` to look at, and `index.eml`, the message.",
 }
 
 
@@ -66,7 +74,7 @@ def _readme(template: gallery.Template, variant: str, title: str) -> str:
                    for file in template.files(variant))
     replace = {"__TITLE__": title, "__OUTPUT__": template.output, "__TEMPLATE__": template.title,
                "__SUMMARY__": template.summary[0].lower() + template.summary[1:], "__INSTALL__": template.install,
-               "__SCRIPT__": template.script, "__FILES__": rows,
+               "__SCRIPT__": template.script, "__FILES__": rows, "__WRITES__": _WRITES[template.output],
                "__DATA__": f"today it loads the `{template.data}` sample from `bf.datasets`" if template.data
                else "today its rows are written in it"}
     text = _README.replace("__OPTIONS__", _OPTIONS[template.output])

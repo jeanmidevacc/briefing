@@ -43,7 +43,10 @@ with smtplib.SMTP("localhost") as smtp:  # or the Gmail API, SES…: sending is 
 
 `bf.email.to_eml(digest, "digest.eml", subject=...)` writes the message to a file you can
 open in a mail app before sending, and `bf.email.to_html(digest)` gives the HTML and its
-images, for delivery code of your own.
+images, for delivery code of your own. `bf.email.to_preview(digest, name=...)` is the email
+to look at in a browser, its images written into one HTML file: to check it or share it, not
+to send it, since many mail apps drop images written into the HTML. The
+{doc}`../gallery/index` has five email templates to start from.
 
 ## Write it in Markdown
 
@@ -85,8 +88,8 @@ digest = bf.email.from_markdown(
     link="https://example.com/report.html",
     footer="Data team",
 )
-html, pictures = bf.email.to_html(digest)
-Path("digest.html").write_text(html, encoding="utf-8")  # as a mail app shows it
+# The email as a mail app shows it, in one file to look at: its title is the subject.
+Path("digest.html").write_text(bf.email.to_preview(digest, name="Daily collection"), encoding="utf-8")
 ```
 
 A slot takes only what an email shows: `Text`, `BigNumber`, `Alert`, `Group`, `Plot`, and a

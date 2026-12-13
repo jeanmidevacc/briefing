@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Five email templates in the gallery (#286), each written two ways, `email.md` and
+  `build_email.py`, both making the same email:
+  - `daily-digest` and `weekly-summary` (`sales`);
+  - `pipeline-alert` (`collection_log`);
+  - `experiment-decision` (`experiment`);
+  - `release-note` (`evals`).
+
+  `python -m briefing new my-email --template daily-digest` writes one.
+- `bf.email.to_preview(digest, name=, formatting=)` (#286): the email as one HTML page to open in
+  a browser, its images written in and a `<title>` given.
+- `bf.run` saves an email when the build returns one (#286): the preview as `.html` and the
+  message as `.eml` beside it. `--spec`, `--diff` and `--deck`, which are for reports, are errors.
 - Six deck templates in the gallery (#285), each written two ways, `deck.md` and
   `build_deck.py` or `build_deck.py` alone, both making the same deck:
   - `quarterly-review` (`sales`);

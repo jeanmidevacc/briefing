@@ -337,6 +337,30 @@ def to_html(digest: Digest, formatting: Formatting | None = None) -> tuple[str, 
     return writer.document(), writer.pictures
 
 
+def to_preview(digest: Digest, name: str = "Email", formatting: Formatting | None = None) -> str:
+    """The digest's HTML to look at in a browser: its images written in, and *name* as its title.
+
+    It is the email as a mail app shows it, in one file, to check or to share. Send the
+    message from :func:`to_message` instead: many mail apps drop images written into the HTML.
+
+    Args:
+        digest: The :class:`Digest`.
+        name: The page's title, such as the message's subject.
+        formatting: The theme's colours and font; the default theme without it.
+
+    Example::
+
+        Path("digest.html").write_text(bf.email.to_preview(digest, name="Daily collection"))
+    """
+    import base64
+
+    body, pictures = to_html(digest, formatting)
+    for picture in pictures:
+        body = body.replace(f'src="cid:{picture.cid}"',
+                            f'src="data:image/png;base64,{base64.b64encode(picture.png).decode("ascii")}"')
+    return body.replace("<head>", f"<head><title>{_html.escape(name)}</title>", 1)
+
+
 # ── plain text ────────────────────────────────────────────────────────────────
 
 
@@ -443,4 +467,5 @@ def to_eml(digest: Digest, path: str | Path, subject: str, **options: t.Any) -> 
 # The experimental converter (#199) lives in _digest; it imports Digest from here when called.
 from briefing._digest import from_markdown, from_report  # noqa: E402
 
-__all__ = ["ALLOWED", "Digest", "Picture", "from_markdown", "from_report", "to_eml", "to_html", "to_message", "to_text"]
+__all__ = ["ALLOWED", "Digest", "Picture", "from_markdown", "from_report", "to_eml", "to_html", "to_message",
+           "to_preview", "to_text"]
