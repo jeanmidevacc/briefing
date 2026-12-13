@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `revenue` and two guardrails, `latency_ms` and `refunded`. Three effects are planted and show
   at any seed from 10,000 users: the treatment wins overall, loses on Android, and leaves the
   guardrails as they were.
+- Three more report templates in the gallery (#281), each written two ways like the first two:
+  - **experiment readout** (`experiment`): the decision first, the lift with its interval,
+    conversion day by day, the segments where the change loses, and the guardrails;
+  - **model evaluation** (`evals`): the scores, `SliceCompare` with the queries it selects,
+    `ResponseCompare` and `Threshold`;
+  - **dataset card** (`train_test`): a glossary of the columns, `DataProfile`, train against test
+    with `DataCompare`, and `DataDive`.
 
 ### Changed
 
