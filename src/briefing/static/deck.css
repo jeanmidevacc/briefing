@@ -78,6 +78,83 @@ html.bf-deck-page { font-size: 22px; }
   color: var(--bf-text);
 }
 
+/* ── special slides (#273) ────────────────────────────────────────────────── */
+/* Cover and closing: the accent colour, its text white or dark (--bf-on-accent, from Python), or
+   a full-bleed picture darkened under white text, which keeps 4.5:1 over any picture. */
+.bf-slide--cover { padding: 64px 96px 20px; background: var(--bf-accent); color: var(--bf-on-accent, #fff); }
+.bf-slide--image { background: #000; color: #fff; }
+.bf-cover__image { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.bf-cover__image::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / 0.55); }
+.bf-cover {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.9rem;
+  max-width: 85%;
+  text-align: left;
+}
+.bf-cover__logo { max-height: 72px; max-width: 260px; object-fit: contain; margin-bottom: 1rem; }
+.bf-cover__title { margin: 0; font-size: 3rem; line-height: 1.1; font-weight: 800; text-wrap: balance; }
+.bf-cover__subtitle { margin: 0; font-size: 1.3rem; line-height: 1.3; }
+.bf-cover__by { margin: 1.4rem 0 0; font-size: 0.9rem; }
+.bf-slide--closing .bf-cover__title { font-size: 3.6rem; }
+.bf-slide--cover .bf-slide__footer { position: relative; }
+
+/* Section divider: its number on a block of the accent colour, its title beside it. quiet: the
+   appendix, in the page's neutral colours. */
+.bf-slide--divider { flex-direction: row; align-items: stretch; padding: 0; }
+.bf-divider__block {
+  flex: 0 0 36%;
+  display: flex;
+  align-items: flex-end;
+  padding: 48px 56px 72px;
+  background: var(--bf-accent);
+  color: var(--bf-on-accent, #fff);
+}
+.bf-divider__number { font-size: 7rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bf-divider__text { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 0.9rem;
+  padding: 48px 72px 72px 64px; text-align: left; }
+.bf-divider__title { margin: 0; font-size: 2.6rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+.bf-divider__note { margin: 0; font-size: 1.1rem; color: var(--bf-muted); }
+.bf-slide--quiet .bf-divider__block { background: var(--bf-surface); color: var(--bf-muted);
+  border-right: 1px solid var(--bf-border); }
+.bf-slide--divider .bf-slide__footer { position: absolute; left: 64px; right: 64px; bottom: 20px; }
+
+/* On a colour or a picture, each part of the footer gets a backdrop of the page's own colours. */
+.bf-slide--cover .bf-slide__footer > *,
+.bf-slide--divider .bf-slide__footer > * {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bf-bg) 90%, transparent);
+  color: var(--bf-text);
+}
+
+/* Key message: one sentence, large and centred, under a short accent bar. */
+.bf-message {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0 6%;
+  text-align: center;
+}
+.bf-message::before { content: ""; width: 4rem; height: 6px; border-radius: 3px; background: var(--bf-accent); }
+.bf-message__text { margin: 0; font-size: 2.6rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
+.bf-message__note { margin: 0; font-size: 1rem; color: var(--bf-muted); }
+
+/* Big number: a BigNumber alone on a slide, or with one line of text, at an extra-large size in
+   the accent colour, its comparison as the line of context. */
+.bf-slide--number .bf-bignumber { --bf-number-size: 5rem; background: none; border: 0; padding: 0; text-align: center; }
+.bf-slide--number .bf-bignumber__heading { font-size: 1rem; }
+.bf-slide--number .bf-bignumber__value { color: var(--bf-accent); }
+.bf-slide--number .bf-bignumber__change { font-size: 1.15rem; }
+.bf-slide--number .bf-slide__content > .bf-text { text-align: center; }
+
 /* What still doesn't fit at 0.7 scrolls, and the slide says so: it is never cut silently. */
 .bf-slide--overflow .bf-slide__body { overflow-y: auto; }
 .bf-slide--overflow::after {

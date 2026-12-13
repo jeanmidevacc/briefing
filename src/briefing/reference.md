@@ -480,6 +480,50 @@ A slide's options:
 - `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
 - `align`: one of "center", "top", default `"center"`. `"center"` (the default) fills the slide: short content grows and sits in the middle, and a chart alone takes the room left. `"top"` keeps the content at its size and at the top, for a slide meant to be read from the top down.
 
+A special slide has its own `"type"` and its options in place of `"blocks"`:
+`{"type": "Cover", "title": "Q4 review", "subtitle": "Sales analytics"}`. Their options:
+
+### Cover
+
+The deck's first slide: its title, large and left-aligned, on the theme's accent colour.
+
+- `title` (required): text. The deck's title, with inline Markdown as in captions.
+- `subtitle`: text. A line under the title.
+- `by`: text. Who presents it, such as `"A. Martin, Data team"`.
+- `date`: text. When, as text: `"12 Dec 2026"`.
+- `logo`: an image file path or a data: URI. A logo shown above the title: an image file's path, or its bytes.
+- `image`: an image file path or a data: URI. A full-bleed background picture: an image file's path, or its bytes.
+- `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
+
+### Closing
+
+The deck's last slide: the cover's look, with the main takeaway or next step and a contact.
+
+- `title`: text, default `"Questions?"`. What it says, large: `"Questions?"` by default.
+- `note`: text. The takeaway or the next step, a line under the title.
+- `contact`: text. How to reach the presenter, such as an address or a channel.
+- `logo`: an image file path or a data: URI. A logo shown above the title: an image file's path, or its bytes.
+- `image`: an image file path or a data: URI. A full-bleed background picture: an image file's path, or its bytes.
+- `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
+
+### Section
+
+A section divider: the section's number and title on a block of the accent colour.
+
+- `title` (required): text. The section's title, with inline Markdown as in captions.
+- `number`: a whole number. Its number, shown large; leave it out for an unnumbered section.
+- `note`: text. A line under the title, such as what the section covers.
+- `quiet`: true or false, default `false`. Draw it in a neutral colour, as for the appendix.
+- `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
+
+### KeyMessage
+
+One finding, in one sentence: large and centred, with an optional supporting line.
+
+- `message` (required): text. The sentence, with inline Markdown as in captions.
+- `note`: text. A supporting line under it, such as the evidence.
+- `name`: a name (a letter, then letters, digits, _ or -). Stable slide id (letters, digits, `_` and `-`): its link in the deck (`#name`).
+
 ## Inputs (experimental)
 
 `inputs.Slider`, `inputs.Range`, `inputs.Number`, `inputs.Text`, `inputs.Switch` and `inputs.Choice`

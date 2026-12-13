@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Special slides (#273), each a `bf.deck.Slide` whose arguments are what goes on it, with its
+  own `"type"` in the JSON form:
+  - `bf.deck.Cover(title, subtitle=, by=, date=, logo=, image=)` opens the deck: the title large
+    and left-aligned on the theme's accent colour, or on a full-bleed `image=` darkened under it;
+  - `bf.deck.Section(title, number=, note=, quiet=)` starts a part of the talk: its number on a
+    block of the accent colour beside its title; `quiet=True` is the appendix divider;
+  - `bf.deck.KeyMessage(message, note=)`: one sentence, large and centred;
+  - `bf.deck.Closing("Questions?", note=, contact=)` ends the talk in the cover's look.
+
+  Text on the accent is white or dark, whichever contrasts more with it. A `BigNumber` alone
+  on a slide, or with one line of text, now takes an extra-large size in the accent colour.
+
 ### Changed
 
 - Slides fill the slide (#273). Short content grows, up to 1.5 times its size, until it fills

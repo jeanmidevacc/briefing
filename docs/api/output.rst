@@ -36,7 +36,7 @@ Slide decks
 -----------
 
 .. automodule:: briefing.deck
-   :members: Deck, Slide, to_html, save, save_pdf, save_image, from_spec, from_report
+   :members: Deck, Slide, Cover, Section, KeyMessage, Closing, to_html, save, save_pdf, save_image, from_spec, from_report
    :no-index:
 
 .. currentmodule:: briefing

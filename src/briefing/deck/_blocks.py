@@ -18,7 +18,9 @@ class Slide(ContainerBlock):
 
     Lay blocks out with the blocks that already do it: :class:`~briefing.Group` for columns,
     :class:`~briefing.Select` for tabs, :class:`~briefing.Card` for a framed box. A slide with
-    a title and no blocks is a section slide, its title shown large.
+    a title and no blocks is a section slide, its title shown large. A cover, a section divider,
+    a key message and a closing slide have their own constructors: :class:`Cover`,
+    :class:`Section`, :class:`KeyMessage` and :class:`Closing`.
 
     The content fills the slide (#273): content that's short grows, up to 1.5 times its size,
     and sits in the middle of the room under the title; a chart alone on a slide takes the room

@@ -58,6 +58,47 @@ optional `title` (inline Markdown, as in captions). Strings become `Text` and da
 - **The footer** (`Deck(footer=...)`) goes on every slide, before "Made with briefing" and
   the slide's number.
 
+## Special slides
+
+Some slides aren't a title over blocks. Each has a constructor in `bf.deck` whose arguments
+are what goes on it, and a deck takes it wherever it takes a `Slide`:
+
+| Slide | What it's for | Looks |
+| --- | --- | --- |
+| {class}`~briefing.deck.Cover` | opens the deck: title, subtitle, who and when, a logo | the accent colour, or a full-bleed `image=` |
+| {class}`~briefing.deck.Section` | starts a part of the talk: its number, title and a line | a block of the accent colour beside the title |
+| `Section(..., quiet=True)` | the appendix divider | the same in neutral colours |
+| {class}`~briefing.deck.KeyMessage` | the one point to remember, with its evidence | one sentence, large and centred |
+| {class}`~briefing.deck.Closing` | ends the talk: "Questions?", the next step, a contact | the cover's look |
+
+```{briefing-example}
+:title: A deck's special slides
+
+import briefing as bf
+
+conversion = bf.BigNumber("Conversion", 0.124, prev_value=0.112, format="{:.1%}", change_as="points")
+deck = bf.deck.Deck(
+    bf.deck.Cover("Q4 review: revenue and what's next", subtitle="Sales analytics",
+                  by="A. Martin, Data team", date="12 Dec 2026"),
+    bf.deck.Section("Where we are", number=1, note="Revenue through Q3"),
+    bf.deck.KeyMessage("Churn drops 30% after the onboarding redesign", note="12 weeks, 48,000 users"),
+    bf.deck.Slide(conversion, "Treatment against control, Q3 A/B test.", title="The new checkout converts better"),
+    bf.deck.Section("Appendix", quiet=True),
+    bf.deck.Closing("Questions?", note="Next step: a pilot in January", contact="data-team@example.com"),
+    footer="Sales analytics",
+)
+bf.deck.save(deck, "special-slides.html", name="Special slides")
+```
+
+- **On the accent colour,** text is white or dark, whichever contrasts more with the theme's
+  `accent_color`, so it reads at 4.5:1 or more. On a picture, the picture is darkened under
+  white text, which reads over any picture.
+- **A big number:** a `BigNumber` alone on a slide, or with one line of text, takes an
+  extra-large size in the accent colour, its comparison as the line of context. With more
+  around it, it keeps its tile.
+- A plain `Slide` with a title and no blocks is still a section slide, and one holding only
+  a `Banner` a title slide.
+
 ## Size and fit
 
 Every slide is drawn at 1280 × 720 pixels (16:9) and scaled to the window, so a chart

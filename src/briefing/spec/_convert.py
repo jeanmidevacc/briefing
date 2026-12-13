@@ -39,6 +39,8 @@ from briefing.spec._model import (
     deck_type,
     root_type,
     slide_type,
+    slide_type_name,
+    slide_types,
     type_name,
 )
 
@@ -121,7 +123,10 @@ class _Writer:
         return out
 
     def slide(self, slide: Slide) -> dict[str, t.Any]:
-        out = self.options(slide, slide_type())
+        name = slide_type_name(slide)
+        out = self.options(slide, slide_types()[name])
+        if name != "Slide":
+            return {"type": name, **out}
         if slide.blocks:
             out["blocks"] = [self.block(child) for child in slide.blocks]
         return out
@@ -306,10 +311,15 @@ class Reader:
             self._add("error", "not-a-block", path,
                       f'A slide is an object with a "title" and "blocks", not {show(spec)}.')
             return None
+        kinds = slide_types()
         if "type" in spec and spec["type"] != "Slide":
+            if isinstance(spec["type"], str) and spec["type"] in kinds:
+                return self.special_slide(spec, path, spec["type"])
+            special = ", ".join(f'"{name}"' for name in kinds if name != "Slide")
             self._add("error", "unknown-type", _join(path, "type"),
                       f'"slides" holds slides, not {show(spec["type"])} blocks.',
-                      'Leave "type" out (or write "Slide") and put the blocks in the slide\'s "blocks".')
+                      'Leave "type" out (or write "Slide") and put the blocks in the slide\'s "blocks"; '
+                      f"or write one of the special slides: {special}.")
             return None
         kind = slide_type()
         self._unknown_keys(spec, path, "A slide", ["type", *(f.key for f in kind.fields), "blocks"])
@@ -332,6 +342,18 @@ class Reader:
         if not ok or None in children:
             return None
         return t.cast(Slide | None, self._construct(Slide, {"blocks": children, **options}, path, "The slide"))
+
+    def special_slide(self, spec: Mapping[str, t.Any], path: str, name: str) -> Slide | None:
+        """A special slide (#273): ``{"type": "Cover", "title": ...}``, its options and no blocks."""
+        kind = slide_types()[name]
+        self._unknown_keys(spec, path, f"A {name} slide", ["type", *(f.key for f in kind.fields)])
+        options, ok = self._options(spec, kind, path, f"The {name} slide")
+        slide_name = spec.get("name")
+        if isinstance(slide_name, str) and check(slide_name, {"$ref": "#/$defs/name"}):
+            self._claim(slide_name, None, path, "slide")
+        if not ok:
+            return None
+        return t.cast(Slide | None, self._construct(kind.cls, options, path, f"The {name} slide"))
 
     def report(self, spec: object) -> Briefing | None:
         """The report *spec* describes, or ``None`` when it can't be built."""

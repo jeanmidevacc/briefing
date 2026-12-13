@@ -31,6 +31,7 @@ from briefing.blocks.inputs import Text as TextInput
 from briefing.blocks.layout import Briefing, Card, Group, Page, Select, TabStyle, Toggle
 from briefing.blocks.text import HTML, Alert, BigNumber, Code, Formula, Text
 from briefing.deck._blocks import Deck, Slide
+from briefing.deck._slides import SPECIAL_SLIDES
 from briefing.lab._blocks import (
     CalendarHeatmap,
     DataCompare,
@@ -146,6 +147,10 @@ _HEATMAP_COLORS = {"anyOf": [{"type": "string"}, {"type": "array", "items": {"ty
 _OVERRIDES: dict[tuple[str, str], dict[str, t.Any]] = {
     ("Plot", "figure"): _ref("figure"),
     ("Banner", "image"): _ref("image"),
+    ("Cover", "logo"): {"anyOf": [_ref("image"), {"type": "null"}]},
+    ("Cover", "image"): {"anyOf": [_ref("image"), {"type": "null"}]},
+    ("Closing", "logo"): {"anyOf": [_ref("image"), {"type": "null"}]},
+    ("Closing", "image"): {"anyOf": [_ref("image"), {"type": "null"}]},
     ("Image", "image"): _ref("image"),
     ("Attachment", "file"): {"anyOf": [_ref("file"), _ref("table")]},
     ("Text", "values"): {"anyOf": [{"type": "object", "additionalProperties": {
@@ -249,6 +254,17 @@ def root_type() -> BlockType:
 def slide_type() -> BlockType:
     """A deck's slide (:class:`~briefing.deck.Slide`): ``{"title", "name", "blocks"}`` in ``"slides"``."""
     return _block_type("Slide", Slide)
+
+
+@functools.cache
+def slide_types() -> dict[str, BlockType]:
+    """Every kind of slide by its ``type``: ``Slide`` (blocks under a title), then the special ones (#273)."""
+    return {"Slide": slide_type(), **{name: _block_type(name, cls) for name, cls in SPECIAL_SLIDES.items()}}
+
+
+def slide_type_name(slide: Slide) -> str:
+    """The ``type`` of *slide* in the JSON form."""
+    return next((name for name, cls in SPECIAL_SLIDES.items() if type(slide) is cls), "Slide")
 
 
 @functools.cache
@@ -582,5 +598,15 @@ def _slide_object() -> dict[str, t.Any]:
         **{f.key: _property(f) for f in slide.fields},
         "blocks": {"description": "The slide's blocks, top to bottom.", "type": "array", "items": _ref("block")},
     }
-    return {"description": slide.description, "type": "object", "properties": properties,
-            "anyOf": [{"required": ["blocks"]}, {"required": ["title"]}], "additionalProperties": False}
+    plain = {"description": slide.description, "type": "object", "properties": properties,
+             "anyOf": [{"required": ["blocks"]}, {"required": ["title"]}], "additionalProperties": False}
+    special = [_special_slide_object(name, kind) for name, kind in slide_types().items() if name != "Slide"]
+    return {"description": "A slide: blocks under a title, or a special slide with its own \"type\".",
+            "anyOf": [plain, *special]}
+
+
+def _special_slide_object(name: str, kind: BlockType) -> dict[str, t.Any]:
+    """A special slide (#273): its ``type`` and its options, and no blocks."""
+    properties: dict[str, t.Any] = {"type": {"const": name}, **{f.key: _property(f) for f in kind.fields}}
+    return {"description": kind.description, "type": "object", "properties": properties,
+            "required": ["type", *(f.key for f in kind.fields if f.required)], "additionalProperties": False}

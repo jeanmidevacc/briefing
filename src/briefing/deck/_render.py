@@ -6,6 +6,7 @@ Without JavaScript the slides show one under another, at their full size.
 """
 from __future__ import annotations
 
+import base64
 import html as _html
 import re
 import warnings
@@ -15,8 +16,9 @@ from briefing._version import __version__
 from briefing.blocks.banner import Banner
 from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.layout import Briefing
-from briefing.blocks.text import Text
+from briefing.blocks.text import BigNumber, Text
 from briefing.deck._blocks import Deck, Slide
+from briefing.deck._slides import Closing, Cover, KeyMessage, Section
 from briefing.renderers.formatting import Formatting
 from briefing.renderers.html import (
     _CSS,
@@ -45,22 +47,95 @@ _DECK_JS = _load_static("deck.js")
 _WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 
+def _one_line(block: Block) -> bool:
+    """Whether *block* is a Text of one line: the context a big number may have beside it."""
+    return isinstance(block, Text) and "\n" not in block.content.strip()
+
+
 def _kind(slide: Slide) -> str:
-    """The slide's extra class: a section slide (only a title), a title slide (only a Banner), or
-    a slide whose content stays at the top (``align="top"``)."""
+    """The slide's extra class: a section slide (only a title), a title slide (only a Banner), a
+    big number (a BigNumber alone, or with one line of text), or a slide whose content stays at
+    the top (``align="top"``)."""
     if not slide.blocks:
         return " bf-slide--section"
     if len(slide.blocks) == 1 and isinstance(slide.blocks[0], Banner) and slide.title is None:
         return " bf-slide--banner"
-    return " bf-slide--top" if slide.align == "top" else ""
+    numbers = [block for block in slide.blocks if isinstance(block, BigNumber)]
+    rest = [block for block in slide.blocks if not isinstance(block, BigNumber)]
+    big = " bf-slide--number" if len(numbers) == 1 and len(rest) <= 1 and all(map(_one_line, rest)) else ""
+    return big + (" bf-slide--top" if slide.align == "top" else "")
+
+
+def _data_url(data: bytes, mime: str) -> str:
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+def _p(cls: str, html: str | None) -> str:
+    return f'<p class="{cls}">{html}</p>' if html else ""
+
+
+def _cover(slide: Cover | Closing) -> tuple[str, str]:
+    """A cover or a closing slide: its classes, and what it holds."""
+    picture = ""
+    classes = " bf-slide--cover" + (" bf-slide--closing" if isinstance(slide, Closing) else "")
+    if slide.image is not None and slide.image_mime is not None:
+        classes += " bf-slide--image"
+        picture = (f'<div class="bf-cover__image" aria-hidden="true" '
+                   f'style="background-image: url(\'{_data_url(slide.image, slide.image_mime)}\')"></div>')
+    logo = ""
+    if slide.logo is not None and slide.logo_mime is not None:
+        logo = f'<img class="bf-cover__logo" src="{_data_url(slide.logo, slide.logo_mime)}" alt="">'
+    title = f'<h2 class="bf-cover__title">{inline_markdown(slide.title or "")}</h2>'
+    if isinstance(slide, Cover):
+        lines = _p("bf-cover__subtitle", inline_markdown(slide.subtitle) if slide.subtitle else None)
+        who = " · ".join(_html.escape(part) for part in (slide.by, slide.date) if part)
+        lines += _p("bf-cover__by", who or None)
+    else:
+        lines = _p("bf-cover__subtitle", inline_markdown(slide.note) if slide.note else None)
+        lines += _p("bf-cover__by", _html.escape(slide.contact) if slide.contact else None)
+    return classes, f'{picture}<div class="bf-cover">{logo}{title}{lines}</div>'
+
+
+def _divider(slide: Section) -> tuple[str, str]:
+    """A section divider: its classes, and what it holds."""
+    classes = " bf-slide--divider" + (" bf-slide--quiet" if slide.quiet else "")
+    number = f'<span class="bf-divider__number">{slide.number}</span>' if slide.number is not None else ""
+    title = f'<h2 class="bf-divider__title">{inline_markdown(slide.title or "")}</h2>'
+    note = _p("bf-divider__note", inline_markdown(slide.note) if slide.note else None)
+    return classes, (f'<div class="bf-divider__block" aria-hidden="true">{number}</div>'
+                     f'<div class="bf-divider__text">{title}{note}</div>')
+
+
+def _message(slide: KeyMessage) -> tuple[str, str]:
+    """A key message: its class, and what it holds."""
+    note = _p("bf-message__note", inline_markdown(slide.note) if slide.note else None)
+    return " bf-slide--message", (f'<div class="bf-message"><p class="bf-message__text">'
+                                  f'{inline_markdown(slide.message)}</p>{note}</div>')
+
+
+def _special(slide: Slide) -> tuple[str, str] | None:
+    """A special slide's classes and HTML (#273), or ``None`` for a slide of blocks."""
+    if isinstance(slide, Cover | Closing):
+        return _cover(slide)
+    if isinstance(slide, Section):
+        return _divider(slide)
+    if isinstance(slide, KeyMessage):
+        return _message(slide)
+    return None
 
 
 def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int | None = None,
                footer: str = "") -> str:
     """A slide: its title, its blocks top to bottom, and with *number* its footer line and number."""
-    title = f'<h2 class="bf-slide__title">{inline_markdown(slide.title)}</h2>' if slide.title else ""
-    body = "\n".join(render_block(child, idgen) for child in slide.blocks)
-    body = f'<div class="bf-slide__body"><div class="bf-slide__content">{body}</div></div>' if body else ""
+    special = _special(slide)
+    if special is not None:
+        kind, inner = special
+    else:
+        kind = _kind(slide)
+        title = f'<h2 class="bf-slide__title">{inline_markdown(slide.title)}</h2>' if slide.title else ""
+        body = "\n".join(render_block(child, idgen) for child in slide.blocks)
+        body = f'<div class="bf-slide__body"><div class="bf-slide__content">{body}</div></div>' if body else ""
+        inner = title + body
     foot = ""
     attrs = ""
     if number is not None and total is not None:
@@ -68,7 +143,17 @@ def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int
                 f'<span class="bf-slide__number">{number} / {total}</span></footer>')
         label = f"Slide {number} of {total}" + (f": {inline_plain(slide.title)}" if slide.title else "")
         attrs = f' data-bf-slide="{number}" aria-label="{_html.escape(label)}"'
-    return f'<section class="bf-slide{_kind(slide)}"{attrs}>{title}{body}{foot}</section>'
+    return f'<section class="bf-slide{kind}"{attrs}>{inner}{foot}</section>'
+
+
+def on_accent(fmt: Formatting) -> str:
+    """The colour of text on the theme's accent (#273): white or the darkest of the text colours,
+    whichever contrasts more with it."""
+    from briefing import color
+
+    accent = color.check_hex(fmt.accent_color, "accent_color")
+    candidates = ["#ffffff", color.check_hex(fmt.text_color, "text_color"), "#000000"]
+    return max(candidates, key=lambda c: color.contrast(c, accent))
 
 
 @renderer_for(Slide)
@@ -159,7 +244,8 @@ def render_deck(
                   for defined, source in runtime_sources(libraries)]
     return _jinja_env.get_template("deck.html.j2").render(
         deck_name=_html.escape(name),
-        css=f"{with_block_styles(_CSS, tree)}\n{_DECK_CSS}\n{fmt.to_css_vars()}",
+        css=f"{with_block_styles(_CSS, tree)}\n{_DECK_CSS}\n{fmt.to_css_vars()}"
+            f":root {{ --bf-on-accent: {on_accent(fmt)}; }}\n",
         head_scripts=get_runtime_scripts(libraries) + inputs,
         slides_html=slides,
         version=__version__,
@@ -175,5 +261,5 @@ def _paths(block: Block, path: str, paths: dict[int, str]) -> None:
         _paths(child, f"{path}/blocks/{i}", paths)
 
 
-__all__ = ["HEIGHT", "MAX_WORDS", "WIDTH", "check_deck", "long_text", "render_deck", "render_slide",
+__all__ = ["HEIGHT", "MAX_WORDS", "WIDTH", "check_deck", "long_text", "on_accent", "render_deck", "render_slide",
            "render_slides", "slide_html"]
