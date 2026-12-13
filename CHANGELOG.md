@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `bf.lab.RankTracker`: the last date's label no longer overlaps the one before it (#267). The
   last date keeps its label, and a regular label closer to it than the usual spacing is left out.
+- `bf.lab.ResponseCompare`: when an answer cites several pages of one site, their chips name the
+  page too (`readers.example.org · Cold Machine`, or its path when it has no title), so they no
+  longer read as duplicates (#268). A site cited once keeps its name alone, and every chip's
+  tooltip now gives the full address.
 
 ## [0.15.0] - 2026-12-06
 

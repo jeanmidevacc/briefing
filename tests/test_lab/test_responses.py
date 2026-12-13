@@ -85,6 +85,24 @@ def test_a_link_that_isnt_http_is_shown_but_not_linked() -> None:
     assert [s.get_text() for s in view.select("span.bf-rsp__source")] == ["javascript:alert(1)"]
 
 
+def test_two_pages_of_one_site_get_two_labels() -> None:
+    # The chips used to show the site alone, so two pages of one site read as a duplicate (#268).
+    sources = pd.DataFrame({
+        "case": ["b"] * 4, "model": ["v1"] * 4,
+        "url": ["https://readers.example.org/cold-machine", "https://other.example.com/x",
+                "https://readers.example.org/little-harbor?page=2", "https://readers.example.org/long"],
+        "title": ["Cold Machine", "X", None, "A title far too long to fit on a chip whole"],
+    })
+    view = parse(views(bf.stringify(bf.Briefing(_block(sources=sources))))[1])
+    chips = view.select("a.bf-rsp__source")
+    assert [c.get_text() for c in chips] == [
+        "readers.example.org · Cold Machine", "other.example.com",  # cited once: the site alone
+        "readers.example.org · /little-harbor?page=2", "readers.example.org · A title far too long to fit on…"]
+    assert [attr(c, "title") for c in chips[:3]] == [
+        "Cold Machine\nhttps://readers.example.org/cold-machine", "X\nhttps://other.example.com/x",
+        "https://readers.example.org/little-harbor?page=2"]  # the full address, after the title if any
+
+
 def test_a_missing_answer_says_so_and_scores_become_chips() -> None:
     view = parse(views(bf.stringify(bf.Briefing(_block())))[1])  # b: only v1 answered
     assert [p.get_text() for p in view.select(".bf-rsp__none")] == ["No answer."]
