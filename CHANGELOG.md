@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `0.55rem`, with the source line in the text colour and the rest muted. A long source
   wraps to two lines at most, then ends with "…", its whole text in a tooltip. Fitting measures
   the room the footer leaves.
+- Numbers are right-aligned in tables (#310): in a `bf.Table`, a `DataTable` and an email's
+  table, a column of numbers is right-aligned, header included, with digits of one width so
+  they line up. A column counts when its type is a number, before any format, or when every
+  cell is text that reads as one (`"$4,716"`, `"25%"`, `"+0.8 pt"`), as in tables formatted
+  before they reach briefing. A pandas `Styler` is aligned by its frame, and its own
+  `text-align` still wins.
 
 ## [0.16.0] - 2026-12-13
 

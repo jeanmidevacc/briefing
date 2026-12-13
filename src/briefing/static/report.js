@@ -172,7 +172,7 @@
       };
     }
     var table = JSON.parse(window.briefingUnpack(JSON.parse(data.textContent), Number(data.getAttribute('data-size'))));
-    var columns = table.text, keys = table.keys, links = table.links || {}, wrap = table.wrap || [], made = [];
+    var columns = table.text, keys = table.keys, links = table.links || {}, wrap = table.wrap || [], num = table.num || [], made = [];
     return {
       count: table.rows,
       element: function (i) {
@@ -194,6 +194,7 @@
             }
             if (key !== null && key !== column[i]) td.setAttribute('data-sort', key);
             if (wrap.indexOf(col) !== -1) td.className = 'bf-dt__wrap';  // #151
+            if (num.indexOf(col) !== -1) td.className = (td.className + ' bf-dt__num').trim();  // #310
             tr.appendChild(td);
           });
           made[i] = tr;

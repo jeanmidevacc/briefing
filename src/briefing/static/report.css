@@ -625,6 +625,10 @@ html.bf-printing .bf-heading-actions { display: none; }
   text-align: left;
   white-space: nowrap;
 }
+/* Numbers (#310): right-aligned, header included, with digits of one width so they line up. A
+   Styler's own text-align, set on the cell's id, still wins. */
+.bf-table__table :is(td, th).bf-table__num,
+.bf-dt__table :is(td, th).bf-dt__num { text-align: right; font-variant-numeric: tabular-nums; }
 /* DataTable(wrap=…): long text wraps within a readable width instead of widening the table (#151). */
 .bf-dt__table td.bf-dt__wrap { white-space: normal; min-width: 12rem; max-width: 32rem; overflow-wrap: anywhere; }
 .bf-dt__th {

@@ -4,6 +4,11 @@ Both table blocks take a pandas dataframe, or a polars or pyarrow table, or
 anything with the dataframe interchange protocol, or a dict of columns. They
 convert it for you. For PySpark, call `.toPandas()` first.
 
+In both, and in an email's table, a column of numbers is right-aligned, header included, with
+digits of one width so they line up. A column counts when its type is a number, before any
+format (a share a `Styler` shows as `12.3%`), or when every cell is text that reads as a number
+(`"$4,716"`, `"25%"`, `"+0.8 pt"`). A `Styler`'s own `text-align` wins.
+
 ## Interactive tables with `DataTable`
 
 A `DataTable` sorts when you click a column header, searches as you type, and
