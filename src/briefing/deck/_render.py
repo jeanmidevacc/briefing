@@ -33,7 +33,7 @@ from briefing.renderers.inline import inline_markdown, inline_plain
 from briefing.renderers.links import claim_slide_links
 from briefing.renderers.plot import get_runtime_scripts, runtime_script, runtime_sources, scan_for_plots
 from briefing.renderers.registry import IdGen, iter_blocks, renderer_for
-from briefing.renderers.size import RUNTIME_NAMES, Part, block_parts
+from briefing.renderers.size import Part, block_parts, runtime_label
 
 #: The size every slide is drawn at, in CSS pixels (16:9); deck.js scales it to the window.
 WIDTH, HEIGHT = 1280, 720
@@ -154,7 +154,7 @@ def render_deck(
             for j, child in enumerate(slide.blocks):
                 _paths(child, f"/slides/{i}/blocks/{j}", paths)
         parts += block_parts(tree, idgen.weights or {}, paths)
-        parts += [Part(RUNTIME_NAMES.get(defined, defined), len(runtime_script(defined, source).encode()))
+        parts += [Part(runtime_label(defined), len(runtime_script(defined, source).encode()))
                   for defined, source in runtime_sources(libraries)]
     return _jinja_env.get_template("deck.html.j2").render(
         deck_name=_html.escape(name),

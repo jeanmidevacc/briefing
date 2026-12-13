@@ -64,7 +64,10 @@ def test_every_diagnostic_code_is_in_it_and_in_the_guide() -> None:
 def test_every_code_validate_reports_is_listed() -> None:
     source = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "briefing" / "spec").glob("*.py"))
     used = set(re.findall(r'(?:Diagnostic|_add)\(\s*"(?:error|warning)",\s*"([a-z-]+)"', source))
-    used |= set(re.findall(r'code = "([a-z-]+)" if .* else "([a-z-]+)"', source)[0])
+    body = re.search(r'def warning_code\(.*?"{3}\n(.*?)\n\n', source, re.S)  # the warnings blocks give (#257)
+    assert body is not None
+    used |= set(re.findall(r'"([a-z-]+)"', body.group(1)))
+    assert {"deprecated", "online-map", "block-warning"} <= used
     assert used and used <= set(CODES), sorted(used - set(CODES))
 
 

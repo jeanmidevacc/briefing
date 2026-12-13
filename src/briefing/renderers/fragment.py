@@ -38,7 +38,7 @@ from briefing.renderers.html import (
 from briefing.renderers.normalize import normalize
 from briefing.renderers.plot import runtime_script, runtime_sources, scan_for_plots
 from briefing.renderers.registry import IdGen
-from briefing.renderers.size import RUNTIME_NAMES, Part, block_parts
+from briefing.renderers.size import Part, block_parts, runtime_label
 
 #: Stands for the embed id while the fragment is rendered, until a hash of it names it.
 _TOKEN = "bfembedidtoken"
@@ -119,7 +119,7 @@ def render_fragment(
     if parts is not None:
         parts += block_parts(blocks, idgen.weights or {})
         if include_assets:
-            parts += [Part(RUNTIME_NAMES.get(defined, defined), len(runtime_script(defined, source).encode()))
+            parts += [Part(runtime_label(defined), len(runtime_script(defined, source).encode()))
                       for defined, source in runtime_sources(scan_for_plots(normalised))]
     header_html = ""
     if header:

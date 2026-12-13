@@ -17,6 +17,16 @@ Library support summary
 | Bokeh      | iframe   | ✓ always       | INLINE resources, base64 srcdoc    |
 | Altair     | HTML+JS  | ✓ with         | Vega runtime embedded once per     |
 |            |          | vl-convert     | report (briefing[altair])          |
+
+Maps (#257)
+-----------
+Plotly's outline maps (``scattergeo``, ``choropleth``) draw from a TopoJSON file per scope
+and resolution, which plotly.js downloads from cdn.plot.ly unless
+``window.PlotlyGeoAssets.topojson[name]`` already holds it. :func:`scan_for_plots` lists
+the files a report's maps need (``geo:world_110m``), and each is embedded once per page like
+a chart runtime, from ``static/geo/`` (Natural Earth; ``tools/update_geo.py`` rebuilds them).
+Tile maps (``scattermap``, ``*_mapbox``…) and Bokeh tile sources load their tiles from the
+internet: ``Plot`` warns about them (:class:`~briefing.OnlineMapWarning`).
 """
 from __future__ import annotations
 
@@ -27,8 +37,9 @@ import html as _html
 import io
 import re
 import typing as t
+from importlib.resources import files
 
-from briefing._error import BriefingError
+from briefing._error import BriefingError, OnlineMapWarning
 from briefing.renderers.inline import inline_markdown
 from briefing.renderers.pack import UNPACK_JS, pack
 from briefing.renderers.registry import IdGen
@@ -91,7 +102,11 @@ def check_version(library: str) -> None:
 
 
 def scan_for_plots(root: Block) -> set[str]:
-    """Walk *root* depth-first and return the set of libraries used in Plot blocks."""
+    """Walk *root* depth-first and return the set of libraries used in Plot blocks.
+
+    It also holds the outline files their Plotly maps draw from, as ``geo:<name>``
+    (``geo:world_110m``, #257): :func:`runtime_sources` embeds each once.
+    """
     from briefing.blocks.asset import Plot as PlotBlock
     from briefing.blocks.base import ContainerBlock
 
@@ -103,11 +118,97 @@ def scan_for_plots(root: Block) -> set[str]:
         if isinstance(block, PlotBlock):
             # An unknown figure type is surfaced properly at render time.
             with contextlib.suppress(BriefingError):
-                needed.add(detect_library(block.figure))
+                library = detect_library(block.figure)
+                needed.add(library)
+                if library == "plotly":
+                    needed.update(GEO + name for name in geo_outlines(block.figure))
         if isinstance(block, ContainerBlock):
             stack.extend(block.blocks)
 
     return needed
+
+
+# ── maps (#257) ───────────────────────────────────────────────────────────────
+
+#: Plotly traces drawn on a geo subplot, whose outlines come from a TopoJSON file.
+_GEO_TRACES = frozenset({"scattergeo", "choropleth"})
+#: Plotly traces drawn over map tiles, which the browser loads from the internet.
+_TILE_TRACES = frozenset({"scattermap", "densitymap", "choroplethmap",
+                          "scattermapbox", "densitymapbox", "choroplethmapbox"})
+#: How :func:`scan_for_plots` names an outline file a report needs: ``geo:world_110m``.
+GEO = "geo:"
+#: Scopes plotly.js knows that the vendored build has no file for: drawn from the world file,
+#: which plotly.js clips to the scope's frame, as it does its own files.
+_FROM_WORLD = ("antarctica", "oceania")
+
+
+def geo_outlines(fig: t.Any) -> set[str]:
+    """The outline files a Plotly figure's maps draw from, by the names plotly.js gives them.
+
+    One per geo subplot a ``scattergeo`` or ``choropleth`` trace is on, from its ``scope`` and
+    ``resolution`` (``world_110m``, ``north-america_50m``), and only those briefing ships.
+    """
+    used = {getattr(trace, "geo", None) or "geo"
+            for trace in getattr(fig, "data", ()) if getattr(trace, "type", None) in _GEO_TRACES}
+    if not used:
+        return set()
+    layout = fig.layout.to_plotly_json()
+    template = ((layout.get("template") or {}).get("layout") or {}).get("geo") or {}
+    names = set()
+    for subplot in used:
+        geo = layout.get(subplot) or {}
+        scope = str(geo.get("scope") or template.get("scope") or "world").replace(" ", "-")
+        resolution = int(geo.get("resolution") or template.get("resolution") or 110)
+        name = f"{scope}_{resolution}m"
+        if _geo_file(name) is not None:
+            names.add(name)
+    return names
+
+
+def _geo_file(name: str) -> t.Any:
+    """The vendored file plotly.js's outline file *name* is drawn from, or ``None``."""
+    scope, _, resolution = name.rpartition("_")
+    entry = files("briefing") / "static" / "geo" / f"{'world' if scope in _FROM_WORLD else scope}_{resolution}.json"
+    return entry if entry.is_file() else None
+
+
+def _geo_global(name: str) -> str:
+    return f"PlotlyGeoAssets.topojson.{name}"
+
+
+@functools.cache
+def _geo_source(name: str) -> str:
+    """The script that puts the outline file *name* where plotly.js looks before downloading it."""
+    topology = _geo_file(name).read_text(encoding="utf-8")
+    return ("var assets = window.PlotlyGeoAssets || (window.PlotlyGeoAssets = {});\n"
+            f'(assets.topojson || (assets.topojson = {{}}))["{name}"] = {topology};')
+
+
+def online_map(fig: t.Any) -> str | None:
+    """What in *fig* loads map tiles from the internet (``"Its scattermap trace"``), or ``None``."""
+    module = type(fig).__module__
+    if module.startswith("plotly"):
+        kinds = sorted({str(trace.type) for trace in getattr(fig, "data", ())
+                        if getattr(trace, "type", None) in _TILE_TRACES})
+        if kinds:
+            return f"Its {' and '.join(kinds)} trace{'s' if len(kinds) > 1 else ''}"
+    elif module.startswith("bokeh") and any(type(r).__name__ == "TileRenderer" for r in getattr(fig, "renderers", ())):
+        return "Its tile source"
+    return None
+
+
+def warn_online_map(fig: t.Any, stacklevel: int = 3) -> None:
+    """Warn that *fig*'s map loads its tiles from the internet (#257), if it does."""
+    what = online_map(fig)
+    if what is None:
+        return
+    import warnings
+
+    warnings.warn(OnlineMapWarning(
+        f"This Plot's map loads its tiles from the internet when the report opens ({what.lower()}): offline it "
+        "stays blank, and OpenStreetMap blocks the tiles of a report opened from a file. For a map that works "
+        "offline, draw an outline map with Plotly's px.scatter_geo or px.choropleth: briefing embeds its outlines "
+        "(countries, coastlines, US states; no streets)."), stacklevel=stacklevel)
 
 
 # ── runtime JS (embedded once in <head>) ──────────────────────────────────────
@@ -147,7 +248,7 @@ def runtime_script(defined: str, source: str) -> str:
     data, size = packed_runtime(source)
     return (
         f"{UNPACK_JS}\n"
-        f"if (!window.{defined}) (function (script, here) {{\n"
+        f"if (!{_defined(defined)}) (function (script, here) {{\n"
         f'  script.text = window.briefingUnpack("{data}", {size});\n'
         "  if (here && here.parentNode) here.parentNode.insertBefore(script, here.nextSibling);\n"
         "  else document.head.appendChild(script);\n"
@@ -155,8 +256,24 @@ def runtime_script(defined: str, source: str) -> str:
     )
 
 
+def _defined(defined: str) -> str:
+    """The test that the global *defined* names is there: ``window.Plotly``, or each step of a path."""
+    if "." not in defined:
+        return f"window.{defined}"
+    steps = ["window" + "".join(f'["{part}"]' for part in defined.split(".")[: i + 1])
+             for i in range(defined.count(".") + 1)]
+    return f"({' && '.join(steps)})"
+
+
+#: The global each library's runtime defines.
+_GLOBALS = {"plotly": "Plotly", "altair": "vegaEmbed"}
+
+
 def runtime_sources(libraries: set[str]) -> list[tuple[str, str]]:
-    """The chart runtimes *libraries* need, as (the global each one defines, its source)."""
+    """The chart runtimes *libraries* need, as (the global each one defines, its source).
+
+    Map outlines (``geo:world_110m``, #257) come after the runtimes, one each.
+    """
     sources: list[tuple[str, str]] = []
     if "plotly" in libraries:
         sources.append(("Plotly", _plotlyjs()))
@@ -164,7 +281,16 @@ def runtime_sources(libraries: set[str]) -> list[tuple[str, str]]:
         vega = _vega_bundle()
         if vega is not None:  # without it, each Altair chart renders an install hint
             sources.append(("vegaEmbed", vega))
+    for need in sorted(n for n in libraries if n.startswith(GEO)):
+        sources.append((_geo_global(need.removeprefix(GEO)), _geo_source(need.removeprefix(GEO))))
     return sources
+
+
+def runtime_globals(libraries: set[str]) -> list[str]:
+    """The globals :func:`runtime_sources` would define for *libraries*, without loading them, sorted."""
+    names = [_GLOBALS[lib] for lib in libraries if lib in _GLOBALS]
+    names += [_geo_global(n.removeprefix(GEO)) for n in libraries if n.startswith(GEO)]
+    return sorted(names)
 
 
 _ALTAIR_INSTALL_HINT = (
@@ -369,4 +495,7 @@ def render_figure(block: Plot, idgen: IdGen | None = None) -> str:
     return f'<figure class="bf-block bf-plot">{inner}{caption_html}</figure>'
 
 
-__all__ = ["MIN_VERSIONS", "check_version", "detect_library", "get_runtime_scripts", "render_figure", "scan_for_plots"]
+__all__ = [
+    "MIN_VERSIONS", "check_version", "detect_library", "geo_outlines", "get_runtime_scripts",
+    "online_map", "render_figure", "runtime_globals", "scan_for_plots", "warn_online_map",
+]

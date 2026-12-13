@@ -28,7 +28,7 @@ from pathlib import Path
 # Same wheel; importing it registers its renderers. `briefing[lab]` only adds
 # the pandas dependency those blocks need at render time.
 from briefing import color, datasets, deck, email, fmt, inputs, lab
-from briefing._error import BriefingError
+from briefing._error import BriefingError, OnlineMapWarning
 from briefing._experimental import ExperimentalWarning
 from briefing._markdown_first import from_markdown
 from briefing._preview import Preview, preview
@@ -247,6 +247,7 @@ __all__: list[str] = [
     # error
     "BriefingError",
     "ExperimentalWarning",
+    "OnlineMapWarning",
     # blocks — text
     "Alert",
     "AlertLevel",

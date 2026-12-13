@@ -60,6 +60,44 @@ fig = px.scatter(stores, x="revenue", y="margin_pct", color="region", height=420
 bf.save(bf.Plot(fig, caption="Stores by revenue and margin"), "plotly.html", name="Plotly")
 ```
 
+## Maps
+
+Plotly's outline maps work offline: `px.scatter_geo`, `px.line_geo` and `px.choropleth`
+(or `go.Scattergeo` and `go.Choropleth`). briefing embeds the outlines each one draws,
+once per report: countries, coastlines, land, lakes, rivers and US states, from
+[Natural Earth](https://www.naturalearthdata.com/) (public domain). The world at
+1:110m adds about 55 KB; `fig.update_geos(resolution=50)` draws finer outlines from a
+1:50m file, about 300 KB for the world. A map's `scope` (`"europe"`, `"usa"`,
+`"north america"`…) brings a smaller file of its own.
+
+Cities go on them as points, from their latitude and longitude:
+
+```{briefing-example}
+:title: Cities on an outline map
+:height: 560
+
+import pandas as pd
+import plotly.express as px
+import briefing as bf
+
+cities = pd.DataFrame({
+    "city": ["Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Lille", "Nantes", "Strasbourg"],
+    "lat": [48.86, 45.76, 43.30, 43.60, 44.84, 50.63, 47.22, 48.57],
+    "lon": [2.35, 4.84, 5.37, 1.44, -0.58, 3.06, -1.55, 7.75],
+    "orders": [5200, 2100, 1900, 1500, 1300, 1200, 1100, 900],
+})
+fig = px.scatter_geo(cities, lat="lat", lon="lon", size="orders", hover_name="city",
+                     scope="europe", height=460)
+fig.update_geos(fitbounds="locations", resolution=50, showcountries=True)
+bf.save(bf.Plot(fig, caption="Orders by city"), "map.html", name="Map")
+```
+
+Tile maps are different: `px.scatter_map`, `px.density_map`, `px.choropleth_map` (and
+the older `*_mapbox` ones) draw streets from tiles that load from the internet each time
+the report opens. Offline they stay blank, and OpenStreetMap refuses its tiles to a report
+opened from a file. `bf.Plot` warns {class}`~briefing.OnlineMapWarning` when it gets one,
+or a Bokeh figure with a tile source, and `bf.validate` reports it as `online-map`.
+
 ## Altair and Bokeh
 
 They work the same way. These examples aren't run when the documentation is

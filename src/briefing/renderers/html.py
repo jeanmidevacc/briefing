@@ -40,7 +40,7 @@ from briefing.blocks.files import Attachment, Image
 from briefing.blocks.inputs import Bar
 from briefing.blocks.layout import Briefing, Card, Group, Select, SelectType, Toggle, VAlign
 from briefing.blocks.text import HTML, Alert, BigNumber, Code, Formula, Text
-from briefing.renderers.copy_embed import RUNTIME_GLOBALS, embed_label, sections
+from briefing.renderers.copy_embed import embed_label, sections
 from briefing.renderers.formatting import Formatting
 from briefing.renderers.formula import latex_to_mathml
 from briefing.renderers.header import render_header
@@ -53,6 +53,7 @@ from briefing.renderers.pack import UNPACK_JS, pack
 from briefing.renderers.plot import (
     get_runtime_scripts,
     render_figure,
+    runtime_globals,
     runtime_script,
     runtime_sources,
     scan_for_plots,
@@ -69,7 +70,7 @@ from briefing.renderers.registry import (
     register_renderer,
     renderer_for,
 )
-from briefing.renderers.size import RUNTIME_NAMES, Part, block_parts, format_size
+from briefing.renderers.size import Part, block_parts, format_size, runtime_label
 from briefing.renderers.table import csv_text, from_json, render_datatable, render_table
 
 # ── package resource loading ──────────────────────────────────────────────────
@@ -672,7 +673,7 @@ def _render_block(block: Block, idgen: _IdGen) -> str:
         marks += f' data-bf-embed="{_html.escape(label)}" data-bf-embed-id="{len(idgen.embeds)}"'
         libraries = scan_for_plots(block)
         idgen.embeds.append({
-            "runtimes": sorted(RUNTIME_GLOBALS[lib] for lib in libraries if lib in RUNTIME_GLOBALS),
+            "runtimes": runtime_globals(libraries),
             "scripts": block_scripts(block),
         })
     return _with_attrs(html, link, marks) if link or marks else html
@@ -774,7 +775,7 @@ def render_report(
 
     if parts is not None:
         parts += block_parts(blocks, idgen.weights or {}, paths)
-        parts += [Part(RUNTIME_NAMES.get(defined, defined), len(runtime_script(defined, source).encode()))
+        parts += [Part(runtime_label(defined), len(runtime_script(defined, source).encode()))
                   for defined, source in runtime_sources(libraries)]
         if embed_data:
             parts.append(Part("the copy-embed data", len(embed_data.encode())))
