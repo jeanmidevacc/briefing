@@ -15,6 +15,7 @@ import functools
 import html as _html
 import json
 import typing as t
+from collections import Counter
 from urllib.parse import urlsplit
 
 from briefing.renderers.markup import close_open_markup
@@ -24,10 +25,12 @@ if t.TYPE_CHECKING:
     from markdown_it import MarkdownIt
 
     from briefing.lab._blocks import ResponseCompare
-    from briefing.lab._responses import Answer, Case, Comparison
+    from briefing.lab._responses import Answer, Case, Comparison, Source
 
 #: What the reader may open: a link to anything else stays text.
 _SCHEMES = ("http://", "https://")
+#: The longest page title or path a source chip shows, in characters.
+_PAGE = 32
 
 
 def _e(text: object) -> str:
@@ -66,14 +69,35 @@ def _number(value: float) -> str:
     return f"{value:.3g}" if abs(value) < 1000 else f"{value:,.0f}"
 
 
-def _source(url: str, title: str | None) -> str:
-    host = urlsplit(url).hostname if _safe(url) else None
-    label = host or url
-    tip = f' title="{_e(title)}"' if title else ""
-    if host is None:
-        return f'<span class="bf-rsp__source"{tip}>{_e(label)}</span>'
-    return (f'<a class="bf-rsp__source" href="{_e(url)}" target="_blank" rel="noopener noreferrer"{tip}>'
-            f"{_e(label)}</a>")
+def _page(url: str, title: str | None) -> str:
+    """Which page of its site a link is: its title, else its path, shortened (#268)."""
+    if title:
+        page = title
+    else:
+        parts = urlsplit(url)
+        page = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    return page if len(page) <= _PAGE else page[: _PAGE - 1].rstrip() + "…"
+
+
+def _sources(sources: list[Source]) -> str:
+    """The chips of the links an answer cites, in the order cited.
+
+    A chip shows the link's site. When the answer cites several pages of one site, their chips
+    name the page too, so they don't read as duplicates (#268). The tooltip gives the page's
+    title, if any, and the full address.
+    """
+    hosts = [urlsplit(s.url).hostname if _safe(s.url) else None for s in sources]
+    cited = Counter(host for host in hosts if host is not None)
+    chips = ""
+    for source, host in zip(sources, hosts, strict=True):
+        tip = _e(f"{source.title}\n{source.url}" if source.title else source.url)
+        if host is None:
+            chips += f'<span class="bf-rsp__source" title="{tip}">{_e(source.url)}</span>'
+            continue
+        label = f"{host} · {_page(source.url, source.title)}" if cited[host] > 1 else host
+        chips += (f'<a class="bf-rsp__source" href="{_e(source.url)}" target="_blank" rel="noopener noreferrer" '
+                  f'title="{tip}">{_e(label)}</a>')
+    return f'<div class="bf-rsp__sources">{chips}</div>'
 
 
 def _answer(answer: Answer | None, k: int, model: str, comparison: Comparison) -> str:
@@ -86,8 +110,7 @@ def _answer(answer: Answer | None, k: int, model: str, comparison: Comparison) -
            if answer.run is not None and comparison.runs > 1 else "")
     chips = "".join(f'<span class="bf-rsp__chip">{_e(m)} <b>{_e(_number(answer.values[m]))}</b></span>'
                     for m in comparison.metrics if m in answer.values)
-    sources = ('<div class="bf-rsp__sources">' + "".join(_source(s.url, s.title) for s in answer.sources) + "</div>"
-               if answer.sources else "")
+    sources = _sources(answer.sources) if answer.sources else ""
     why = (f'<details class="bf-rsp__why"><summary>The judge’s rationale</summary><p>{_e(answer.rationale)}</p>'
            "</details>" if answer.rationale else "")
     return (
