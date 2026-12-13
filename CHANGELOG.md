@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bf.lab.Threshold`: the charts now have values on their y axis (#269). The precision–recall
   and ROC curves are labelled at 0, 0.5 and 1 on both axes, and the score histogram at 0 and at
   a round count near its tallest bar (written short, as `2k`).
+- `bf.Table` from a pandas `Styler` now gets briefing's table styling: cell padding, the header
+  style and the row dividers (#270). Its header cells used to run together. The Styler's own
+  rules still win where they set the same property, so a highlighted cell keeps its colour, and
+  a `class` set with `set_table_attributes` is kept.
 
 ## [0.15.0] - 2026-12-06
 
