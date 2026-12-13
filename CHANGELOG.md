@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variant, and `--list` lists them. Without `--template`, `new` writes the pipeline-health
   template, which now draws with Plotly (`pip install briefing plotly`) and keeps its theme in
   `build_report.py` rather than a `theme.py`.
+- `bf.datasets.load("experiment")` (#279): an A/B test of a new checkout, one row per user
+  (20,000 by default), with `variant`, `assigned_at`, `platform`, `new_user`, `converted`,
+  `revenue` and two guardrails, `latency_ms` and `refunded`. Three effects are planted and show
+  at any seed from 10,000 users: the treatment wins overall, loses on Android, and leaves the
+  guardrails as they were.
 
 ### Fixed
 

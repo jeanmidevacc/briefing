@@ -463,6 +463,61 @@ def _answers(rng: np.random.Generator,
 _TOPICS = ["sports", "finance", "science", "travel", "food", "music"]
 
 
+def _some(rng: np.random.Generator, members: np.ndarray, share: float) -> np.ndarray:
+    """A random ``round(share × len(members))`` of *members*: a rate that holds exactly, not on average."""
+    return rng.choice(members, int(round(share * len(members))), replace=False)
+
+
+def _experiment(rng: np.random.Generator, n: int) -> _Columns:
+    """An A/B test of a new checkout over four weeks from 2026-10-05, one row per user (#279).
+
+    ``user_id``, ``variant`` (``control`` or ``treatment``, half each), ``assigned_at`` (when the
+    user entered the test, in order), ``platform`` (``web``, ``ios`` or ``android``),
+    ``new_user``, ``converted``, ``revenue`` (0 when the user didn't buy) and two guardrails,
+    ``latency_ms`` (the checkout's load time) and ``refunded`` (a purchase refunded).
+
+    Three effects are planted, so that they show at any seed from 10,000 users: the treatment
+    converts more overall, but less on Android, and the guardrails hold. Each rate is planted
+    exactly (a cell's converted users are a fixed share of it, both arms' load times the same
+    spread), so the noise is in who, not in how many. For an experiment readout.
+    """
+    import numpy as np
+
+    treated = rng.permutation(np.arange(n) % 2) == 1
+    seconds = np.sort(rng.integers(0, 28 * 86_400, n))
+    assigned_at = np.datetime64("2026-10-05T00:00:00", "ns") + seconds * np.timedelta64(_NS, "ns")
+    platform = rng.choice(["web", "ios", "android"], n, p=[0.45, 0.30, 0.25])
+    new_user = rng.random(n) < 0.35
+    # Conversion by platform: the control's rate, and the treatment's change. New users buy less.
+    rates = {"web": (0.10, 0.035), "ios": (0.12, 0.035), "android": (0.09, -0.035)}
+    median_ms = {"web": 820.0, "ios": 640.0, "android": 910.0}
+    converted = np.zeros(n, dtype=bool)
+    latency = np.zeros(n)
+    for name, (rate, change) in rates.items():
+        for arm in (False, True):
+            cell = (platform == name) & (treated == arm)
+            for new in (False, True):
+                share = rate * (0.8 if new else 1.0) + (change if arm else 0.0)
+                converted[_some(rng, np.flatnonzero(cell & (new_user == new)), share)] = True
+            members = np.flatnonzero(cell)  # each arm gets the same spread of load times: log-logistic
+            spread = (rng.permutation(len(members)) + 0.5) / max(len(members), 1)
+            latency[members] = np.round(median_ms[name] * (spread / (1 - spread)) ** 0.2)
+    refunded = np.zeros(n, dtype=bool)
+    for arm in (False, True):
+        refunded[_some(rng, np.flatnonzero(converted & (treated == arm)), 0.05)] = True
+    return {
+        "user_id": [f"U{i:06d}" for i in range(1, n + 1)],
+        "variant": np.where(treated, "treatment", "control").tolist(),
+        "assigned_at": assigned_at,
+        "platform": platform.tolist(),
+        "new_user": new_user,
+        "converted": converted,
+        "revenue": np.where(converted, np.round(rng.gamma(4.0, 12.0, n), 2), 0.0),
+        "latency_ms": latency.astype(np.int64),
+        "refunded": refunded,
+    }
+
+
 def _embeddings(rng: np.random.Generator, n: int) -> _Columns:
     """2D points in six clusters of unequal size and spread, like a UMAP of article embeddings.
 
@@ -506,6 +561,7 @@ _DATASETS: dict[str, _Dataset] = {
     "corpus": _Dataset(_corpus, 400, 2, "comments"),
     "embeddings": _Dataset(_embeddings, 1500, 6, "points"),
     "evals": _Dataset(_evals, 240, 40, "test cases"),
+    "experiment": _Dataset(_experiment, 20_000, 10_000, "users"),
     "recsys": _Dataset(_recsys, 200, 1, "users"),
     "sales": _Dataset(_sales, 1000, 1, "order lines"),
     "train_test": _Dataset(_train_test, 2000, 10, "customers, train and test together"),
@@ -520,7 +576,7 @@ def names() -> list[str]:
 
     Example::
 
-        bf.datasets.names()   # ['collection_log', 'corpus', 'embeddings', 'evals', 'recsys', 'sales', 'train_test']
+        bf.datasets.names()   # ['collection_log', 'corpus', 'embeddings', 'evals', 'experiment', ...]
     """
     return sorted(_DATASETS)
 
@@ -537,6 +593,7 @@ def load(name: str, *, n: int | None = None, seed: int = 0, engine: str = "panda
     - ``"embeddings"``: 2D points in six clusters (points, 1,500).
     - ``"evals"``: a library assistant's evaluation, two versions judged on test queries, as
       :class:`Tables` (test cases, 240).
+    - ``"experiment"``: an A/B test, one row per user, with three planted effects (users, 20,000).
 
     The datasets guide lists every column.
 
