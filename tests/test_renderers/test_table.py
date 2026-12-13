@@ -91,6 +91,19 @@ class TestRenderTable:
         assert own_uuid not in html
         assert f"T_{own_uuid}" in styler.to_html()
 
+    def test_a_styler_gets_briefings_table_styling(self, simple_df):
+        # A Styler's <table> had no class, so none of report.css's table rules reached it (#270).
+        soup = BeautifulSoup(render_table(Table(simple_df.style.format({"a": "{:.1f}"}))), "html.parser")
+        assert classes(find_one(soup, "table")) == ["bf-table__table"]
+        assert find_one(soup, "td").get_text() == "1.0"  # the Styler's formatting is kept
+
+    @pytest.mark.parametrize("attributes", ['class="mine"', "class='mine' data-x=1", "CLASS=mine"])
+    def test_a_stylers_own_class_is_kept(self, simple_df, attributes):
+        styler = simple_df.style.set_table_attributes(attributes)
+        soup = BeautifulSoup(render_table(Table(styler)), "html.parser")
+        assert classes(find_one(soup, "table")) == ["bf-table__table", "mine"]
+        assert styler.table_attributes == attributes  # the caller's Styler is left as it was
+
     def test_rangeindex_hidden_by_default(self, simple_df):
         # Default RangeIndex should not appear as a column
         html = render_table(Table(simple_df))

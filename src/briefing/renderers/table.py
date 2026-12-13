@@ -2,9 +2,9 @@
 
 Table
 -----
-Renders a pandas DataFrame or Styler as a styled static HTML table.
-If the user passes a Styler, its inline CSS is preserved verbatim;
-otherwise a plain ``<table>`` is emitted with briefing's own table CSS.
+Renders a pandas DataFrame or Styler as a styled static HTML table, with briefing's own
+table CSS (``bf-table__table``). A Styler's own CSS is preserved verbatim; its rules are
+scoped to its id, so they win wherever they set the same property (#270).
 
 DataTable
 ---------
@@ -112,6 +112,27 @@ def _use_index(df: t.Any) -> bool:
 
 # ── static Table ──────────────────────────────────────────────────────────────
 
+#: The ``class`` attribute in a Styler's table attributes, quoted either way or not at all.
+_CLASS_ATTR = re.compile(r"""(?<![\w-])class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", re.IGNORECASE)
+
+
+def _with_table_class(attributes: str | None) -> str:
+    """A Styler's table attributes, with ``bf-table__table`` added to its classes (#270).
+
+    Without it, none of briefing's table rules reach the Styler's ``<table>``. A ``class`` set
+    with ``set_table_attributes`` keeps its own classes after ours.
+    """
+    attributes = attributes or ""
+    match = _CLASS_ATTR.search(attributes)
+    if match is None:
+        return f'class="bf-table__table" {attributes}'.rstrip()
+    if match.group(3) is not None:  # unquoted: it holds one class and no quote
+        start, end = match.span(3)
+        return f'{attributes[:start]}"bf-table__table {match.group(3)}"{attributes[end:]}'
+    start = match.start(1) if match.group(1) is not None else match.start(2)
+    return f"{attributes[:start]}bf-table__table {attributes[start:]}"
+
+
 
 def render_table(block: Table, idgen: IdGen | None = None) -> str:
     """Render a :class:`~briefing.Table` block to a static HTML table fragment."""
@@ -129,7 +150,9 @@ def render_table(block: Table, idgen: IdGen | None = None) -> str:
         # uuid in every id and selector. The copy leaves the caller's Styler as it was.
         idgen = idgen or IdGen()
         uuid = idgen.next("table")
-        table_html = copy.copy(data).set_uuid(uuid).to_html()
+        styled = copy.copy(data).set_uuid(uuid)
+        own = getattr(styled, "table_attributes", None)  # not in pandas-stubs
+        table_html = styled.to_html(table_attributes=_with_table_class(own))
         if idgen.prefix:  # in a fragment (#122), every id and selector starts with its embed id
             table_html = table_html.replace(f"T_{uuid}", uuid)
     else:
