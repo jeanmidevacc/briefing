@@ -84,6 +84,7 @@ jobs:
       - name: Build a new project
         working-directory: ${{ runner.temp }}
         run: |
+          pip install plotly  # the project new writes (the pipeline-health template, #278) draws with Plotly
           python -m briefing new smoke --title "Smoke test"
           cd smoke
           python build_report.py

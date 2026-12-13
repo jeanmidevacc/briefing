@@ -25,6 +25,33 @@ def _max_size(text: str) -> int | None:
         raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
+def _refs(value: object) -> set[str]:
+    """The objects a report's JSON names by reference (``{"ref": "table-1"}``), anywhere in it."""
+    if isinstance(value, dict):
+        if set(value) == {"ref"} and isinstance(value["ref"], str):
+            return {value["ref"]}
+        return {ref for item in value.values() for ref in _refs(item)}
+    if isinstance(value, list):
+        return {ref for item in value for ref in _refs(item)}
+    return set()
+
+
+def _comparable(saved: Path) -> Path:
+    """*saved*, once it is known to hold the whole report: ``--spec`` leaves out what JSON can't hold."""
+    try:
+        spec = json.loads(saved.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return saved  # bf.diff says what is wrong with the file
+    missing = sorted(_refs(spec))
+    if missing:
+        raise BriefingError(
+            f"{saved} doesn't hold {', '.join(missing)}: JSON can't hold a pandas Styler, a Matplotlib figure or a "
+            "frame with an index of its own, so --spec left them out (it warned when it saved the file). To compare "
+            "runs, give tables as DataTable(formats=) and charts as Plotly figures."
+        )
+    return saved
+
+
 def run(
     build: Callable[[], t.Any],
     out: str | Path = "reports/index.html",
@@ -78,15 +105,18 @@ def run(
         spec_path = path.with_suffix(".json")
         spec, left_out = to_spec(report, inline=True)
         if left_out:  # objects JSON can't hold: the saved file isn't the whole report
-            warnings.warn(f"--spec: {', '.join(sorted(left_out))} can't be written into JSON (a frame with an index "
-                          "of its own, a Matplotlib figure…), so the saved JSON can't be compared alone. "
-                          "reset_index() a frame to fix it.", stacklevel=2)
+            warnings.warn(f"--spec: {', '.join(sorted(left_out))} can't be written into JSON (a pandas Styler, a "
+                          "Matplotlib figure, a frame with an index of its own…), so --diff can't compare with the "
+                          "saved JSON. For a frame, reset_index() fixes it.", stacklevel=2)
         spec_path.write_text(json.dumps(spec, indent=1), encoding="utf-8")
         print(f"{spec_path}: {format_size(spec_path.stat().st_size)}")
     if args.diff is not None:
+        try:
+            changed = diff(_comparable(args.diff), report)
+        except BriefingError as exc:
+            parser.exit(1, f"error: --diff: {exc}\n")
         changes = path.with_name(f"{path.stem}-changes.html")
-        changes.write_text(stringify(diff(args.diff, report), name=f"{name}: what changed", formatting=formatting),
-                           encoding="utf-8")
+        changes.write_text(stringify(changed, name=f"{name}: what changed", formatting=formatting), encoding="utf-8")
         print(f"{changes}: {format_size(changes.stat().st_size)}")
     if args.deck:
         from briefing import deck

@@ -158,6 +158,11 @@ module = [
 ]
 ignore_missing_imports = true
 
+# Gallery templates (#262): plain code to copy. load() returns what bf.datasets.load does (Any).
+[[tool.mypy.overrides]]
+module = ["briefing.gallery.*"]
+warn_return_any = false
+
 # Tests: still type-checked, but pytest functions need not be annotated.
 [[tool.mypy.overrides]]
 module = ["tests.*"]

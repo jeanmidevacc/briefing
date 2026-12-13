@@ -118,8 +118,10 @@ Sending stays yours: `message` is a standard `EmailMessage` for SMTP, the Gmail 
 - **In Python**, as above: each block is a class, each option a keyword argument.
 - **In Markdown:** the prose lives in a `.md` file, with `{values}` and `::: block name` slots
   that Python fills: `bf.from_markdown("report.md", values=facts, blocks={"kpis": kpis})`.
-- **As a project:** `python -m briefing new my-report` writes a build script, its Markdown and
-  its theme, ready to run; `bf.run` gives the script `--open`, `--spec` and `--diff`.
+- **From a template:** the [template gallery](https://briefing.readthedocs.io/en/stable/gallery/)
+  has whole reports to copy, each written two ways, in Markdown and Python or in Python alone.
+  `python -m briefing new my-report --template kpi-review` writes one, ready to run;
+  `bf.run` gives its build script `--open`, `--spec` and `--diff`.
 - **As JSON, by an agent:** the same blocks and options as JSON. `python -m briefing reference`
   prints the format at the installed version, `python -m briefing validate report.json` lists
   every problem with its place, and `python -m briefing render report.json` builds it.
@@ -150,7 +152,8 @@ Sending stays yours: `message` is a standard `EmailMessage` for SMTP, the Gmail 
 ## Documentation
 
 **[briefing.readthedocs.io](https://briefing.readthedocs.io)** has a guide for every part, with
-live examples, and the full API reference.
+live examples, a [gallery of templates](https://briefing.readthedocs.io/en/stable/gallery/) and
+the full API reference.
 
 - [Changelog](CHANGELOG.md)
 - [Issues](https://github.com/jeanmidevacc/briefing/issues): bugs, ideas and the roadmap

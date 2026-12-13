@@ -65,10 +65,15 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True,
                                      metavar="{new,reference,validate,render,skill,image,pdf}")
 
-    new = commands.add_parser("new", help="start a report project: a build script, its Markdown and its theme",
-                              description="Write a small report project that runs as it is: build_report.py, "
-                              "report.md, theme.py and a README.")
-    new.add_argument("folder", type=Path, help="the project's folder (created if needed)")
+    new = commands.add_parser("new", help="start a project from a template: a build script and its Markdown",
+                              description="Write a template of the gallery into a folder, ready to run: "
+                              "build_report.py, report.md and a README. --list lists the templates.")
+    new.add_argument("folder", type=Path, nargs="?", help="the project's folder (created if needed)")
+    new.add_argument("--template", default="pipeline-health", metavar="NAME",
+                     help="the template to start from (default: pipeline-health)")
+    new.add_argument("--python-only", action="store_true",
+                     help="the template written in Python alone, without its Markdown")
+    new.add_argument("--list", action="store_true", help="list the templates, and write nothing")
     new.add_argument("--title", help="the report's title (default: from the folder's name)")
     new.add_argument("--force", action="store_true", help="replace the project's files if they are there")
 
@@ -297,12 +302,21 @@ def _skill(args: argparse.Namespace) -> int:
 
 
 def _new(args: argparse.Namespace) -> int:
-    from briefing._scaffold import new_project
+    from briefing import gallery
+    from briefing._scaffold import list_templates, new_project
 
-    written = new_project(args.folder, title=args.title, force=args.force)
+    if args.list:
+        print(list_templates())
+        return 0
+    if args.folder is None:
+        raise BriefingError("new needs a folder to write the project in: python -m briefing new my-report "
+                            "[--template NAME]. --list lists the templates.")
+    written = new_project(args.folder, title=args.title, force=args.force, template=args.template,
+                          python_only=args.python_only)
     for path in written:
         print(f"wrote {path}")
-    print(f"next: cd {args.folder} && python build_report.py --open")
+    template = gallery.get(args.template)
+    print(f"next: pip install {template.install}, then cd {args.folder} && python {template.script} --open")
     return 0
 
 

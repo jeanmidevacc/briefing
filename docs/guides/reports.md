@@ -17,6 +17,22 @@ report gives the same bytes when `now=` (or the `SOURCE_DATE_EPOCH` environment 
 pins the time it shows, so a report can be compared from run to run ({doc}`diff`) or kept
 in version control. A build script can get its command line from `bf.run` ({doc}`project`).
 
+(building-a-report-in-steps)=
+
+## Building a report in steps
+
+A report is a list, so it can grow as an analysis runs, one block per finding:
+
+```python
+blocks = [bf.Text("# Data quality checks")]
+for check in checks:
+    level = "success" if check.passed else "error"
+    blocks.append(bf.Alert(check.message, level=level, title=check.name))
+bf.save(blocks, "checks.html", name="Data quality")
+```
+
+For a whole report to start from, see the {doc}`../gallery/index`.
+
 ## Pages
 
 A report of {class}`~briefing.Page` blocks shows one page at a time, as tabs at the top.

@@ -1,23 +1,29 @@
 # Starting a report project
 
-`python -m briefing new` writes a small project that runs as it is, so a new report starts
-from a working one rather than a blank file:
+`python -m briefing new` writes a project that runs as it is, so a new report starts from a
+working one rather than a blank file. It writes a template of the {doc}`../gallery/index`,
+by default the pipeline-health report:
 
 ```bash
 python -m briefing new pipeline-health --title "Pipeline health"
 cd pipeline-health
+pip install briefing plotly
 python build_report.py --open
 ```
 
 | File | What it holds |
 | --- | --- |
-| `report.md` | The prose, with `{values}` and `::: block` slots (see {doc}`markdown`). |
-| `build_report.py` | `load()` reads the data, `build()` fills the values and the blocks. |
-| `theme.py` | A theme from one brand colour, `Formatting.from_accent`, and a `bf.Scale`. |
+| `report.md` | The words, with `{values}` and `::: block` slots (see {doc}`markdown`). |
+| `build_report.py` | `load()` reads the data; `build()` works out the numbers and builds the blocks. Its theme is `THEME`, near the top. |
 | `README.md` | How to run it. |
 
 Replace `load()` with your own data, and the words in `report.md`. The generated script is
 also a good example to point an agent to.
+
+- `--template NAME` starts from another template; `python -m briefing new --list` lists them.
+- `--python-only` writes the template in Python alone: `build_report.py` holds the words too.
+- `--title` sets the report's title (by default, the folder's name), and `--force` replaces
+  the files if they are already there.
 
 ## The command line: `bf.run`
 

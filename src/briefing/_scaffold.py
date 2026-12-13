@@ -1,152 +1,117 @@
-"""``python -m briefing new`` (#193): a small report project that runs as it is."""
+"""``python -m briefing new`` (#193, #278): a project from the template gallery that runs as it is."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
+from briefing import gallery
 from briefing._error import BriefingError
 
-_BUILD = '''"""__TITLE__: build the report.
+#: The template ``new`` writes when it isn't given one: the project it wrote before the gallery.
+DEFAULT_TEMPLATE = "pipeline-health"
 
-    python build_report.py                       # -> reports/index.html
-    python build_report.py --open                # and open it in the browser
-    python build_report.py --spec                # also save its JSON (reports/index.json)
-    python build_report.py --diff reports/index.json   # and what changed since that run
-    python build_report.py --deck                # and a first draft of a slide deck (experimental)
-"""
-from pathlib import Path
-
-import pandas as pd
-
-import briefing as bf
-from theme import ACTIVITY, THEME
-
-HERE = Path(__file__).parent
-TITLE = __TITLE_REPR__
-
-
-def load() -> pd.DataFrame:
-    """The data. Replace this with your own: a CSV, a Parquet file, a database query.
-
-    This sample is a pipeline's runs over 120 days: run_at, status, rows, duration_s.
-    """
-    return bf.datasets.load("collection_log")
-
-
-def build(df: pd.DataFrame) -> bf.Briefing:
-    """The report: the prose lives in report.md; this fills its values and its blocks."""
-    failed = int((df["status"] == "failed").sum())
-    facts = {
-        "through": bf.fmt.date(df["run_at"].max()),
-        "runs": len(df),
-        "failed": failed,
-    }
-    kpis = bf.Group(
-        bf.BigNumber("Runs", len(df), format="{:,}", name="runs-count"),
-        bf.BigNumber("Failure rate", failed / len(df), format="{:.1%}", name="failure-rate"),
-        bf.BigNumber("Rows, last run", df["rows"].iloc[-1], prev_value=df["rows"].iloc[-2], format="{:,.0f}",
-                     sparkline=df["rows"].tail(30), name="last-run"),
-        min_width="12rem",
-    )
-    calendar = bf.lab.CalendarHeatmap(df, date="run_at", value="rows", colors=ACTIVITY, name="calendar")
-    newest = df.sort_values("run_at", ascending=False).reset_index(drop=True)
-    runs = bf.DataTable(newest, caption="Every run, newest first", name="runs")
-    return bf.from_markdown(HERE / "report.md", values=facts,
-                            blocks={"kpis": kpis, "calendar": calendar, "runs": runs})
-
-
-if __name__ == "__main__":
-    bf.run(lambda: build(load()), out=HERE / "reports" / "index.html", name=TITLE, formatting=THEME)
-'''
-
-_REPORT = '''## Summary {#auto}
-
-Data through **{through}**: {runs:,} runs, {failed} of them failed.
-
-::: block kpis
-The headline numbers: runs, failure rate, rows in the last run.
-:::
-
-## Day by day {#auto}
-
-Each square is a day; the darker it is, the more rows were loaded. Hover a day to see them.
-
-::: block calendar
-The calendar of rows per day.
-:::
-
-## The runs {#auto}
-
-::: block runs
-Every run, to search and sort.
-:::
-'''
-
-_THEME = '''"""The report's look: a theme from one brand colour, and a colour scale for the calendar."""
-import briefing as bf
-
-BRAND = "#4f46e5"
-
-#: The whole theme from the brand colour, at readable contrast (try dark=True).
-THEME = bf.Formatting.from_accent(BRAND)
-
-#: Rows per day: the same colour means the same number in every calendar that uses it.
-ACTIVITY = bf.Scale(["#e0e7ff", "#818cf8", "#4f46e5", "#1e1b4b"], domain=(0, 2000))
-'''
+_TITLE = re.compile(r"^TITLE = .*$", re.M)
 
 _README = '''# __TITLE__
 
-A report built with [briefing](https://pypi.org/project/briefing/).
+A __OUTPUT__ built with [briefing](https://pypi.org/project/briefing/), from its
+__TEMPLATE__ template: __SUMMARY__
 
 ```bash
-pip install "briefing[lab]"
-python build_report.py --open
+pip install __INSTALL__
+python __SCRIPT__ --open
 ```
 
 | File | What it holds |
 | --- | --- |
-| `report.md` | The prose, with `{values}` and `::: block` slots. Edit the words here. |
-| `build_report.py` | `load()` reads the data, `build()` fills the values and the blocks. |
-| `theme.py` | The colours: a theme from one brand colour, and a scale for the calendar. |
-| `reports/` | What the build writes: `index.html`, and with `--spec` its JSON. |
+__FILES__| `reports/` | What the build writes: `index.html`, and with `--spec` its JSON. |
 
-`python build_report.py --help` lists the options: `--open`, `--max-size`, `--spec`, and
+To use your own data, change `load()` in `__SCRIPT__`: today it loads the `__DATA__` sample
+from `bf.datasets`. The theme is `THEME`, near the top.
+
+`python __SCRIPT__ --help` lists the options: `--open`, `--max-size`, `--spec`, and
 `--diff reports/index.json` to see what changed since the last saved run, and `--deck` for a
 first draft of a slide deck from the report (experimental: `reports/index-deck.html`).
 
 For an agent: `python -m briefing reference` prints every block and option.
 '''
 
-FILES = ("build_report.py", "report.md", "theme.py", "README.md")
+_ROLES = {
+    "markdown": {
+        "md": "The words, with `{values}` and `::: block` slots. Edit the words here.",
+        "py": "`load()` reads the data; `build()` works out the numbers and builds the blocks.",
+    },
+    "python": {
+        "py": "Everything: `load()` reads the data; `build()` works out the numbers and writes the words and "
+              "the blocks.",
+    },
+}
 
 
-def new_project(folder: str | Path, title: str | None = None, force: bool = False) -> list[Path]:
-    """Write a small report project into *folder*; returns the files written.
+def _python_string(text: str) -> str:
+    """*text* as a Python string, in double quotes when it can be."""
+    return f'"{text}"' if '"' not in text and "\\" not in text and text.isprintable() else repr(text)
+
+
+def _readme(template: gallery.Template, variant: str, title: str) -> str:
+    rows = "".join(f"| `{file}` | {_ROLES[variant]['md' if file.endswith('.md') else 'py']} |\n"
+                   for file in template.files(variant))
+    replace = {"__TITLE__": title, "__OUTPUT__": template.output, "__TEMPLATE__": template.title,
+               "__SUMMARY__": template.summary[0].lower() + template.summary[1:], "__INSTALL__": template.install,
+               "__SCRIPT__": template.script, "__DATA__": template.data, "__FILES__": rows}
+    return re.sub("|".join(replace), lambda m: replace[m.group(0)], _README)
+
+
+def new_project(
+    folder: str | Path,
+    title: str | None = None,
+    force: bool = False,
+    template: str = DEFAULT_TEMPLATE,
+    python_only: bool = False,
+) -> list[Path]:
+    """Write a template of the gallery into *folder*, ready to run; returns the files written.
 
     Args:
         folder: The project's folder; created if needed.
         title: The report's title (default: the folder's name).
         force: Replace the project's files if they are already there.
+        template: The template's name, as ``python -m briefing new --list`` lists them.
+        python_only: Write the variant in Python alone, without its Markdown.
     """
+    chosen = gallery.get(template)
+    variant = "python" if python_only else "markdown"
     root = Path(folder).expanduser()
     title = (title or root.resolve().name.replace("-", " ").replace("_", " ").strip().capitalize() or "Report")
-    plain = title.replace('"', "'").replace("\\", "/")  # safe in a docstring and in Markdown
-    there = [name for name in FILES if (root / name).exists()]
+    plain = title.replace("\n", " ")
+    names = [chosen.script, *(f for f in chosen.files(variant) if f != chosen.script), "README.md"]
+    there = [name for name in names if (root / name).exists()]
     if there and not force:
         raise BriefingError(f"{root} already holds {', '.join(there)}: choose another folder, or pass --force "
                             "to replace them.")
+    contents = {file: chosen.path(variant, file).read_text(encoding="utf-8") for file in chosen.files(variant)}
+    contents[chosen.script] = _TITLE.sub(lambda _: f"TITLE = {_python_string(plain)}", contents[chosen.script],
+                                         count=1)
+    contents["README.md"] = _readme(chosen, variant, plain)
     root.mkdir(parents=True, exist_ok=True)
-    contents = {
-        "build_report.py": _BUILD.replace("__TITLE_REPR__", repr(title)).replace("__TITLE__", plain),
-        "report.md": _REPORT,
-        "theme.py": _THEME,
-        "README.md": _README.replace("__TITLE__", plain),
-    }
     written = []
-    for name in FILES:
+    for name in names:
         path = root / name
         path.write_text(contents[name], encoding="utf-8")
         written.append(path)
     return written
 
 
-__all__ = ["FILES", "new_project"]
+def list_templates() -> str:
+    """The gallery's templates, one per line, grouped by what they make: what ``new --list`` prints."""
+    lines = []
+    for output in ("report", "deck", "email"):
+        chosen = [t for t in gallery.TEMPLATES if t.output == output]
+        if not chosen:
+            continue
+        lines.append(f"{output.capitalize()}s:")
+        width = max(len(t.name) for t in chosen)
+        lines += [f"  {t.name:<{width}}  {t.title}: {t.summary}" for t in chosen]
+    return "\n".join(lines)
+
+
+__all__ = ["DEFAULT_TEMPLATE", "list_templates", "new_project"]
