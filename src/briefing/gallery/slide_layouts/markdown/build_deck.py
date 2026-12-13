@@ -104,7 +104,7 @@ def build(df: pd.DataFrame) -> bf.deck.Deck:
     by_month = bf.Plot(on_slide(chart))
     takeaway = bf.Group(by_month, bf.Card(f"""
         - {quarter} brought in {this["revenue"] / monthly.sum():.0%} of the year's revenue.
-        - Its best month, {monthly.idxmax():%B}, was the year's best.
+        - Its best month, {monthly.idxmax().strftime('%B')}, was the year's best.
         - The quieter months come before it.
     """, title="What it shows"), columns=2, widths=[2, 1])
 

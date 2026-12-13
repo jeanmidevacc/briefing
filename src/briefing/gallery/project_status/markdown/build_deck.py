@@ -86,7 +86,7 @@ def build(data: dict[str, pd.DataFrame]) -> bf.deck.Deck:
 
     cover = bf.deck.Cover("Checkout rebuild", subtitle="Status update", by="The checkout team",
                           date=bf.fmt.date(UPDATED))
-    closing = bf.deck.Closing("Questions?", note=f"Next update: {day(UPDATED + pd.Timedelta(days=7))}",
+    closing = bf.deck.Closing("Questions?", note=f"Next update: {day(UPDATED + pd.Timedelta(7, unit='D'))}",
                               contact="checkout-team@example.com")
 
     facts = {
