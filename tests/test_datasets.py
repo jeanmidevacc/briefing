@@ -18,11 +18,11 @@ CHECKSUMS = {
     ("collection_log", "collection_log"): "6710ad8cf4dab10a",
     ("corpus", "corpus"): "d0b0f87a04e214c0",
     ("embeddings", "embeddings"): "83a1d2e6c9be1ef1",
-    ("evals", "cases"): "65f1762905f4b3b4",
+    ("evals", "cases"): "1251589cc8e5e9ed",
     ("evals", "scores"): "b1c3c5e9528cb30d",
     ("evals", "predictions"): "d38789d6bd3747c3",
-    ("evals", "responses"): "b8fccf2cdd184288",
-    ("evals", "sources"): "9605e4d38ed6394f",
+    ("evals", "responses"): "f7d7cc244692fd69",
+    ("evals", "sources"): "d53065f4d297ace4",
     ("experiment", "experiment"): "b18925e002f194f7",
     ("recsys", "history"): "95f75bd5f3835abc",
     ("recsys", "recs"): "392c8fc20b66d236",
@@ -232,6 +232,30 @@ def test_evals_plants_its_patterns() -> None:
     high, low = predictions[predictions["score"] > 0.8], predictions[predictions["score"] < 0.3]
     assert high["label"].mean() > 0.75 and low["label"].mean() < 0.35
     assert set(data.scores["case"]) == set(data.cases["case"]) == set(data.predictions["case"])
+
+
+def test_evals_prompts_read_like_questions() -> None:
+    # #280: what a reader asks a library, in English or French, rather than a list of keywords.
+    data = bf.datasets.load("evals")
+    cases = data.cases
+    assert cases["prompt"].str[0].str.isupper().all() and cases["prompt"].str[-1].isin(["?", "."]).all()
+    english = ("Can you recommend ", "I'm looking for ", "Do you have ", "Any ideas for ")
+    french = ("Pouvez-vous me conseiller ", "Je cherche ", "Vous avez ", "Je voudrais ")
+    by_language = cases.groupby("language")["prompt"]
+    assert by_language.get_group("en").str.startswith(english).all()
+    assert by_language.get_group("fr").str.startswith(french).all()
+    asked = by_language.get_group("fr")
+    assert asked[asked.str.endswith("?")].str.endswith(" ?").all()  # French puts a space before "?"
+    words = cases["prompt"].map(lambda p: sum(any(c.isalnum() for c in w) for w in p.split()))
+    assert (cases["words"] == words).all() and cases["words"].between(5, 20).all()
+    assert cases["prompt"].nunique() > 0.8 * len(cases)
+    # Each answer is about what its prompt asks for.
+    pattern = (r"anything like \*(.+?)\*|isn't really (.+?)\.|if you want (.+?)[.:]"
+               r"|ressemble à \*(.+?)\*|pas vraiment (.+?)\.|si vous cherchez (.+?) ?[.:]")
+    subject = data.responses["response"].str.extract(pattern).bfill(axis=1).iloc[:, 0]
+    answers = data.responses.assign(subject=subject).merge(cases, on="case")
+    assert answers["subject"].notna().all()
+    assert all(f" {s}" in prompt for s, prompt in zip(answers["subject"], answers["prompt"], strict=True))
 
 
 def test_evals_answers_cite_and_change_as_planted() -> None:

@@ -103,9 +103,11 @@ def test_a_slice_selects_its_cases_in_a_table(viewer: Viewer) -> None:
     count = page.locator(".bf-dt__count")
     _block(page).locator('.bf-slc__table[data-metric="0"] .bf-slc__name[data-bf-label="fr"]').click()
     expect(count).to_have_text(f"{int((_EVALS.cases['language'] == 'fr').sum())} rows")
-    _block(page).locator('.bf-slc__table[data-metric="0"] .bf-slc__name[data-bf-label="5"]').click()
-    expect(count).to_have_text(f"{int((_EVALS.cases['words'] == 5).sum())} rows")
-    expect(page.locator(".bf-sel__chip")).to_have_text("words 5 · from slices×")
+    words = next(p.value for p in bf.lab.SliceCompare(_EVALS.cases, _EVALS.scores).result.slices
+                 if p.column == "words")
+    _block(page).locator(f'.bf-slc__table[data-metric="0"] .bf-slc__name[data-bf-label="{words}"]').click()
+    expect(count).to_have_text(f"{int((_EVALS.cases['words'] == int(words)).sum())} rows")
+    expect(page.locator(".bf-sel__chip")).to_have_text(f"words {words} · from slices×")
     page.keyboard.press("Escape")
     expect(count).to_have_text(f"{len(_EVALS.cases)} rows")
 

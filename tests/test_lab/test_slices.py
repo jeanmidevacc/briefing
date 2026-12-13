@@ -35,8 +35,8 @@ def test_sizes_and_means_match_pandas() -> None:
         for metric in result.metrics:
             means = rows[rows["metric"] == metric].groupby("model")["value"].mean()
             assert [s.mean for s in piece.stats[metric]] == pytest.approx([means[m] for m in result.models])
-    words = next(p for p in result.slices if (p.column, p.value) == ("words", "5"))
-    assert words.size == int((_EVALS.cases["words"] == 5).sum())
+    words = next(p for p in result.slices if p.column == "words")  # a whole number: one slice per value
+    assert words.size == int((_EVALS.cases["words"] == int(words.value)).sum())
 
 
 def test_the_planted_drop_is_the_first_row() -> None:
@@ -125,7 +125,9 @@ def test_a_slice_selects_its_cases() -> None:
     soup = _soup(_block(selects="rows"), bf.DataTable(_EVALS.cases, name="rows"))
     tests = {attr(n, "data-bf-label"): json.loads(attr(n, "data-bf-test")) for n in soup.select("[data-bf-hit]")}
     assert tests["fr"] == {"kind": "value", "column": "language", "value": "fr"}
-    assert tests["5"] == {"kind": "range", "column": "words", "min": 5.0, "max": 5.0, "closed": "both"}
+    words = next(p.value for p in _block().result.slices if p.column == "words")
+    assert tests[words] == {"kind": "range", "column": "words", "min": float(words), "max": float(words),
+                            "closed": "both"}
     lacking = _soup(_block(selects="rows"), bf.DataTable(_EVALS.cases.drop(columns="words"), name="rows"))
     titles = {attr(r, "title") for r in lacking.select(".bf-slc__row[data-bf-unselectable]")}
     assert titles == {"The DataTable 'rows' has no column 'words'."}

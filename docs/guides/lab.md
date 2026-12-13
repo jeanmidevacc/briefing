@@ -382,7 +382,7 @@ With `selects=`, a cell of the matrix selects its rows in a `DataDive` or a `Dat
 
 An average hides where a model fails: a new version can be better overall and worse for
 one kind of query. `SliceCompare` cuts the test cases into slices (`language = fr`,
-`words = 3`) and shows each model's mean on each slice. Each mean is a dot with its 95 %
+`words = 12`) and shows each model's mean on each slice. Each mean is a dot with its 95 %
 interval (a seeded bootstrap: the same on every run), next to a dashed line at the
 model's overall mean.
 

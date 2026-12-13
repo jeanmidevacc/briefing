@@ -313,28 +313,77 @@ def _recsys(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     return {"history": history_columns, "recs": recs_columns, "catalog": catalog}
 
 
-#: The evals dataset's query categories, and words its prompts are made of, in English and French.
-_EVAL_CATEGORIES = {
-    "fiction": (["novels", "thrillers", "mysteries", "sagas", "romance", "classics"],
-                ["romans", "polars", "mysteres", "sagas", "classiques", "nouvelles"]),
-    "children's books": (["picture", "bedtime", "dragons", "rhymes", "animals"],
-                         ["albums", "contes", "dragons", "comptines", "animaux"]),
-    "history": (["war", "empires", "revolutions", "biographies", "ancient", "medieval"],
-                ["guerre", "empires", "revolutions", "biographies", "antiquite", "moyen-age"]),
-    "science": (["physics", "space", "biology", "climate", "mathematics", "evolution"],
-                ["physique", "espace", "biologie", "climat", "mathematiques", "evolution"]),
-    "cooking": (["baking", "vegetarian", "pastry", "quick", "regional", "spices"],
-                ["patisserie", "vegetarien", "desserts", "rapide", "regional", "epices"]),
+#: The evals dataset's query categories. For each, in English then in French: what a query asks
+#: for (its subject, the first of the words drawn) and what it may add (a detail, for each word after
+#: the first). The two lists are the same length, and a detail never repeats its own subject.
+_EVAL_CATEGORIES: dict[str, tuple[tuple[list[str], list[str]], tuple[list[str], list[str]]]] = {
+    "fiction": (
+        (["a good novel", "a gripping thriller", "a murder mystery", "a family saga", "a love story",
+          "a classic novel"],
+         ["that isn't too long", "with a twist at the end", "set in Paris", "for my book club",
+          "with a happy ending", "for the holidays"]),
+        (["un bon roman", "un thriller", "un polar", "une saga familiale", "une histoire d'amour",
+          "un grand classique"],
+         ["qui se lit vite", "avec une fin surprenante", "qui se passe à Paris", "pour mon club de lecture",
+          "qui finit bien", "pour les vacances"]),
+    ),
+    "children's books": (
+        (["a picture book", "a bedtime story", "a book about dragons", "a book of nursery rhymes",
+          "a book about animals"],
+         ["for a six-year-old", "to read at bedtime", "that isn't too scary", "that rhymes",
+          "with a brave little girl"]),
+        (["un album illustré", "une histoire du soir", "un livre sur les dragons", "un recueil de comptines",
+          "un livre sur les animaux"],
+         ["pour un enfant de six ans", "à lire avant de dormir", "qui ne fait pas trop peur", "en rimes",
+          "avec une petite fille courageuse"]),
+    ),
+    "history": (
+        (["a book about World War II", "a history of the Roman Empire",
+          "a book on the French Revolution", "a good biography", "an introduction to ancient Egypt",
+          "a book on medieval life"],
+         ["for a beginner", "that reads like a novel", "with maps", "by a real historian", "for a teenager",
+          "that isn't too academic"]),
+        (["un livre sur la Seconde Guerre mondiale", "une histoire de l'Empire romain",
+          "un livre sur la Révolution française", "une bonne biographie", "une introduction à l'Égypte ancienne",
+          "un livre sur le Moyen Âge"],
+         ["pour débuter", "qui se lit comme un roman", "avec des cartes", "d'un vrai historien",
+          "pour un adolescent", "pas trop universitaire"]),
+    ),
+    "science": (
+        (["a book on quantum physics", "a book about black holes", "an introduction to biology",
+          "a book about climate change", "a history of mathematics", "a book on evolution"],
+         ["without equations", "for a curious teenager", "with lots of illustrations",
+          "that covers recent discoveries", "that's easy to follow", "by a working scientist"]),
+        (["un livre sur la physique quantique", "un livre sur les trous noirs", "une introduction à la biologie",
+          "un livre sur le changement climatique", "une histoire des mathématiques",
+          "un livre sur l'évolution"],
+         ["sans équations", "pour un adolescent curieux", "avec beaucoup d'illustrations",
+          "qui parle des découvertes récentes", "facile à suivre", "d'un vrai chercheur"]),
+    ),
+    "cooking": (
+        (["a book on baking bread", "a vegetarian cookbook", "a book on French pastry",
+          "a cookbook for quick dinners", "a book of Sicilian recipes",
+          "a cookbook about spices"],
+         ["for a beginner", "with photos of every dish", "without too many ingredients", "for a family of four",
+          "that explains the techniques", "to give as a gift"]),
+        (["un livre sur le pain maison", "un livre de cuisine végétarienne", "un livre de pâtisserie",
+          "un livre de recettes rapides", "un livre de recettes du Sud-Ouest",
+          "un livre sur les épices"],
+         ["pour débuter", "avec une photo par plat", "sans trop d'ingrédients", "pour une famille de quatre",
+          "qui explique les techniques", "à offrir"]),
+    ),
 }
-_EVAL_OPENERS = (["books about", "recommend", "find", "something on"],
-                 ["livres sur", "conseille", "trouver", "un livre sur"])
+#: How a query asks, in English then in French; ``{}`` is what it asks for.
+_EVAL_FRAMES = (["Can you recommend {}?", "I'm looking for {}.", "Do you have {}?", "Any ideas for {}?"],
+                ["Pouvez-vous me conseiller {} ?", "Je cherche {}.", "Vous avez {} ?", "Je voudrais {}."])
 
 
 def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     """A library assistant's evaluation: *n* test queries, answered by two versions and judged (#239).
 
-    ``cases``: ``case`` (``q0001``…), ``prompt``, and the slice columns ``language`` (``en`` or
-    ``fr``), ``category`` and ``words`` (the prompt's length). ``scores``: ``case``, ``model``
+    ``cases``: ``case`` (``q0001``…), ``prompt`` (a question a reader asks, such as "Can you recommend
+    a murder mystery set in Paris?"), and the slice columns ``language`` (``en`` or ``fr``),
+    ``category`` and ``words`` (the prompt's length, 5 to 20 words). ``scores``: ``case``, ``model``
     (``v1``, the baseline, or ``v2``), ``metric`` (``ndcg@10`` from 0 to 1, or the judge's
     ``grade`` from 0 to 3) and ``value``. ``predictions``: ``case``, ``model``, ``language``, a
     calibrated ``score`` (0 to 1) that the answer passes, and ``label``, the judge's verdict
@@ -350,22 +399,24 @@ def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     cases: dict[str, list[t.Any]] = {"case": [], "prompt": [], "language": [], "category": [], "words": []}
     scores: dict[str, list[t.Any]] = {"case": [], "model": [], "metric": [], "value": []}
     predictions: dict[str, list[t.Any]] = {"case": [], "model": [], "language": [], "score": [], "label": []}
-    answered: list[tuple[str, str, int, list[str], int]] = []  # case, model, language, vocabulary, grade
+    answered: list[tuple[str, str, int, str, int]] = []  # case, model, language, subject, grade
     for i in range(n):
         case = f"q{i + 1:04d}"
         category = names[int(rng.integers(len(names)))]
         language = "fr" if rng.random() < (0.6 if category == "children's books" else 0.3) else "en"
         lang = 1 if language == "fr" else 0
-        vocabulary = _EVAL_CATEGORIES[category][lang]
+        subjects, details = _EVAL_CATEGORIES[category][lang]
         short = category == "children's books" and rng.random() < 0.8
-        count = int(rng.integers(1, 3)) if short else int(rng.integers(2, len(vocabulary) + 1))
-        opener = _EVAL_OPENERS[lang][int(rng.integers(len(_EVAL_OPENERS[lang])))]
-        prompt = " ".join([opener, *rng.choice(vocabulary, count, replace=False).tolist()])
+        count = int(rng.integers(1, 3)) if short else int(rng.integers(2, len(subjects) + 1))
+        frame = _EVAL_FRAMES[lang][int(rng.integers(len(_EVAL_FRAMES[lang])))]
+        first, *more = (int(w) for w in rng.choice(len(subjects), count, replace=False))
+        # Two details at most: a query that adds more reads like a list of keywords again.
+        prompt = frame.format(" ".join([subjects[first], ", ".join(details[w] for w in more[:2])]).strip())
         cases["case"].append(case)
         cases["prompt"].append(prompt)
         cases["language"].append(language)
         cases["category"].append(category)
-        cases["words"].append(len(prompt.split()))
+        cases["words"].append(sum(any(c.isalnum() for c in word) for word in prompt.split()))  # not "?"
         quality = rng.normal(0.4, 1.0) - (0.35 if short else 0.0)  # how answerable the query is
         planted = language == "fr" and category == "children's books"
         for model, shift in (("v1", 0.0), ("v2", -0.9 if planted else 0.55)):
@@ -385,7 +436,7 @@ def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
             predictions["language"].append(language)
             predictions["score"].append(round(float(chance), 4))
             predictions["label"].append(passed)
-            answered.append((case, model, lang, vocabulary, grade))
+            answered.append((case, model, lang, subjects[first], grade))
     # Drawn after every case: the tables above stay the same rows whatever these add.
     responses, sources = _answers(rng, answered)
     return {
@@ -398,16 +449,18 @@ def _evals(rng: np.random.Generator, n: int) -> dict[str, _Columns]:
     }
 
 
-#: How the evals dataset's answers read, by grade (0 to 3) and language (English, French).
+#: How the evals dataset's answers read, by grade (0 to 3) and language (English, French). ``{a}``
+#: is what the query asks for.
 _ANSWER_FORMS = {
-    0: ("I couldn't find books on *{a}*. Could you say more about what you're looking for?",
-        "Je n'ai pas trouvé de livres sur *{a}*. Pouvez-vous préciser ?"),
-    1: ("You might try **{t1}**, though it's only loosely about {a}.",
-        "Vous pourriez essayer **{t1}**, même s'il parle peu de {a}."),
-    2: ("**{t1}** is a good match for {a} and {b}.\n\n- {t2}\n- {t3}",
-        "**{t1}** correspond bien à {a} et {b}.\n\n- {t2}\n- {t3}"),
-    3: ("Three picks for {a} and {b}:\n\n1. **{t1}**, the closest match\n2. **{t2}**\n3. **{t3}**",
-        "Trois choix pour {a} et {b} :\n\n1. **{t1}**, le plus proche\n2. **{t2}**\n3. **{t3}**"),
+    0: ("I couldn't find anything like *{a}* in the catalogue. Could you tell me more about what you're "
+        "looking for?",
+        "Je ne trouve rien dans le catalogue qui ressemble à *{a}*. Pouvez-vous préciser ce que vous cherchez ?"),
+    1: ("You might try **{t1}**, though it isn't really {a}.",
+        "Vous pourriez essayer **{t1}**, même si ce n'est pas vraiment {a}."),
+    2: ("**{t1}** is a good fit if you want {a}.\n\n- {t2}\n- {t3}",
+        "**{t1}** devrait vous plaire si vous cherchez {a}.\n\n- {t2}\n- {t3}"),
+    3: ("Three picks if you want {a}:\n\n1. **{t1}**, the closest match\n2. **{t2}**\n3. **{t3}**",
+        "Trois choix si vous cherchez {a} :\n\n1. **{t1}**, le plus proche\n2. **{t2}**\n3. **{t3}**"),
 }
 _RATIONALES = {
     0: "Doesn't answer: no book is suggested.",
@@ -419,7 +472,7 @@ _SOURCE_SITES = ["catalogue.example.org", "reviews.example.com", "library.exampl
 
 
 def _answers(rng: np.random.Generator,
-             answered: list[tuple[str, str, int, list[str], int]]) -> tuple[_Columns, _Columns]:
+             answered: list[tuple[str, str, int, str, int]]) -> tuple[_Columns, _Columns]:
     """Each answer of the evals dataset, over two runs, and the links it cites (#242).
 
     ``v1``'s answers are the same on both runs; about a third of ``v2``'s change on the second.
@@ -431,14 +484,13 @@ def _answers(rng: np.random.Generator,
     def title() -> str:
         return f"{_ADJECTIVES[int(rng.integers(len(_ADJECTIVES)))]} {_NOUNS[int(rng.integers(len(_NOUNS)))]}"
 
-    for case, model, lang, vocabulary, grade in answered:
+    for case, model, lang, subject, grade in answered:
         first: tuple[str, list[tuple[str, str]]] | None = None
         for run in (1, 2):
             if first is not None and (model == "v1" or rng.random() >= 0.35):
                 text, links = first  # the same answer again
             else:
-                a, b = (vocabulary[int(i)] for i in rng.choice(len(vocabulary), 2, replace=False))
-                text = _ANSWER_FORMS[grade][lang].format(a=a, b=b, t1=title(), t2=title(), t3=title())
+                text = _ANSWER_FORMS[grade][lang].format(a=subject, t1=title(), t2=title(), t3=title())
                 cites = rng.random() < (0.85 if model == "v2" else 0.15)
                 links = []
                 for _ in range(int(rng.integers(1, 4)) if cites else 0):
