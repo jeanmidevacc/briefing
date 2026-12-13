@@ -45,6 +45,55 @@ with smtplib.SMTP("localhost") as smtp:  # or the Gmail API, SES…: sending is 
 open in a mail app before sending, and `bf.email.to_html(digest)` gives the HTML and its
 images, for delivery code of your own.
 
+## Write it in Markdown
+
+{func}`~briefing.email.from_markdown` writes a digest as {doc}`bf.from_markdown <markdown>`
+writes a report: the words in Markdown, filled from `values=`, and a `::: block <name>` slot
+for each block Python supplies.
+
+```{briefing-example}
+:title: An email digest written in Markdown
+:height: 520
+
+from pathlib import Path
+
+import briefing as bf
+import pandas as pd
+
+outline = """
+## Daily collection, {day}
+
+**{failing} sources** below target.
+
+::: block kpis
+[Calls and failures]
+:::
+
+::: block late
+[The sources below target]
+:::
+"""
+late = pd.DataFrame({"Source": ["News", "Weather"], "Runs missed": [3, 1]})
+digest = bf.email.from_markdown(
+    outline,
+    values={"day": "Oct 24", "failing": len(late)},
+    blocks={
+        "kpis": bf.Group(bf.BigNumber("Calls", 1284, prev_value=1247),
+                         bf.BigNumber("Failed", "2.1%"), columns=2),
+        "late": late,
+    },
+    link="https://example.com/report.html",
+    footer="Data team",
+)
+html, pictures = bf.email.to_html(digest)
+Path("digest.html").write_text(html, encoding="utf-8")  # as a mail app shows it
+```
+
+A slot takes only what an email shows: `Text`, `BigNumber`, `Alert`, `Group`, `Plot`, and a
+`Table` of up to 30 rows; a dataframe becomes a `Table`. Any other block is an error that names
+the slot and the blocks a digest takes: in Markdown you chose every slot, so leaving one out
+would hide a mistake. `from_report`, below, drops them with a warning instead.
+
 ## From a report (experimental)
 
 ```{admonition} Experimental

@@ -23,16 +23,16 @@ _PAGE = re.compile(r"^#[ \t]+(.*?)(?:[ \t]+\{#([A-Za-z][A-Za-z0-9_-]*)\})?[ \t]*
 _MISSING = re.compile(r"no value for \{(\w+)\}")
 
 
-def _source(markdown: str | Path) -> tuple[str, str]:
+def _source(markdown: str | Path, who: str) -> tuple[str, str]:
     """The Markdown and the name its errors use: a file's name, or ``<markdown>``."""
     if isinstance(markdown, Path) or (isinstance(markdown, str) and "\n" not in markdown
                                        and markdown.strip().endswith((".md", ".markdown"))):
         path = Path(markdown).expanduser()
         if not path.is_file():
-            raise BriefingError(f"bf.from_markdown: file not found: {path}")
+            raise BriefingError(f"{who}: file not found: {path}")
         return path.read_text(encoding="utf-8"), path.name
     if not isinstance(markdown, str):
-        raise BriefingError(f"bf.from_markdown takes a .md path or Markdown text, not {type(markdown).__name__}.")
+        raise BriefingError(f"{who} takes a .md path or Markdown text, not {type(markdown).__name__}.")
     return markdown, "<markdown>"
 
 
@@ -48,49 +48,38 @@ def _fill(text: str, first_line: int, values: Mapping[str, t.Any], where: str) -
         raise BriefingError(f"{where}:{line}: {str(exc).removeprefix('Text: ')}") from exc
 
 
-def _as_blocks(value: object, name: str) -> list[Block]:
-    items = list(value) if isinstance(value, list | tuple) else [value]
+def items(value: object) -> list[t.Any]:
+    """What a slot holds, as a list: one item, or each item of a list or tuple."""
+    return list(value) if isinstance(value, list | tuple) else [value]
+
+
+def _as_blocks(value: object, name: str, where: str) -> list[Block]:
     try:
-        return [wrap_block(t.cast(t.Any, item)) for item in items]
+        return [wrap_block(item) for item in items(value)]
     except BriefingError as exc:
-        raise BriefingError(f"bf.from_markdown: the block for the slot {name!r}: {exc}") from exc
+        raise BriefingError(f"{where}: the block for the slot {name!r}: {exc}") from exc
 
 
-def from_markdown(
-    markdown: str | Path,
-    values: Mapping[str, t.Any] | None = None,
-    blocks: Mapping[str, t.Any] | None = None,
-    pages: bool = False,
-    **options: t.Any,
-) -> Briefing:
-    """A report written in Markdown, with Python supplying its values and its blocks.
+#: Turns a slot's value into what goes in its place: ``take(value, slot name, "file:line")``.
+Take = t.Callable[[object, str, str], list[t.Any]]
+#: A page's title and name (both None when pages=False) and what it holds, in order.
+Section = tuple[str | None, str | None, list[t.Any]]
 
-    The prose is Markdown, as in :class:`~briefing.Text`, filled from ``values`` as
-    ``Text(values=)`` fills it. A slot, a ``::: block <name>`` line closed by ``:::``,
-    takes ``blocks[name]``; what the fence holds is a note for the author, not shown.
 
-    Args:
-        markdown: The path of a ``.md`` file, or the Markdown itself.
-        values: Fills ``{name}`` and ``{name:spec}`` in the prose; each value shows as written.
-        blocks: What each slot holds: a block, a list of blocks, a string (``Text``) or a
-            dataframe (``DataTable``).
-        pages: Start a ``Page`` at each ``# Heading``; ``{#name}`` or ``{#auto}`` names it.
-        **options: The report's options, as :class:`~briefing.Briefing` takes them:
-            ``export``, ``footer``, ``header``, ``tabs``.
+def read(markdown: str | Path, values: Mapping[str, t.Any] | None, blocks: Mapping[str, t.Any] | None, *,
+         who: str, take: Take | None = None, pages: bool = False) -> tuple[list[Section], str]:
+    """Markdown with slots as pieces: a filled :class:`~briefing.Text` per run of prose, and
+    what ``take`` makes of each slot, in order; with ``pages=True``, one section per ``# Heading``.
 
-    Example::
-
-        report = bf.from_markdown("report.md", values={"searches": 241},
-                                  blocks={"families": cards, "calendars": calendars})
-        bf.save(report, "report.html", name="GTA VI and the internet")
+    Returns the sections and the name errors use for the Markdown (``report.md``).
     """
-    text, where = _source(markdown)
+    text, where = _source(markdown, who)
     values = dict(values or {})
     slots = dict(blocks or {})
+    take = take or _as_blocks
     used: set[str] = set()
 
-    # (title, name, blocks) per page; one unnamed "page" when pages=False
-    sections: list[tuple[str | None, str | None, list[Block]]] = [(None, None, [])]
+    sections: list[Section] = [(None, None, [])]
     chunk: list[str] = []
     chunk_start = 1
     fence: str | None = None
@@ -130,7 +119,7 @@ def from_markdown(
             if pages and sections[-1][0] is None:
                 raise BriefingError(f"{where}:{number}: with pages=True, the report starts with a "
                                     "'# Page title' heading.")
-            sections[-1][2].extend(_as_blocks(slots[name], name))
+            sections[-1][2].extend(take(slots[name], name, f"{where}:{number}"))
             used.add(name)
             slot = (name, number)
             continue
@@ -153,8 +142,40 @@ def from_markdown(
 
     unused = sorted(set(slots) - used)
     if unused:
-        raise BriefingError(f"bf.from_markdown: blocks {unused!r} have no slot in {where}: add "
+        raise BriefingError(f"{who}: blocks {unused!r} have no slot in {where}: add "
                             f"'::: block {unused[0]}' where they go, or drop them.")
+    return sections, where
+
+
+def from_markdown(
+    markdown: str | Path,
+    values: Mapping[str, t.Any] | None = None,
+    blocks: Mapping[str, t.Any] | None = None,
+    pages: bool = False,
+    **options: t.Any,
+) -> Briefing:
+    """A report written in Markdown, with Python supplying its values and its blocks.
+
+    The prose is Markdown, as in :class:`~briefing.Text`, filled from ``values`` as
+    ``Text(values=)`` fills it. A slot, a ``::: block <name>`` line closed by ``:::``,
+    takes ``blocks[name]``; what the fence holds is a note for the author, not shown.
+
+    Args:
+        markdown: The path of a ``.md`` file, or the Markdown itself.
+        values: Fills ``{name}`` and ``{name:spec}`` in the prose; each value shows as written.
+        blocks: What each slot holds: a block, a list of blocks, a string (``Text``) or a
+            dataframe (``DataTable``).
+        pages: Start a ``Page`` at each ``# Heading``; ``{#name}`` or ``{#auto}`` names it.
+        **options: The report's options, as :class:`~briefing.Briefing` takes them:
+            ``export``, ``footer``, ``header``, ``tabs``.
+
+    Example::
+
+        report = bf.from_markdown("report.md", values={"searches": 241},
+                                  blocks={"families": cards, "calendars": calendars})
+        bf.save(report, "report.html", name="GTA VI and the internet")
+    """
+    sections, where = read(markdown, values, blocks, who="bf.from_markdown", pages=pages)
     if pages:
         built = [Page(*content, title=title, name=name) for title, name, content in sections[1:]]
         if not built:
@@ -166,4 +187,4 @@ def from_markdown(
     return Briefing(*content, **options)
 
 
-__all__ = ["from_markdown"]
+__all__ = ["from_markdown", "items", "read"]

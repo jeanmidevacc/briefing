@@ -482,6 +482,11 @@ place of `"blocks"`; each slide is an object with its own `"blocks"`, written as
   then `bf.deck.save(deck, "deck.html")`). `python -m briefing pdf deck.html` prints one slide
   per page. `bf.to_spec(deck)` writes a deck's JSON.
 - Slides are 1280 x 720: keep a slide to a few blocks and under about 120 words of text.
+- In Python, a deck can be written in Markdown: `bf.deck.from_markdown(md, values, blocks)` makes a
+  `# Heading` a Section slide, a `## Heading` a slide (`{#name}` names it), a `---` line a slide that
+  keeps the title, and fills each `::: block <name>` slot from `blocks`; a slot may hold a whole slide.
+  `bf.email.from_markdown` writes an email digest the same way, its slots holding only Text,
+  BigNumber, Alert, Group, Plot and a Table of up to 30 rows.
 - Experimental: `python -m briefing render report.json --deck deck.html` also writes a first draft of
   a deck from a report (`bf.deck.from_report` in Python; `bf.email.from_report` drafts an email digest).
 
