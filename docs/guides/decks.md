@@ -57,6 +57,9 @@ optional `title` (inline Markdown, as in captions). Strings become `Text` and da
 - **A title slide** holds only a `Banner`: the banner fills the slide.
 - **The footer** (`Deck(footer=...)`) goes on every slide, before "Made with briefing" and
   the slide's number.
+- **A source line** starts the footer with "Source: …": `Slide(..., source="Sales sample,
+  2025")` for one slide, `Deck(..., source=...)` for every slide that holds blocks. Data
+  audiences expect one on every chart. It takes inline Markdown, so it can be a link.
 
 ## Special slides
 

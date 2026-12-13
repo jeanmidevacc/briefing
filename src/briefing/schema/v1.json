@@ -4459,6 +4459,21 @@
           ],
           "default": null
         },
+        "source": {
+          "description": "The default source line of the slides that hold blocks (`Slide(source=...)` sets one slide's): `\"Source: …\"` at the start of their footer. Covers, section slides and the other special slides go without.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
         "slides": {
           "description": "The deck's slides, in order.",
           "type": "array",
@@ -4529,6 +4544,21 @@
                 }
               ],
               "default": "center"
+            },
+            "source": {
+              "description": "Where the slide's data comes from, at the start of its footer: `\"Source: …\"`. Inline Markdown, so it may be a link. Deck's `source` is the default.",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                }
+              ],
+              "default": null
             },
             "blocks": {
               "description": "The slide's blocks, top to bottom.",

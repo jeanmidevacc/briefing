@@ -147,10 +147,19 @@ def _special(slide: Slide, slides: Sequence[Slide] = ()) -> tuple[str, str] | No
     return None
 
 
+def source_of(slide: Slide, default: str | None) -> str | None:
+    """The source line *slide* shows: its own, or the deck's *default* when it holds blocks (a
+    title slide of only a Banner, a section slide and the special slides go without)."""
+    if slide.source is not None:
+        return slide.source
+    plain = type(slide) is Slide and slide.blocks and " bf-slide--banner" not in _kind(slide)
+    return default if plain else None
+
+
 def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int | None = None,
-               footer: str = "", slides: Sequence[Slide] = ()) -> str:
+               footer: str = "", slides: Sequence[Slide] = (), source: str | None = None) -> str:
     """A slide: its title, its blocks top to bottom, and with *number* its footer line and number.
-    *slides* are the deck's, which an agenda lists."""
+    *slides* are the deck's, which an agenda lists; *source* is the deck's default source line."""
     special = _special(slide, slides)
     if special is not None:
         kind, inner = special
@@ -163,7 +172,9 @@ def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int
     foot = ""
     attrs = ""
     if number is not None and total is not None:
-        foot = (f'<footer class="bf-slide__footer"><span class="bf-slide__made">{footer}</span>'
+        line = source_of(slide, source)
+        cited = f'<span class="bf-slide__source">Source: {inline_markdown(line)}</span> · ' if line else ""
+        foot = (f'<footer class="bf-slide__footer"><span class="bf-slide__made">{cited}{footer}</span>'
                 f'<span class="bf-slide__number">{number} / {total}</span></footer>')
         label = f"Slide {number} of {total}" + (f": {inline_plain(slide.title)}" if slide.title else "")
         attrs = f' data-bf-slide="{number}" aria-label="{_html.escape(label)}"'
@@ -191,7 +202,7 @@ def check_deck(deck: object) -> Deck:
     if not isinstance(deck, Deck):
         hint = " For a report, use bf.save or bf.stringify." if isinstance(deck, Briefing) else ""
         raise BriefingError(f"bf.deck saves a bf.deck.Deck, not {type(deck).__name__}.{hint}")
-    return Deck(*deck.slides, footer=deck.footer)
+    return Deck(*deck.slides, footer=deck.footer, source=deck.source)
 
 
 def render_slides(deck: Deck, idgen: IdGen) -> str:
@@ -199,7 +210,8 @@ def render_slides(deck: Deck, idgen: IdGen) -> str:
     claim_slide_links(deck.slides, idgen)
     footer = footer_text(deck.footer)
     total = len(deck.slides)
-    html = "\n".join(_with_link(slide_html(slide, idgen, i, total, footer, deck.slides), idgen.link(slide))
+    html = "\n".join(_with_link(slide_html(slide, idgen, i, total, footer, deck.slides, deck.source),
+                                 idgen.link(slide))
                      for i, slide in enumerate(deck.slides, start=1))
     idgen.check_links()
     return html
