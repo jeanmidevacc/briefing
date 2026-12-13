@@ -9,6 +9,11 @@ python -m briefing render q4.md     # writes q4.html
 python -m briefing pdf q4.html      # prints it, as for any deck
 ```
 
+`pip install briefing` is enough for a file without charts. A file with charts needs
+`pip install "briefing[charts]"`, which adds Plotly to draw them; without it, `validate` and
+`render` stop at the first chart with that install line (code `missing-library`), before
+anything is drawn.
+
 From Python, {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` reads the same
 file, a path or its text, and gives the same HTML:
 

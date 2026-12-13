@@ -5,6 +5,7 @@
 ```bash
 pip install briefing            # every block, HTML reports and fragments, tables
 pip install "briefing[altair]"  # for Altair charts: the Vega runtime they embed
+pip install "briefing[charts]"  # charts written in a Markdown file: Plotly and Matplotlib
 pip install "briefing[image]"   # save_image and save_pdf (then, once: playwright install chromium)
 ```
 
@@ -16,6 +17,7 @@ converted for you.
 | Extra | Adds |
 | --- | --- |
 | `briefing[altair]` | vl-convert-python, which embeds the Vega runtime so Altair charts work offline |
+| `briefing[charts]` | Plotly and Matplotlib, which draw the charts of a {doc}`Markdown file <guides/markdown-deck>`: Plotly in decks and reports, Matplotlib in emails |
 | `briefing[image]` | Playwright, for {doc}`save_image and save_pdf <guides/export>` |
 | `briefing[lab]` | nothing today: the {doc}`briefing.lab <guides/lab>` blocks come with briefing |
 

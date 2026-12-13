@@ -74,6 +74,9 @@ Changelog = "https://github.com/jeanmidevacc/briefing/blob/main/CHANGELOG.md"
 # the library you already have, and checks that library's version (#40). Only Altair needs more:
 # vl-convert-python supplies the Vega runtime that briefing embeds, so charts work offline.
 altair = ["altair>=5.0", "vl-convert-python>=1.0"]
+# pip install "briefing[charts]" — charts written in a Markdown file (#312, #317): Plotly draws them
+#   in decks and reports, Matplotlib the PNG an email needs. The core imports neither.
+charts = ["plotly>=5.0", "matplotlib>=3.7"]
 # pip install briefing[lab] — briefing.lab (DataProfile, DataDive, CalendarHeatmap) needs nothing
 #   beyond the core today; the extra stays so existing installs work and lab can grow here.
 lab = []
