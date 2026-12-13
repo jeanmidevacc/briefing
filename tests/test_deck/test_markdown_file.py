@@ -12,7 +12,7 @@ from briefing._cli import main
 from tests.banner_images import RED_SVG
 from tests.html_helpers import parse
 
-#: #312's example, but its chart and takeaway (#314, #315).
+#: #312's example, whole: its chart (#315) and takeaway (#314) included.
 EXAMPLE = """---
 title: Q4 review
 subtitle: Revenue and what's next
@@ -29,6 +29,21 @@ source: Sales sample, 2025
 Revenue   | $6,600 | -11.4%
 Orders    | 130    | -10.3%
 Customers | 95     | -13.6%
+:::
+
+## November was the year's best month
+
+```chart bar
+month, revenue
+Oct, 5020
+Nov, 7380
+Dec, 6600
+highlight: Nov
+```
+
+::: takeaway
+- Every region fell in December
+- January usually recovers
 :::
 
 ## South fell more than any other region
@@ -75,7 +90,9 @@ def test_the_example_renders_from_the_command_line_as_from_python(tmp_path: Path
     assert html == bf.deck.to_html(bf.deck.from_markdown(path))  # no Python written, the same deck
     assert "<title>Q4 review</title>" in html
     deck = bf.deck.from_markdown(path)
-    assert _kinds(deck) == ["Cover", "Section", "Slide", "Slide", "KeyMessage", "Closing"]
+    assert _kinds(deck) == ["Cover", "Section", "Slide", "Slide", "Slide", "KeyMessage", "Closing"]
+    [row] = deck.slides[3].blocks
+    assert isinstance(row, bf.Group) and isinstance(row.blocks[0], bf.Plot) and row.widths == [2, 1]
     assert (deck.footer, deck.source, deck.title) == ("Sales analytics · Internal", "Sales sample, 2025", "Q4 review")
 
 

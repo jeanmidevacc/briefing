@@ -155,7 +155,14 @@ class Picture:
     caption: str | None
 
 
-Node = Heading | Break | Prose | PipeTable | SourceLine | Directive | Picture
+@dataclass
+class Chart:
+    line: int
+    kind: str
+    body: list[tuple[int, str]]
+
+
+Node = Heading | Break | Prose | PipeTable | SourceLine | Directive | Picture | Chart
 
 _FENCE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
 _HEADING = re.compile(r"^[ ]{0,3}(#{1,2})[ \t]+(.*?)(?:[ \t]+\{#([A-Za-z][\w-]*)\})?[ \t#]*$")
@@ -233,6 +240,7 @@ def parse(lines: list[str], first: int, where: str) -> list[Node]:
     prose: list[tuple[int, str]] = []
     fence: str | None = None
     directive: Directive | None = None
+    chart: Chart | None = None
     depth = 0
 
     def flush() -> None:
@@ -255,13 +263,25 @@ def parse(lines: list[str], first: int, where: str) -> list[Node]:
             directive.body.append((number, line))
             continue
         if fence is not None:  # inside a code block: as written
+            closing = line.strip().startswith(fence) and not line.strip().strip(fence[0])
+            if chart is not None:
+                if closing:
+                    nodes.append(chart)
+                    chart, fence = None, None
+                else:
+                    chart.body.append((number, line))
+                continue
             prose.append((number, line))
-            if line.strip().startswith(fence):
+            if closing:
                 fence = None
             continue
         if (opened := _FENCE.match(line)) is not None:
             fence = opened.group(1)
-            prose.append((number, line))
+            if (found := _CHART_FENCE.match(line)) is not None:
+                flush()
+                chart = Chart(number, found.group(2), [])
+            else:
+                prose.append((number, line))
             continue
         if (found := _OPEN.match(line)) is not None:
             flush()
@@ -281,6 +301,9 @@ def parse(lines: list[str], first: int, where: str) -> list[Node]:
             nodes.append(Break(number))
             continue
         prose.append((number, line))
+    if chart is not None:
+        raise MarkdownError(where, chart.line, "invalid-markdown", "this chart isn't closed.",
+                            f"End it with a {fence} line.")
     if directive is not None:
         what = f"the slot {directive.args.strip()!r}" if directive.name == "block" else f"'::: {directive.name}'"
         raise MarkdownError(where, directive.line, "invalid-markdown", f"{what} isn't closed.",
@@ -294,13 +317,16 @@ def parse(lines: list[str], first: int, where: str) -> list[Node]:
 
 @dataclass
 class Context:
-    """What a directive's handler can use: values, the Python blocks and the file's folder."""
+    """What a directive's handler can use: values, the Python blocks, the file's folder, the
+    tables a chart's ``data:`` may name, and the theme charts are drawn in."""
 
     where: str
     values: Mapping[str, t.Any]
     blocks: Mapping[str, t.Any]
     folder: Path
     used: set[str] = field(default_factory=set)
+    data: Mapping[str, t.Any] = field(default_factory=dict)
+    formatting: t.Any = None
 
     def fill(self, text: str, line: int) -> str:
         try:
@@ -657,7 +683,14 @@ def _picture(node: Picture, context: Context) -> Block:
         raise context.error(node.line, str(exc), code="invalid-value") from exc
 
 
-def node_blocks(node: Prose | PipeTable | Picture | Directive, context: Context) -> list[t.Any]:
+def chart_block(node: Chart, context: Context) -> Block:
+    """A chart fence as a ``Plot`` (``_mdchart``)."""
+    from briefing._mdchart import chart
+
+    return chart(node, context)
+
+
+def node_blocks(node: Prose | PipeTable | Picture | Chart | Directive, context: Context) -> list[t.Any]:
     """The blocks (and whole slides, or a takeaway) a node of a slide's body makes."""
     from briefing.blocks.text import Text
 
@@ -667,6 +700,8 @@ def node_blocks(node: Prose | PipeTable | Picture | Directive, context: Context)
         return [_table(node, context)]
     if isinstance(node, Picture):
         return [_picture(node, context)]
+    if isinstance(node, Chart):
+        return [chart_block(node, context)]
     entry = DIRECTIVES.get(node.name)
     if entry is None:
         raise MarkdownError(context.where, node.line, "unknown-directive",
@@ -895,7 +930,6 @@ class _DeckBuilder:
 
     def deck(self, footer: str | None, source: str | None) -> Deck:
         from briefing.deck._blocks import Deck
-        from briefing.renderers.formatting import Formatting
 
         front = self.document.front
         unused = sorted(set(self.context.blocks) - self.context.used)
@@ -905,18 +939,26 @@ class _DeckBuilder:
         if not self.slides:
             raise MarkdownError(self.where, 1, "invalid-markdown", "the deck is empty.",
                                 "Start a slide with a '## Title' line.")
-        formatting = None
-        if front.get("accent"):
-            try:
-                formatting = Formatting.from_accent(t.cast(str, front.get("accent")))
-            except BriefingError as exc:
-                raise MarkdownError(self.where, self.at("accent"), "invalid-value", str(exc)) from exc
+        formatting = self.context.formatting
         try:
             return Deck(*self.slides, footer=footer if footer is not None else front.get("footer"),
                         source=source if source is not None else front.get("source"),
                         title=front.get("title"), formatting=formatting)
         except BriefingError as exc:
             raise MarkdownError(self.where, 1, "invalid-value", str(exc)) from exc
+
+
+def front_formatting(document: Document) -> t.Any:
+    """The theme the front matter's ``accent:`` makes, or ``None`` for briefing's own."""
+    from briefing.renderers.formatting import Formatting
+
+    accent = document.front.get("accent")
+    if not accent:
+        return None
+    try:
+        return Formatting.from_accent(accent)
+    except BriefingError as exc:
+        raise MarkdownError(document.where, document.front.lines.get("accent", 1), "invalid-value", str(exc)) from exc
 
 
 def build_deck(
@@ -926,11 +968,14 @@ def build_deck(
     footer: str | None = None,
     source: str | None = None,
     record: bool = False,
+    data: Mapping[str, t.Any] | None = None,
 ) -> Built:
     """The deck *document* describes, and the line each of its slides starts on; with *record*,
-    the warnings its blocks give are kept with their line instead of shown."""
+    the warnings its blocks give are kept with their line instead of shown. *data* holds the
+    tables a chart's ``data:`` may name."""
     check_chart_library(document, "deck")
-    context = Context(document.where, dict(values or {}), dict(blocks or {}), document.folder)
+    context = Context(document.where, dict(values or {}), dict(blocks or {}), document.folder,
+                      data=dict(data or {}), formatting=front_formatting(document))
     builder = _DeckBuilder(document, context)
     caught: list[tuple[int, str]] = []
 
@@ -964,7 +1009,7 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
 
     try:
         document = read(markdown, DECK_KEYS, who="validate")
-        built = build_deck(document, record=True)
+        built = build_deck(document, record=True, data=data)
     except MarkdownError as exc:
         return [Diagnostic("error", exc.code, f"{exc.where}:{exc.line}", exc.detail, exc.hint)]
     except BriefingError as exc:  # the file itself can't be read

@@ -206,6 +206,7 @@ def from_markdown(
     *,
     footer: str | None = None,
     source: str | None = None,
+    data: Mapping[str, t.Any] | None = None,
 ) -> Deck:
     """A deck written in one Markdown file, with no Python needed (#313), or with Python
     supplying values and blocks.
@@ -222,8 +223,13 @@ def from_markdown(
     - prose is Markdown, a pipe table a ``Table`` that keeps its ``---:`` alignment, and a
       ``Source: ...`` line the slide's source;
     - ``::: kpis``, ``::: number``, ``::: message``, ``::: agenda`` and ``::: closing``
-      make numbers and special slides, and ``::: block <name>`` takes ``blocks[name]``: a
-      block, a list of them, or a whole slide (a ``Banner`` first is the title slide).
+      make numbers and special slides; ``::: takeaway``, ``::: columns``, ``::: compare``,
+      ``::: steps``, ``::: timeline`` and a picture alone on its line make layouts;
+    - a code fence whose first line names a chart (``chart bar``, ``line``, ``area`` or
+      ``scatter``) and holds CSV rows, or ``data: sales.csv``, is a Plotly chart in the
+      deck's theme, which needs ``pip install "briefing[charts]"``;
+    - ``::: block <name>`` takes ``blocks[name]``: a block, a list of them, or a whole
+      slide (a ``Banner`` first is the title slide).
 
     Args:
         markdown: The path of a ``.md`` file, or the Markdown itself.
@@ -234,6 +240,8 @@ def from_markdown(
             matter's ``footer:`` by default.
         source: Where the data comes from, cited at the foot of each slide that holds
             blocks; the front matter's ``source:`` by default.
+        data: The tables a chart's ``data: <name>`` names, as ``{name: dataframe}``; a name
+            not given here is read as a file next to the Markdown file.
 
     Returns:
         The deck, its ``title`` and ``formatting`` taken from the front matter.
@@ -252,7 +260,7 @@ def from_markdown(
     from briefing._mdfile import read as read_file
 
     document = read_file(markdown, DECK_KEYS, who="bf.deck.from_markdown")
-    return build_deck(document, values, blocks, footer=footer, source=source).deck
+    return build_deck(document, values, blocks, footer=footer, source=source, data=data).deck
 
 
 __all__ = ["from_markdown", "from_report"]

@@ -30,6 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two cards from `### Heading` parts, `::: steps` a process (the current step ends with ` *`),
   `::: timeline` milestones from `when: what` lines (`now: Oct` places the marker), and
   `![alt](picture.png "caption")` alone on its line an image. Each error names its line.
+- Charts in a Markdown deck (#315): a ```` ```chart bar|line|area|scatter ```` fence of CSV rows, or
+  `data: sales.csv` (a file next to the Markdown file, or `render --data sales=file.csv`), is a
+  Plotly chart in the deck's theme at the slide's font sizes. `x:` and `y:` choose the columns,
+  and `highlight: Nov` draws a value (or a series) in the accent colour and the rest in a tint.
+  Numbers may be written `5,020`, `"$2,430"` or `12%`, and the axis keeps the `$` or `%`. A
+  wrong row, a column of text or a missing file is an error at its line. `bf.deck.from_markdown`
+  takes `data=`.
 
 ## [0.16.2] - 2026-12-13
 

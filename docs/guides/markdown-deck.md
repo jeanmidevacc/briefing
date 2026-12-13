@@ -17,7 +17,7 @@ anything is drawn.
 From Python, {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` reads the same
 file, a path or its text, and gives the same HTML:
 
-```{briefing-example}
+````{briefing-example}
 :title: A deck in one Markdown file
 :height: 420
 
@@ -41,6 +41,21 @@ Orders    | 130    | -10.3%
 Customers | 95     | -13.6%
 :::
 
+## November was the year's best month
+
+```chart bar
+month, revenue
+Oct, 5020
+Nov, 7380
+Dec, 6600
+highlight: Nov
+```
+
+::: takeaway
+- Every region fell in December
+- January usually recovers
+:::
+
 ## South fell more than any other region
 
 | Region | November | December |
@@ -62,7 +77,7 @@ team@example.com
 """
 deck = bf.deck.from_markdown(q4)  # or bf.deck.from_markdown("q4.md")
 bf.deck.save(deck, "q4.html")
-```
+````
 
 ## The front matter
 
@@ -100,6 +115,7 @@ Headings and `---` lines inside a code fence stay code.
 | --- | --- |
 | Text, lists, quotes | {class}`~briefing.Text`, Markdown as everywhere |
 | A pipe table | A {class}`~briefing.Table` that keeps the `:--`, `:-:` and `--:` alignment; numbers line up on the right |
+| ```` ```chart bar ```` and its rows (see {ref}`charts <md-charts>`) | A {class}`~briefing.Plot`, drawn with Plotly in the deck's theme |
 | `::: kpis`, one `label \| value \| change` line per number | A row of {class}`~briefing.BigNumber`s |
 | `::: number`: a label, `value \| change`, then a line of context | One {class}`~briefing.BigNumber`, extra large |
 | `::: message`: a sentence, then an optional line | A {class}`~briefing.deck.KeyMessage` slide |
@@ -125,6 +141,43 @@ Conversion
 Treatment against control, 4 weeks.
 :::
 ```
+
+(md-charts)=
+## Charts
+
+A ```` ```chart <kind> ```` fence holds CSV rows, the first being the header, then optional
+`key: value` lines. Numbers may be written as people write them, `5,020`, `"$2,430"` or `12%`
+(quote a cell that holds a comma); a column whose cells share a `$` or a `%` keeps it on its
+axis.
+
+````markdown
+```chart line
+month, revenue, orders
+Oct, 5020, 120
+Nov, 7380, 160
+Dec, 6600, 130
+y: revenue
+highlight: Nov
+```
+````
+
+| Kind | Draws |
+| --- | --- |
+| `bar` | Bars, one per row, grouped when there are several y columns |
+| `line` | A line per y column |
+| `area` | A filled line per y column, stacked when there are several |
+| `scatter` | A dot per row, x and y both numbers |
+
+| Line | What it does |
+| --- | --- |
+| `x:` | The column along the bottom: the first by default |
+| `y:` | The columns to draw, split by commas: all but x by default |
+| `highlight:` | The values of x (or the y columns) to draw in the accent colour, the rest in a light tint: highlight the key value, grey out the rest |
+| `data:` | Instead of rows: a CSV or Parquet file next to the Markdown file, or a table passed as `python -m briefing render q4.md --data sales=sales.csv` (or `bf.deck.from_markdown(path, data={"sales": df})`) |
+
+The chart takes the deck's theme (`accent:` in the front matter) and, on a slide, the slide's
+font sizes. Plotly draws it: `pip install "briefing[charts]"`. A row with the wrong number of
+values, a `y:` column of text, or a `data:` file that isn't there is an error at its line.
 
 ## Layouts
 

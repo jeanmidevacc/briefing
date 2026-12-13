@@ -282,7 +282,7 @@ def _render(args: argparse.Namespace) -> int:
         if args.deck is not None:
             raise BriefingError("--deck drafts a deck from a report, and this Markdown file is already a deck: "
                                 "leave it out.")
-        slides = deck.from_markdown(Path(args.spec))
+        slides = deck.from_markdown(Path(args.spec), data=_data(args.data))
         deck.save(slides, output, name=args.name, max_size=args.max_size)
         print(output)
         return 0
