@@ -28,6 +28,10 @@ def _change(block: bf.BigNumber) -> tuple[str, list[str], str | None]:
     ({"value": 41.5, "prev_value": 40.0, "change_as": "points"}, "▲ +1.5 pt", ["up", "good"]),
     ({"value": 5, "prev_value": 0}, "▲ +5", ["up", "good"]),  # a percent change from zero: the difference
     ({"value": 5, "prev_value": 5}, "0.0%", ["neutral"]),
+    # #291: a change too small to show at its precision is no change, whichever way it went.
+    ({"value": 0.04991, "prev_value": 0.04984, "change_as": "points", "format": "{:.1%}"}, "0.0 pt", ["neutral"]),
+    ({"value": 100.02, "prev_value": 100}, "0.0%", ["neutral"]),
+    ({"value": 99.6, "prev_value": 100, "change_as": "absolute", "format": "${:,.0f}"}, "$0", ["neutral"]),
 ])
 def test_the_change_is_computed(kwargs: dict[str, t.Any], text: str, marks: list[str]) -> None:
     shown, found, _ = _change(bf.BigNumber("Metric", **kwargs))
