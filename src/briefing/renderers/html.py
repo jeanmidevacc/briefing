@@ -373,6 +373,8 @@ def _computed_change(block: BigNumber) -> tuple[str, bool | None, bool | None]:
         text = f"{sign}{abs(delta) / abs(prev) * 100:.1f}%"
     else:  # absolute, or a percent change from zero
         text = f"{sign}{_shown(block, abs(raw))}"
+    if up is not None and not any(c in "123456789" for c in text):
+        text, up = text[1:], None  # too small to show at this precision ("+0.0 pt"): no change (#291)
     good = None if up is None else up == block.higher_is_better
     return text, up, good
 

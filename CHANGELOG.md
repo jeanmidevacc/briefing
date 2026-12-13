@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `bf.BigNumber` with `prev_value`: a change too small to show at its precision reads as no change,
+  in grey and without an arrow (`0.0 pt`), as two equal values do (#291). It used to show `▲ +0.0 pt`
+  in red, saying a number went up when both read `5.0%`.
 - `bf.run(... --diff)` no longer fails with a traceback when the saved JSON can't hold the whole
   report (a pandas `Styler`, a Matplotlib figure): it says which blocks are missing and how to
   keep them (#278). `--spec`'s warning names a `Styler` among the blocks JSON can't hold.
