@@ -34,7 +34,7 @@ from briefing.renderers.html import (
 )
 from briefing.renderers.inline import inline_markdown, inline_plain
 from briefing.renderers.links import claim_slide_links
-from briefing.renderers.plot import get_runtime_scripts, runtime_script, runtime_sources, scan_for_plots
+from briefing.renderers.plot import get_runtime_scripts, on_slide, runtime_script, runtime_sources, scan_for_plots
 from briefing.renderers.registry import IdGen, iter_blocks, renderer_for
 from briefing.renderers.size import Part, block_parts, runtime_label
 
@@ -167,7 +167,8 @@ def slide_html(slide: Slide, idgen: IdGen, number: int | None = None, total: int
     else:
         kind = _kind(slide)
         title = f'<h2 class="bf-slide__title">{inline_markdown(slide.title)}</h2>' if slide.title else ""
-        body = "\n".join(render_block(child, idgen) for child in slide.blocks)
+        with on_slide():  # charts at slide sizes (#308)
+            body = "\n".join(render_block(child, idgen) for child in slide.blocks)
         body = f'<div class="bf-slide__body"><div class="bf-slide__content">{body}</div></div>' if body else ""
         inner = title + body
     foot = ""

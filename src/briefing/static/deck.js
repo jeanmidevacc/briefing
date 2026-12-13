@@ -56,6 +56,41 @@
     return valueSizes(content, win).some(function (size, i) { return size < sizes[i] - 0.5; });
   }
 
+  // Text beside a chart in a Group grows as short text does (#308): the Group's other cells,
+  // with zoom, so each wraps again in its own column while the chart keeps its own.
+  function besideChart(chart, content) {
+    var group = chart.closest('.bf-group');
+    if (!group || !content.contains(group)) return [];
+    return Array.prototype.filter.call(group.children, function (cell) {
+      return !cell.contains(chart) && !cell.querySelector('.js-plotly-plot') && cell.offsetHeight > 0;
+    });
+  }
+
+  function setZoom(cell, k) {
+    if (k === 1) {
+      cell.style.removeProperty('zoom');
+      cell.removeAttribute('data-bf-zoom');
+    } else {
+      cell.style.zoom = String(k);
+      cell.setAttribute('data-bf-zoom', String(k));
+    }
+  }
+
+  // Grow *cells* together, up to MAX_GROW, until the tallest fills about FILL of the room,
+  // stepping back while the content no longer fits or a value shrank.
+  function growBeside(cells, content, room, win) {
+    var tallest = Math.max.apply(null, cells.map(function (cell) { return cell.offsetHeight; }));
+    var k = Math.min(MAX_GROW, FILL * room / tallest);
+    if (k <= 1) return;
+    var sizes = valueSizes(content, win);
+    var setAll = function (z) { cells.forEach(function (cell) { setZoom(cell, z); }); };
+    setAll(k);
+    while (k > 1 && (content.offsetHeight > room + 1 || squeezed(content, sizes, win))) {
+      k = Math.max(1, Math.round((k - 0.05) * 100) / 100);
+      setAll(k);
+    }
+  }
+
   // Fit a slide's content to its body (the slide keeps its 1280 x 720 layout, whatever the
   // window's size, so this is measured once per change of content): short content grows and
   // sits in the middle, a chart alone takes the room left, and what's too tall shrinks.
@@ -67,6 +102,7 @@
     var room = body.clientHeight;
     var k = 1;
     setFit(content, 1);
+    Array.prototype.forEach.call(content.querySelectorAll('[data-bf-zoom]'), function (cell) { setZoom(cell, 1); });
     content.style.minHeight = '0';  // measure what the blocks need, not the room they fill
     slide.classList.remove('bf-slide--overflow');
     var top = slide.classList.contains('bf-slide--top');
@@ -84,7 +120,22 @@
         if (k === MIN_FIT) break;
       }
     } else if (chart && !top) {
-      // A chart alone takes the room left, its caption still under it.
+      // A chart alone takes the room left, its caption still under it; text beside it in a
+      // Group grows first, measured with the chart at its own height.
+      var beside = besideChart(chart, content);
+      if (beside.length) {
+        var box = chart.parentElement, shown = box.style.height;
+        box.style.height = base + 'px';
+        growBeside(beside, content, room, win);
+        // The chart also takes what its row leaves under it, beside taller text.
+        // Rects, which count each cell's zoom, in layout pixels: the slide's scale divided out.
+        var cell = chart.closest('.bf-group > *');
+        var own = cell.getBoundingClientRect().height;
+        var tallest = Math.max.apply(null, beside.map(function (c) { return c.getBoundingClientRect().height; }));
+        var under = own > 0 ? Math.max(0, tallest - own) * cell.offsetHeight / own : 0;
+        natural = content.offsetHeight - under;
+        box.style.height = shown;
+      }
       setPlotHeight(chart, Math.max(base, Math.floor(base + room - natural - 8)), win);
     } else if (!plots.length && !top && !slide.classList.contains('bf-slide--banner')) {
       // Short: grow, up to MAX_GROW, to fill about FILL of the room. Growing narrows the
