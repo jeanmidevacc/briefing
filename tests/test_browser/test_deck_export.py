@@ -20,7 +20,9 @@ def _deck() -> bf.deck.Deck:
     return bf.deck.Deck(
         bf.deck.Slide(title="Q3 review"),
         bf.deck.Slide(bf.Text("Revenue grew."), title="Summary", name="summary"),
-        bf.deck.Slide(bf.Select(bf.Text("alpha panel", label="A"), bf.Text("bravo panel", label="B")), title="Detail"),
+        # At its size: the test PDF reader can't read text drawn scaled, as a slide that grows is (#273).
+        bf.deck.Slide(bf.Select(bf.Text("alpha panel", label="A"), bf.Text("bravo panel", label="B")), title="Detail",
+                      align="top"),
         bf.deck.Slide(bf.DataTable(pd.DataFrame({"row": [f"r{i}" for i in range(30)]})), title="Rows"),
         footer="Team",
     )

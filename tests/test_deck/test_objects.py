@@ -50,6 +50,13 @@ def test_a_title_must_be_text() -> None:
         bf.deck.Slide("a", title=t.cast(t.Any, 3))
 
 
+def test_align_is_center_or_top() -> None:
+    assert bf.deck.Slide("a").align == "center"
+    assert repr(bf.deck.Slide("a", align="top")) == "Slide(1 block(s), align='top')"
+    with pytest.raises(bf.BriefingError, match="Slide 'align' must be \"center\" or \"top\", not 'bottom'"):
+        bf.deck.Slide("a", align="bottom")
+
+
 def test_a_slide_name_follows_the_block_name_rules() -> None:
     with pytest.raises(bf.BriefingError, match="Invalid block name"):
         bf.deck.Slide("a", name="2nd slide")

@@ -19,7 +19,7 @@ regions = pd.DataFrame({"region": ["North", "South", "East", "West"], "revenue":
 theme = bf.Formatting.from_accent("#0f766e")
 chart = px.line(revenue, x="month", y="revenue", markers=True, labels={"revenue": "Revenue ($M)", "month": ""},
                 template=theme.plotly_template())
-chart.update_layout(height=430, margin=dict(l=10, r=10, t=10, b=10))
+chart.update_layout(margin=dict(l=10, r=10, t=10, b=10))  # the chart fills its slide
 
 deck = bf.deck.Deck(
     bf.deck.Slide(title="Q3 review: sales and operations"),
@@ -52,7 +52,7 @@ optional `title` (inline Markdown, as in captions). Strings become `Text` and da
 `DataTable`, as in a report.
 
 - **Layout** uses the blocks that already do it: `Group` for columns, `Select` for tabs,
-  `Card` for framed boxes. Slides add no layout options of their own.
+  `Card` for framed boxes. A slide's one layout option is `align` (see below).
 - **A section slide** has a title and no blocks: the title shows large, alone.
 - **A title slide** holds only a `Banner`: the banner fills the slide.
 - **The footer** (`Deck(footer=...)`) goes on every slide, before "Made with briefing" and
@@ -64,15 +64,25 @@ Every slide is drawn at 1280 × 720 pixels (16:9) and scaled to the window, so a
 gets the same space on a laptop and on a projector. Text is larger than in a report, to
 read from the back of a room.
 
-Python can't measure rendered text, so the deck fits what it holds in the browser:
+Python can't measure rendered text, so the deck fits what each slide holds in the
+browser, so that the content fills the room under the title:
 
-1. Content too tall for its slide shrinks, keeping the slide's width, down to 70%.
-2. Below that, the slide scrolls and shows a "Doesn't fit" mark, so nothing is cut
+1. **Short content grows,** up to 1.5 times its size, until it fills about 85% of the room,
+   and the room left is split above and below it. A row of `BigNumber`s grows no further
+   than lets every value keep its size on one line.
+2. **A chart alone on a slide takes the room left** (a Plotly chart: other charts grow
+   with the text), its caption still under it. A `Card` beside it in a `Group` is as tall
+   as the chart.
+3. **Content too tall for its slide shrinks,** keeping the slide's width, down to 70%.
+4. Below that, the slide scrolls and shows a "Doesn't fit" mark, so nothing is cut
    without anyone noticing. Split the slide in two.
 
+`Slide(..., align="top")` keeps a slide's content at its size and at the top, for a slide
+meant to be read from the top down, such as a long list or a table to scan. Printing, the
+PDF and the images show each slide as the browser fits it.
+
 In Python, a slide with more than about 120 words of text warns, naming the slide. A
-`DataTable` on a slide shows 10 rows a page. A Plotly chart takes its figure's height:
-about 430 pixels fills a slide under a title.
+`DataTable` on a slide shows 10 rows a page.
 
 ## Moving around
 

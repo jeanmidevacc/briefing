@@ -5,6 +5,9 @@
 
   // What doesn't fit a slide shrinks, down to this; below it, the slide scrolls and says so.
   var MIN_FIT = 0.7;
+  // Short content grows (#273), up to MAX_GROW, until it fills about FILL of the room.
+  var MAX_GROW = 1.5;
+  var FILL = 0.85;
 
   // Charts drawn at one width need a redraw at another (Plotly); Vega follows window resizes.
   function resizePlots(el, win) {
@@ -15,8 +18,47 @@
     if (el.querySelector('.bf-altair')) win.dispatchEvent(new Event('resize'));
   }
 
-  // Shrink a slide's content until it fits its body (the slide keeps its 1280 x 720 layout,
-  // whatever the window's size, so this is measured once per change of content).
+  function setFit(content, k) {
+    if (k === 1) content.style.removeProperty('--bf-fit');
+    else content.style.setProperty('--bf-fit', String(k));
+  }
+
+  // The Plotly charts the reader sees (one in a hidden tab has no height).
+  function shownPlots(content) {
+    return Array.prototype.filter.call(content.querySelectorAll('.js-plotly-plot'),
+      function (plot) { return plot.offsetHeight > 0; });
+  }
+
+  // A chart alone on a slide takes the room left (#273). Its box has a fixed height, so the
+  // height it had before growing is kept (data-bf-base) and the slide is measured without what
+  // it grew: fitting again changes nothing. Returns how much taller the chart is than its base.
+  function grown(plot) {
+    var box = plot.parentElement;
+    if (!box.hasAttribute('data-bf-base')) box.setAttribute('data-bf-base', String(plot.offsetHeight));
+    return plot.offsetHeight - Number(box.getAttribute('data-bf-base'));
+  }
+
+  function setPlotHeight(plot, height, win) {
+    var box = plot.parentElement;
+    if (Math.abs(plot.offsetHeight - height) < 1) return;
+    box.style.height = height + 'px';
+    if (win.Plotly && win.Plotly.relayout) win.Plotly.relayout(plot, { height: height });
+  }
+
+  // How big each BigNumber's value is: growing narrows the layout, and a value that no longer
+  // fits its tile shrinks (#271). Growth stops before any value would.
+  function valueSizes(content, win) {
+    return Array.prototype.map.call(content.querySelectorAll('.bf-bignumber__value'),
+      function (v) { return parseFloat(win.getComputedStyle(v).fontSize); });
+  }
+
+  function squeezed(content, sizes, win) {
+    return valueSizes(content, win).some(function (size, i) { return size < sizes[i] - 0.5; });
+  }
+
+  // Fit a slide's content to its body (the slide keeps its 1280 x 720 layout, whatever the
+  // window's size, so this is measured once per change of content): short content grows and
+  // sits in the middle, a chart alone takes the room left, and what's too tall shrinks.
   function fit(slide, win) {
     var body = slide.querySelector(':scope > .bf-slide__body');
     var content = body && body.querySelector(':scope > .bf-slide__content');
@@ -24,13 +66,42 @@
     var before = content.style.getPropertyValue('--bf-fit') || '1';
     var room = body.clientHeight;
     var k = 1;
-    content.style.removeProperty('--bf-fit');
+    setFit(content, 1);
+    content.style.minHeight = '0';  // measure what the blocks need, not the room they fill
     slide.classList.remove('bf-slide--overflow');
-    for (var i = 0; i < 4 && content.offsetHeight * k > room + 1; i++) {
-      k = Math.max(MIN_FIT, k * room / (content.offsetHeight * k));
-      content.style.setProperty('--bf-fit', String(k));
-      if (k === MIN_FIT) break;
+    var top = slide.classList.contains('bf-slide--top');
+    var plots = shownPlots(content);
+    var chart = plots.length === 1 ? plots[0] : null;
+    var extra = chart ? grown(chart) : 0;
+    var base = chart ? chart.offsetHeight - extra : 0;
+    var natural = content.offsetHeight - extra;
+    if (chart && (top || natural > room + 1)) setPlotHeight(chart, base, win);  // back to its own height
+    if (natural > room + 1) {
+      // Too tall: shrink, down to MIN_FIT.
+      for (var i = 0; i < 4 && content.offsetHeight * k > room + 1; i++) {
+        k = Math.max(MIN_FIT, k * room / (content.offsetHeight * k));
+        setFit(content, k);
+        if (k === MIN_FIT) break;
+      }
+    } else if (chart && !top) {
+      // A chart alone takes the room left, its caption still under it.
+      setPlotHeight(chart, Math.max(base, Math.floor(base + room - natural - 8)), win);
+    } else if (!plots.length && !top && !slide.classList.contains('bf-slide--banner')) {
+      // Short: grow, up to MAX_GROW, to fill about FILL of the room. Growing narrows the
+      // layout, so text wraps again: measure, and step back while it doesn't fit or a value shrank.
+      var sizes = valueSizes(content, win);
+      for (var j = 0; j < 4; j++) {
+        var next = Math.min(MAX_GROW, FILL * room / content.offsetHeight);
+        if (next <= 1 || Math.abs(next - k) < 0.01) break;
+        k = next;
+        setFit(content, k);
+      }
+      while (k > 1 && (content.offsetHeight * k > room + 1 || squeezed(content, sizes, win))) {
+        k = Math.max(1, Math.round((k - 0.05) * 100) / 100);
+        setFit(content, k);
+      }
     }
+    content.style.minHeight = '';
     if (content.offsetHeight * k > room + 1) slide.classList.add('bf-slide--overflow');
     if (String(k) !== before) resizePlots(content, win);
   }
