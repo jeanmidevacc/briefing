@@ -19,7 +19,7 @@ from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.layout import Briefing
 from briefing.blocks.text import BigNumber, Text
 from briefing.deck._blocks import Deck, Slide
-from briefing.deck._slides import Agenda, Closing, Cover, KeyMessage, Section, agenda_sections
+from briefing.deck._slides import Agenda, Closing, Cover, KeyMessage, Section, agenda_sections, section_number
 from briefing.renderers.formatting import Formatting
 from briefing.renderers.html import (
     _CSS,
@@ -97,10 +97,11 @@ def _cover(slide: Cover | Closing) -> tuple[str, str]:
     return classes, f'{picture}<div class="bf-cover">{logo}{title}{lines}</div>'
 
 
-def _divider(slide: Section) -> tuple[str, str]:
-    """A section divider: its classes, and what it holds."""
+def _divider(slide: Section, slides: Sequence[Slide]) -> tuple[str, str]:
+    """A section divider: its classes, and what it holds; *slides* are the deck's, which number it."""
     classes = " bf-slide--divider" + (" bf-slide--quiet" if slide.quiet else "")
-    number = f'<span class="bf-divider__number">{slide.number}</span>' if slide.number is not None else ""
+    shown = section_number(slide, slides)
+    number = f'<span class="bf-divider__number">{_html.escape(shown)}</span>' if shown is not None else ""
     title = f'<h2 class="bf-divider__title">{inline_markdown(slide.title or "")}</h2>'
     note = _p("bf-divider__note", inline_markdown(slide.note) if slide.note else None)
     return classes, (f'<div class="bf-divider__block" aria-hidden="true">{number}</div>'
@@ -141,7 +142,7 @@ def _special(slide: Slide, slides: Sequence[Slide] = ()) -> tuple[str, str] | No
     if isinstance(slide, Cover | Closing):
         return _cover(slide)
     if isinstance(slide, Section):
-        return _divider(slide)
+        return _divider(slide, slides)
     if isinstance(slide, KeyMessage):
         return _message(slide)
     return None

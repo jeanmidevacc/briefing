@@ -5007,11 +5007,12 @@
               ]
             },
             "number": {
-              "description": "Its number, shown large; leave it out for an unnumbered section.",
+              "description": "Its number, shown large. Left out, it is the section's place among the deck's numbered sections, the number the Agenda gives it; `False` leaves the block empty. A quiet section has no number unless one is given.",
               "anyOf": [
                 {
                   "type": [
                     "integer",
+                    "boolean",
                     "null"
                   ]
                 },

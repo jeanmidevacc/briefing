@@ -100,6 +100,34 @@ def test_a_section_shows_its_number_and_quiet_is_for_the_appendix() -> None:
     assert appendix.select_one(".bf-divider__number") is None
 
 
+def test_a_section_without_a_number_shows_the_agendas_number() -> None:
+    """#307: three Sections without number= show 1, 2 and 3, as the agenda numbers them."""
+    deck = _slides(bf.deck.Agenda(), bf.deck.Section("One"), bf.deck.Section("Two"), bf.deck.Section("Three"),
+                   bf.deck.Section("Appendix", quiet=True))
+    agenda, *sections, appendix = deck
+    shown = [s.select_one(".bf-divider__number").get_text() for s in sections]
+    assert shown == ["1", "2", "3"]
+    assert [n.get_text() for n in agenda.select(".bf-agenda__number")] == shown
+    assert appendix.select_one(".bf-divider__number") is None
+
+
+def test_a_given_number_counts_as_the_agenda_counts_and_false_shows_none() -> None:
+    first, second, blank = _slides(bf.deck.Section("One", number=4), bf.deck.Section("Two"),
+                                   bf.deck.Section("Three", number=False))
+    assert first.select_one(".bf-divider__number").get_text() == "4"
+    assert second.select_one(".bf-divider__number").get_text() == "2"  # its place, as the agenda gives it
+    assert blank.select_one(".bf-divider__block") is not None
+    assert blank.select_one(".bf-divider__number") is None
+    numbered_appendix = _slides(bf.deck.Section("Appendix", number=9, quiet=True))[0]
+    assert numbered_appendix.select_one(".bf-divider__number").get_text() == "9"
+
+
+def test_number_false_round_trips() -> None:
+    deck = bf.deck.Deck(bf.deck.Section("One", number=False), bf.deck.Section("Two"))
+    assert bf.deck.to_html(bf.deck.from_spec(*bf.to_spec(deck))) == bf.deck.to_html(deck)
+    assert repr(deck.slides[0]) == "Section('One', number=False)"
+
+
 def test_a_key_message_is_one_sentence_and_a_note() -> None:
     [message] = _slides(bf.deck.KeyMessage("Churn drops **30%**", note="12 weeks"))
     assert "bf-slide--message" in classes(message)

@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A `bf.deck.Section` without `number=` shows its number, the one the agenda gives it: 1, 2, 3…
+  in turn (#307). It used to leave its block of colour empty. `number=False` keeps it empty, and
+  a quiet section (the appendix) stays unnumbered.
+
 ## [0.16.0] - 2026-12-13
 
 ### Added
