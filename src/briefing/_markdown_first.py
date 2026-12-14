@@ -13,7 +13,7 @@ from pathlib import Path
 from briefing._error import BriefingError
 from briefing._prose import fill, slug
 from briefing.blocks.base import Block, wrap_block
-from briefing.blocks.layout import Briefing, Page
+from briefing.blocks.layout import Briefing
 from briefing.blocks.text import Text
 
 _SLOT = re.compile(r"^:::[ \t]*block[ \t]+([A-Za-z][A-Za-z0-9_-]*)[ \t]*$")
@@ -151,14 +151,33 @@ def from_markdown(
     markdown: str | Path,
     values: Mapping[str, t.Any] | None = None,
     blocks: Mapping[str, t.Any] | None = None,
-    pages: bool = False,
+    pages: bool | None = None,
+    *,
+    data: Mapping[str, t.Any] | None = None,
+    formatting: t.Any = None,
     **options: t.Any,
 ) -> Briefing:
-    """A report written in Markdown, with Python supplying its values and its blocks.
+    """A report written in Markdown, with no Python needed (#318), or with Python supplying
+    values and blocks.
 
-    The prose is Markdown, as in :class:`~briefing.Text`, filled from ``values`` as
-    ``Text(values=)`` fills it. A slot, a ``::: block <name>`` line closed by ``:::``,
-    takes ``blocks[name]``; what the fence holds is a note for the author, not shown.
+    The file is the one a deck is written in (:func:`briefing.deck.from_markdown`, the guide
+    "One Markdown file"), mapped onto a report; ``python -m briefing render file.md --as
+    report`` (or ``output: report`` in its front matter) makes the same report:
+
+    - the front matter's ``title`` is the report's title, ``subtitle``, ``by``, ``date`` and
+      ``logo`` make its header, ``footer`` its footer, ``theme`` or ``accent`` its theme, and
+      ``source`` captions every chart and table that has no source of its own;
+    - prose is Markdown, as in :class:`~briefing.Text`, filled from ``values``; a ``#`` or
+      ``##`` heading is a heading (``{#name}`` or ``{#auto}`` names it) and a ``---`` line a
+      rule; with ``pages: true`` each ``#`` heading starts a page;
+    - a pipe table is a ``Table``, a picture alone on its line an ``Image``, a ``chart`` fence a
+      Plotly chart (``pip install "briefing[charts]"``), and a ``Source: ...`` line captions the
+      charts and tables of its section;
+    - ``::: kpis``, ``::: number``, ``::: takeaway``, ``::: columns``, ``::: compare``,
+      ``::: steps`` and ``::: timeline`` make what they make on a slide, ``::: message`` a
+      callout; ``::: agenda`` and ``::: closing`` are left out;
+    - a slot, a ``::: block <name>`` line closed by ``:::``, takes ``blocks[name]``; what the
+      fence holds is a note for the author, not shown.
 
     Args:
         markdown: The path of a ``.md`` file, or the Markdown itself.
@@ -166,8 +185,18 @@ def from_markdown(
         blocks: What each slot holds: a block, a list of blocks, a string (``Text``) or a
             dataframe (``DataTable``).
         pages: Start a ``Page`` at each ``# Heading``; ``{#name}`` or ``{#auto}`` names it.
-        **options: The report's options, as :class:`~briefing.Briefing` takes them:
-            ``export``, ``footer``, ``header``, ``tabs``.
+            The front matter's ``pages:`` by default.
+        data: The tables a chart's ``data: <name>`` names, as ``{name: dataframe}``; a name
+            not given here is read as a file next to the Markdown file.
+        formatting: The theme, which wins over the front matter's ``theme:`` and ``accent:``:
+            a :class:`~briefing.Formatting`, a preset's name, a theme file or its keys.
+        **options: The report's options, as :class:`~briefing.Briefing` takes them
+            (``export``, ``footer``, ``header``, ``tabs``, ``title``); they win over the front
+            matter's.
+
+    Raises:
+        BriefingError: With the file and line, for an unknown directive or front-matter key,
+            a line a directive can't read, a missing value or slot, or a block never used.
 
     Example::
 
@@ -175,16 +204,13 @@ def from_markdown(
                                   blocks={"families": cards, "calendars": calendars})
         bf.save(report, "report.html", name="GTA VI and the internet")
     """
-    sections, where = read(markdown, values, blocks, who="bf.from_markdown", pages=pages)
-    if pages:
-        built = [Page(*content, title=title, name=name) for title, name, content in sections[1:]]
-        if not built:
-            raise BriefingError(f"{where}: pages=True, but there is no '# Page title' heading.")
-        return Briefing(*built, **options)
-    content = sections[0][2]
-    if not content:
-        raise BriefingError(f"{where}: the report is empty.")
-    return Briefing(*content, **options)
+    from briefing._mdfile import DECK_KEYS
+    from briefing._mdfile import read as read_file
+    from briefing._mdreport import build_report
+
+    document = read_file(markdown, DECK_KEYS, who="bf.from_markdown")
+    return build_report(document, values, blocks, pages=pages, data=data, theme=formatting,
+                        options=options).report
 
 
 __all__ = ["from_markdown", "items", "read"]

@@ -4704,6 +4704,21 @@
           ],
           "default": null
         },
+        "title": {
+          "description": "The report's title, in its header and the browser tab when save is given no `name=`. A Markdown file's front matter sets it.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
         "blocks": {
           "description": "The report's blocks, in order: all of them Page blocks, or none.",
           "anyOf": [

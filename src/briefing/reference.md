@@ -72,6 +72,7 @@ checks them.
 - `tabs`: a tab style {"layout": "stretch", "sticky": true, ...}. How the page tabs look, for a report made of Page blocks: a TabStyle such as `bf.TabStyle(layout="stretch", sticky=True)`.
 - `header`: a header {"subtitle": "...", "author": "...", "as_of": "2026-11-20", ...}. What the header shows besides the name and render time: a Header with a subtitle, author, logo, "data as of" date and time zone.
 - `formatting`: a theme block. The report's theme, used when save is given none: a Formatting, a preset's name (`"dark"`, `"corporate"`, `"minimal"`, `"ocean"`, `"warm"`), the path of a theme file (`"theme.json"`) or its keys as a dict, such as `{"preset": "corporate", "accent_color": "#0f766e"}`.
+- `title`: text. The report's title, in its header and the browser tab when save is given no `name=`. A Markdown file's front matter sets it.
 
 ## Blocks
 
@@ -678,9 +679,12 @@ or rendered; a warning means it renders but is worth a look.
 - `missing-file` (error): A file a Markdown file names (a logo, a picture, a CSV) isn't next to it.
 - `missing-library` (error): A Markdown file has a chart, and the library that draws it isn't installed; the hint gives the install line.
 - `long-slide` (warning): A slide with more than about 120 words of text: shorten it, or split it over two.
-- `missing-source` (warning): A slide with a chart, a table or numbers, and no source from the slide or the deck.
-- `long-table` (warning): A table of more than 7 rows on a slide: keep the rows that make the point, and put the whole table in the appendix.
+- `missing-source` (warning): A slide with a chart, a table or numbers, or a report's chart or table, with no source from its slide or section, or from the front matter.
+- `long-table` (warning): A table of more than 7 rows on a slide (keep the rows that make the point, the whole table in the appendix), or of more than 20 in a report (give it as a DataTable).
 - `long-title` (warning): A slide title of more than 12 words: say the point in fewer, the rest on the slide.
+- `answer-first` (warning): A report from a Markdown file opens with something other than its answer: open with a heading that states what was found, or a number or a message.
+- `label-heading` (warning): A report's heading names a topic ('Overview', 'Revenue') rather than saying what was found.
+- `left-out` (warning): A Markdown file holds something its output doesn't show (a deck's agenda or closing slide in a report); it is left out.
 - `unknown-token` (error): A theme names a key that isn't one of bf.Formatting's tokens (or preset, accent, logo); the hint lists them. Themes take tokens only, never CSS.
 - `invalid-color` (error): A theme's colour that briefing can't read: write it as hex, such as #0f766e.
 - `low-contrast` (error): A theme's text, muted text or text on the accent has less than 4.5:1 contrast with what it sits on.

@@ -15,6 +15,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from briefing._error import BriefingError
+from briefing._mdfile import OUTPUTS
 from briefing._theme import PRESETS as THEME_PRESETS
 from briefing.export import PAPERS, PRESETS, save_image, save_pdf
 from briefing.renderers.size import DEFAULT_MAX_SIZE, parse_size
@@ -97,6 +98,7 @@ def _parser() -> argparse.ArgumentParser:
     data_help = "an object the JSON names by reference, as name=file.csv or name=file.parquet (repeatable)"
     theme_help = ("the theme, which wins over the file's own: a preset (dark, corporate, minimal, ocean, warm) or a "
                   "theme file such as brand.json")
+    as_help = "what a Markdown file makes: deck, report or email; wins over its 'output:' (default: deck)"
     size_help = 'warn when the report is bigger than this, such as "25 MB" (default: 10 MB; "none": never)'
     validate = commands.add_parser("validate", help="check a report's JSON, or a deck's Markdown file, and list "
                                    "its problems", description="Check a report's JSON (see bf.validate), or a deck "
@@ -108,6 +110,7 @@ def _parser() -> argparse.ArgumentParser:
     validate.add_argument("--json", action="store_true", help="print the problems as a JSON list")
     validate.add_argument("--max-size", type=_max_size, default=DEFAULT_MAX_SIZE, metavar="SIZE", help=size_help)
     validate.add_argument("--theme", metavar="THEME", help=theme_help)
+    validate.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None, help=as_help)
 
     render = commands.add_parser("render", help="render a report's (or a deck's) JSON, or a deck's Markdown file, "
                                  "to an HTML file", description="Build a report from its JSON (see bf.from_spec), "
@@ -123,6 +126,7 @@ def _parser() -> argparse.ArgumentParser:
     render.add_argument("--data", action="append", default=[], metavar="NAME=FILE", help=data_help)
     render.add_argument("--max-size", type=_max_size, default=DEFAULT_MAX_SIZE, metavar="SIZE", help=size_help)
     render.add_argument("--theme", metavar="THEME", help=theme_help)
+    render.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None, help=as_help)
 
     skill = commands.add_parser("skill", help="print, or install, a Claude Code skill that points to the reference",
                                 description="Print a Claude Code skill for briefing, or install it into "
@@ -295,7 +299,11 @@ def _validate(args: argparse.Namespace) -> int:
     spec = _spec(args.spec)
     data = _data(args.data)
     if is_markdown_path(spec):
-        return _report(validate_file(spec, data, max_size=args.max_size, theme=args.theme), args.json)
+        return _report(validate_file(spec, data, max_size=args.max_size, theme=args.theme, output=args.made_as),
+                       args.json)
+    if args.made_as is not None:
+        raise BriefingError("--as picks what a Markdown file makes; a JSON file says it itself (\"blocks\" or "
+                            "\"slides\"): leave it out.")
     problems = validate(spec, data, max_size=args.max_size)
     if args.theme is not None:
         problems = [*_theme_problems(args.theme), *problems]
@@ -319,10 +327,10 @@ def _render(args: argparse.Namespace) -> int:
         if args.deck is not None:
             raise BriefingError("--deck drafts a deck from a report, and this Markdown file is already a deck: "
                                 "leave it out.")
-        slides = deck.from_markdown(Path(args.spec), data=_data(args.data), formatting=args.theme)
-        deck.save(slides, output, name=args.name, max_size=args.max_size)
-        print(output)
-        return 0
+        return _render_markdown(args, output)
+    if args.made_as is not None:
+        raise BriefingError("--as picks what a Markdown file makes; a JSON file says it itself (\"blocks\" or "
+                            "\"slides\"): leave it out.")
     from briefing.spec._convert import load
 
     text = _spec(args.spec)
@@ -346,12 +354,31 @@ def _render(args: argparse.Namespace) -> int:
 
             header = built.header
             built.header = dataclasses.replace(header, logo=theme.logo) if header else Header(logo=theme.logo)
-        save(built, str(output), name=args.name or "Report", formatting=formatting, max_size=args.max_size)
+        save(built, str(output), name=args.name, formatting=formatting, max_size=args.max_size)
     print(output)
     if args.deck is not None and not isinstance(built, deck.Deck):
-        deck.save(deck.from_report(built), args.deck, name=args.name or "Report", formatting=formatting,
+        deck.save(deck.from_report(built), args.deck, name=args.name or built.title or "Report", formatting=formatting,
                   max_size=args.max_size)
         print(args.deck)
+    return 0
+
+
+def _render_markdown(args: argparse.Namespace, output: Path) -> int:
+    """A Markdown file as a deck, a report or an email: its ``output:``, or ``--as`` (#318)."""
+    from briefing import deck, from_markdown, save
+    from briefing._mdfile import DECK_KEYS, output_of, read
+
+    made = output_of(read(Path(args.spec), DECK_KEYS, who="render"), args.made_as)
+    data = _data(args.data)
+    if made == "deck":
+        slides = deck.from_markdown(Path(args.spec), data=data, formatting=args.theme)
+        deck.save(slides, output, name=args.name, max_size=args.max_size)
+    elif made == "report":
+        report = from_markdown(Path(args.spec), data=data, formatting=args.theme)
+        save(report, str(output), name=args.name, max_size=args.max_size)
+    else:
+        raise BriefingError("output: email comes with #319.")
+    print(output)
     return 0
 
 

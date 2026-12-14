@@ -91,7 +91,7 @@ from briefing.spec import Diagnostic, from_spec, schema, to_spec, validate
 
 def _render(
     blocks: Briefing | list[t.Any] | object,
-    name: str,
+    name: str | None,
     formatting: Formatting | None,
     now: datetime | None,
     full_html: bool,
@@ -104,6 +104,7 @@ def _render(
     limit = parse_size(max_size)
     parts: list[Part] | None = [] if limit is not None else None
     wrapped = Briefing.wrap(blocks)
+    name = name or wrapped.title or "Report"
     if full_html:
         options = {"include_assets": not include_assets, "embed_id": embed_id, "header": header}
         given = [option for option, set_ in options.items() if set_]
@@ -126,7 +127,7 @@ def save(
     path: str,
     *,
     open: bool = False,  # noqa: A002
-    name: str = "Report",
+    name: str | None = None,
     formatting: Formatting | None = None,
     now: datetime | None = None,
     full_html: bool = True,
@@ -142,7 +143,8 @@ def save(
             single block.  Lists and single blocks are automatically wrapped.
         path: Destination file path (e.g. ``"report.html"``).
         open: Open the file in your default browser after saving.
-        name: Document title shown in the browser tab and report header.
+        name: Document title shown in the browser tab and report header; the report's
+            ``title`` by default, else "Report".
         formatting: A :class:`~briefing.Formatting` instance controlling the theme.
         now: Pin the header timestamp for byte-reproducible output (see also the
             ``SOURCE_DATE_EPOCH`` environment variable).
@@ -173,7 +175,7 @@ def save(
 def stringify(
     blocks: Briefing | list[t.Any] | object,
     *,
-    name: str = "Report",
+    name: str | None = None,
     formatting: Formatting | None = None,
     now: datetime | None = None,
     full_html: bool = True,
@@ -196,7 +198,8 @@ def stringify(
 
     Args:
         blocks: A :class:`Briefing`, a list of blocks, or a single block.
-        name: Report title, shown in the browser tab and the header.
+        name: Report title, shown in the browser tab and the header; the report's ``title``
+            by default, else "Report".
         formatting: A :class:`Formatting` instance controlling the theme.
         now: Pin the header timestamp for byte-reproducible output (see also
             the ``SOURCE_DATE_EPOCH`` environment variable).
