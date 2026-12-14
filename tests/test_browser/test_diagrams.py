@@ -36,3 +36,37 @@ def test_the_timeline_marker_sits_between_its_milestones(viewer: Viewer) -> None
         "el => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el, '::before').top) + 2")
     first = dots[0]
     assert first is not None and abs(line_top - (first["y"] + first["height"] / 2)) < 2
+
+
+#: Per label of each Steps: how many lines each of its words takes, and its font size.
+_WORD_LINES = """() => Array.from(document.querySelectorAll('.bf-steps__text')).map(label => {
+  const lines = [];
+  const walk = node => node.nodeType === 3 ? [node] : Array.from(node.childNodes).flatMap(walk);
+  walk(label).forEach(text => {
+    const re = /\\S+/g; let m;
+    while ((m = re.exec(text.data))) {
+      const r = document.createRange(); r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length);
+      lines.push(new Set(Array.from(r.getClientRects()).map(c => Math.round(c.top))).size);
+    }
+  });
+  return {text: label.textContent, lines: lines, size: getComputedStyle(label).fontSize};
+})"""
+
+
+def test_a_step_label_never_breaks_inside_a_word_on_a_slide(viewer: Viewer) -> None:
+    """#344: "prototype" rendered as "prototyp" / "e" once the slide grew its four steps."""
+    steps = bf.Steps(["Discovery", "prototype", "Pilot", "Rollout"], current=2)
+    page = viewer.open(bf.deck.to_html(bf.deck.Deck(bf.deck.Slide(steps, title="Plan")), name="Deck"))
+    labels = page.evaluate(_WORD_LINES)
+    assert [label["text"] for label in labels] == ["Discovery", "prototype", "Pilot", "Rollout"]
+    assert all(label["lines"] == [1] for label in labels), labels
+
+
+def test_a_row_of_steps_shrinks_its_labels_together_to_fit_its_longest_word(viewer: Viewer) -> None:
+    steps = bf.Steps(["Data", "Internationalisation", "Measurement", "Pilot", "Rollout"], current=2)
+    page = viewer.open(bf.stringify(bf.Briefing(steps)))
+    labels = page.evaluate(_WORD_LINES)
+    assert all(lines == 1 for label in labels for lines in label["lines"]), labels
+    sizes = {label["size"] for label in labels}
+    assert len(sizes) == 1  # one size for the row
+    assert float(sizes.pop().removesuffix("px")) < 16.8  # smaller than 1.05rem: it shrank

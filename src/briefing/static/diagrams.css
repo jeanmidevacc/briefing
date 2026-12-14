@@ -46,7 +46,19 @@
   transform: translateY(-50%) rotate(45deg);
 }
 .bf-steps__number { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: var(--bf-muted); }
-.bf-steps__text { font-size: 1.05rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+/* A label breaks between words only; a word wider than its box breaks last of all (#344). */
+.bf-steps__text { font-size: 1.05rem; font-weight: 700; line-height: 1.25; overflow-wrap: break-word; }
+/* The row's labels shrink together, down to 60%, so its longest word fits its box (as BigNumber
+   values do, #271): Python writes how wide that word is in em, --bf-word-ems, and a box's room is
+   its share of the row less its padding and border. */
+@supports (width: 1cqi) {
+  .bf-steps__list {
+    --bf-step-room: calc((100cqi - (var(--bf-steps, 4) - 1) * 2.25rem) / var(--bf-steps, 4) - 2.2rem - 4px);
+  }
+  .bf-steps__text {
+    font-size: clamp(0.63rem, calc(var(--bf-step-room) / var(--bf-word-ems, 1)), 1.05rem);
+  }
+}
 .bf-steps__note { font-size: 0.85rem; line-height: 1.35; color: var(--bf-muted); }
 .bf-steps__step--current {
   border: 2px solid var(--bf-accent);
@@ -55,7 +67,7 @@
 .bf-steps__step--current .bf-steps__number { color: var(--bf-accent); }
 /* Too narrow for a row: the steps stack, the arrows pointing down. */
 @container (max-width: 36rem) {
-  .bf-steps__list { grid-template-columns: minmax(0, 1fr); row-gap: 1.75rem; }
+  .bf-steps__list { grid-template-columns: minmax(0, 1fr); row-gap: 1.75rem; --bf-step-room: calc(100cqi - 2.2rem - 4px); }
   .bf-steps__step { min-height: 0; }
   .bf-steps__step:not(:last-child)::before { top: auto; right: auto; bottom: -1.45rem; left: 1.6rem; width: 2px; height: 1.1rem; }
   .bf-steps__step:not(:last-child)::after { top: auto; right: auto; bottom: -1.5rem; left: calc(1.6rem - 0.22rem);
