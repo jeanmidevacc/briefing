@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The same Markdown file as a report (#318): `output: report` in the front matter, or
+  `python -m briefing render q4.md --as report` (which wins over it), makes a report from the
+  file a deck is written in, with no Python. The front matter makes the report's title, header,
+  footer and theme; headings, prose, numbers, tables, charts, pictures and the layout directives
+  make what they make on a slide; `::: message` is a callout; `pages: true` makes each `#`
+  section a page; a `Source: …` line or `source:` captions the section's charts and tables;
+  `::: agenda` and `::: closing` are left out. `bf.from_markdown` reads the whole format too, and
+  gives the same report for a file of prose and slots as before. `validate --as report` checks
+  the report's own rules as warnings: `answer-first`, `label-heading`, `missing-source`,
+  `long-table` and `left-out`.
+- `bf.Briefing(title=...)`: the report's title, in its header and the browser tab when `save`
+  is given no `name=` (#318).
 - Themes outside Python (#320): a theme is a preset's name or a `theme.json` file of
   `bf.Formatting`'s tokens, with `preset`, `accent` (a whole theme from one colour) and `logo`
   as shortcuts, and no CSS. A Markdown deck takes `theme:` in its front matter; a report's or

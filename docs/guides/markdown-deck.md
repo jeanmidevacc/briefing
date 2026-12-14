@@ -94,7 +94,7 @@ know is an error that names it and its line.
 | `source` | The source line of every slide that doesn't give its own |
 | `accent` | The theme colour, a hex colour such as `#0f766e`, as {meth}`~briefing.Formatting.from_accent` takes it |
 | `theme` | The theme: a preset (`dark`, `corporate`, `minimal`, `ocean`, `warm`), a theme file next to the Markdown file (`theme: brand.json`), or its keys inline (`theme: {"preset": "dark", "radius": "0"}`); not with `accent` ({doc}`designs`) |
-| `output` | What `render` makes: `deck` (the default), `report` or `email`; `render --as report` wins over it (see [As a report](#as-a-report)) |
+| `output` | What `render` makes: `deck` (the default), `report` or `email`; `render --as report` wins over it (see {ref}`markdown-as-report`) |
 | `pages` | A report's `#` sections as pages, each a tab: `true` or `false` (the default) |
 
 `footer=` and `source=` given to `from_markdown` win over the front matter, and so does
@@ -258,6 +258,7 @@ now: Oct
 bf.deck.save(bf.deck.from_markdown(slides), "layouts.html", name="Layouts")
 ```
 
+(markdown-as-report)=
 ## As a report
 
 The same file makes a report: `output: report` in the front matter, or `--as report` on the
@@ -367,4 +368,4 @@ warning missing-source at q4.md:18: Slide 4 ('Numbers') shows numbers but cites 
 
 `render` stops on the first error and writes nothing; it renders a deck with warnings. The
 same rules apply to any deck `validate` checks, written in Python or JSON. A report has its
-rules too: see [As a report](#as-a-report).
+rules too: see {ref}`markdown-as-report`.

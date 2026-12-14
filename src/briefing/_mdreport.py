@@ -155,10 +155,10 @@ class _ReportBuilder:
         context = self.context
         if isinstance(node, Heading):
             title = context.fill(node.title, node.line).replace("\\", "")
-            self.flush_text()
             self.close_part()
             self.part_line = node.line
             if node.level == 1 and self.pages:
+                self.flush_text()
                 self.sections.append(_Section(node.line, title, slug(title) if node.auto else node.name))
                 return
             if node.level == 2:
