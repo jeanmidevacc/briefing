@@ -64,7 +64,13 @@ CODES: dict[str, tuple[Severity, str]] = {
     "label-heading": ("warning", "A report's heading names a topic ('Overview', 'Revenue') rather than saying what "
                                  "was found."),
     "left-out": ("warning", "A Markdown file holds something its output doesn't show (a deck's agenda or closing "
-                            "slide in a report); it is left out."),
+                            "slide in a report or an email; a picture, steps or a timeline in an email); it is "
+                            "left out."),
+    "long-email": ("warning", "An email from a Markdown file holds more than about 200 words: keep the answer and "
+                              "the numbers, and link to the full report for the rest."),
+    "missing-link": ("warning", "An email from a Markdown file has no 'link:' to the full report."),
+    "long-subject": ("warning", "An email's subject (its title) is longer than 60 characters, where mail apps cut "
+                                "it."),
     "unknown-token": ("error", "A theme names a key that isn't one of bf.Formatting's tokens (or preset, accent, "
                                "logo); the hint lists them. Themes take tokens only, never CSS."),
     "invalid-color": ("error", "A theme's colour that briefing can't read: write it as hex, such as #0f766e."),

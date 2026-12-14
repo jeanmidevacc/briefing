@@ -94,8 +94,9 @@ know is an error that names it and its line.
 | `source` | The source line of every slide that doesn't give its own |
 | `accent` | The theme colour, a hex colour such as `#0f766e`, as {meth}`~briefing.Formatting.from_accent` takes it |
 | `theme` | The theme: a preset (`dark`, `corporate`, `minimal`, `ocean`, `warm`), a theme file next to the Markdown file (`theme: brand.json`), or its keys inline (`theme: {"preset": "dark", "radius": "0"}`); not with `accent` ({doc}`designs`) |
-| `output` | What `render` makes: `deck` (the default), `report` or `email`; `render --as report` wins over it (see {ref}`markdown-as-report`) |
+| `output` | What `render` makes: `deck` (the default), `report` or `email`; `render --as report` wins over it (see {ref}`markdown-as-report` and {ref}`markdown-as-email`) |
 | `pages` | A report's `#` sections as pages, each a tab: `true` or `false` (the default) |
+| `link` | An email's "Open the full report" button: the full report's address |
 
 `footer=` and `source=` given to `from_markdown` win over the front matter, and so does
 `formatting=` (`render --theme`) over `theme:` and `accent:`. A theme file's `logo` goes on the
@@ -339,6 +340,46 @@ warnings pointed at their line:
 | `missing-source` | shows a chart or a table with no source from its section (`Source: …`) or the front matter (`source:`) | Give its source |
 | `long-table` | holds a table of more than 20 rows | Give it as a `DataTable` (sortable and paged), or keep the rows that make the point |
 | `left-out` | holds `::: agenda` or `::: closing`, which only a deck shows | Leave it, for the deck; or drop it |
+
+(markdown-as-email)=
+## As an email
+
+The same file makes an email digest too: `output: email`, or `--as email`. `render` writes a
+preview to open in a browser (`q4.html`) and the message itself (`q4.eml`), to open in a mail
+app and send; its subject is the front matter's `title`. From Python,
+{func}`bf.email.from_markdown <briefing.email.from_markdown>` reads the file as a
+{class}`~briefing.email.Digest`. A chart in an email is a picture, drawn with Matplotlib, so
+`pip install "briefing[charts]"` covers it too.
+
+```bash
+python -m briefing validate q4.md --as email   # the email's rules, below
+python -m briefing render q4.md --as email     # writes q4.html and q4.eml
+```
+
+| Markdown | In an email |
+| --- | --- |
+| Front matter | The first heading (`title`, `subtitle`, `by`, `date`) and the subject; `link` is the "Open the full report" button, `footer` the footer |
+| `#`, `##` | A heading |
+| `---` | A rule |
+| `Source: …`, `source:` | The caption of the section's charts and tables |
+| `::: message` | A short paragraph, its sentence in bold |
+| `::: number`, `::: kpis` | The same numbers |
+| `::: takeaway`, `columns`, `compare` | Their parts one after another |
+| Charts | A Matplotlib picture, in the theme's colours |
+| Tables | A table of its first 30 rows |
+| Pictures, `::: steps`, `::: timeline`, `::: agenda`, `::: closing` | Left out: mail apps can't show them (`left-out`) |
+
+A slot (`::: block <name>`) holds only what an email shows: `Text`, `BigNumber`, `Alert`,
+`Group`, `Plot`, and a `Table` of up to 30 rows; anything else is an error naming the slot.
+`validate` checks an email against its own rules:
+
+| Code | The email… | What to do |
+| --- | --- | --- |
+| `long-email` | holds more than about 200 words | Keep the answer and the numbers; the full report has the rest |
+| `missing-link` | has no `link:` to the full report | Add `link: https://…` to the front matter |
+| `long-subject` | has a title (its subject) of more than 60 characters | Say the point in fewer: mail apps cut the rest |
+| `long-table` | holds a table of more than 30 rows | Keep the rows that make the point; the email shows the first 30 |
+| `left-out` | holds something an email can't show | Leave it, for the deck or the report; or drop it |
 
 ## Escaping
 

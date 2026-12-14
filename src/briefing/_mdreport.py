@@ -29,6 +29,7 @@ from briefing._mdfile import (
     Document,
     Heading,
     MarkdownError,
+    Picture,
     PipeTable,
     Prose,
     SourceLine,
@@ -39,6 +40,7 @@ from briefing._mdfile import (
 
 if t.TYPE_CHECKING:
     from briefing.blocks.layout import Briefing
+    from briefing.email import Digest
 
 #: Above this many rows, a table reads better as a DataTable: sortable, searchable, paged.
 MAX_TABLE_ROWS = 20
@@ -52,6 +54,8 @@ LABELS = frozenset({
 _ANSWERS = frozenset({"kpis", "number", "message"})
 #: Directives that make a deck's slide, and that a report leaves out.
 _LEFT_OUT = frozenset({"agenda", "closing"})
+#: Directives an email can't show either (#319).
+_NOT_IN_EMAIL = frozenset({"steps", "timeline"})
 _WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 
@@ -90,8 +94,9 @@ class _Section:
 class _ReportBuilder:
     """The report's blocks from a document's nodes, one node at a time, each with its line."""
 
-    def __init__(self, document: Document, context: Context, pages: bool) -> None:
+    def __init__(self, document: Document, context: Context, pages: bool, output: str = "report") -> None:
         self.document, self.context, self.where, self.pages = document, context, document.where, pages
+        self.output = output  # "report", or "email" (#319): what an email can't show is left out
         self.sections: list[_Section] = [_Section(line=1)]
         self.text: list[str] = []
         self.text_line = 0
@@ -136,7 +141,8 @@ class _ReportBuilder:
                 for item in _data_blocks(block):
                     if isinstance(item, Plot | Table | DataTable) and item.caption is None:
                         item.caption = f"Source: {source}"
-            elif any(isinstance(item, Plot | Table | DataTable) for item in _data_blocks(block)):
+            elif self.output == "report" and any(isinstance(item, Plot | Table | DataTable)
+                                                 for item in _data_blocks(block)):
                 what = "chart" if any(isinstance(item, Plot) for item in _data_blocks(block)) else "table"
                 self.rules.append((line, "missing-source", f"This {what} has no source: add a 'Source: …' line "
                                                            "under it, or 'source:' to the front matter."))
@@ -161,7 +167,7 @@ class _ReportBuilder:
                 self.flush_text()
                 self.sections.append(_Section(node.line, title, slug(title) if node.auto else node.name))
                 return
-            if node.level == 2:
+            if node.level == 2 and self.output == "report":
                 if is_label(title):
                     self.rules.append((node.line, "label-heading", f"The heading {title!r} names a topic: say "
                                                                    "what it found, such as 'Revenue fell 11% in "
@@ -184,13 +190,25 @@ class _ReportBuilder:
 
     def blocks_of(self, node: t.Any) -> None:
         from briefing.blocks.asset import DataTable, Plot, Table
-        from briefing.blocks.text import Alert
+        from briefing.blocks.text import Alert, Text
         from briefing.deck._blocks import Slide
         from briefing.deck._slides import KeyMessage
 
         if isinstance(node, Directive) and node.name in _LEFT_OUT:
-            self.rules.append((node.line, "left-out", f"'::: {node.name}' makes a deck's slide; a report leaves "
-                                                      "it out."))
+            self.rules.append((node.line, "left-out", f"'::: {node.name}' makes a deck's slide; "
+                                                      f"{'a report' if self.output == 'report' else 'an email'} "
+                                                      "leaves it out."))
+            return
+        if self.output == "email" and (isinstance(node, Picture) or
+                                       isinstance(node, Directive) and node.name in _NOT_IN_EMAIL):
+            what = "a picture" if isinstance(node, Picture) else f"'::: {node.name}'"
+            self.rules.append((node.line, "left-out", f"An email can't show {what}: mail apps lay out only simple "
+                                                      "HTML. It is left out; the full report shows it."))
+            return
+        if self.output == "email" and isinstance(node, Directive) and node.name == "block":
+            self.flush_text()
+            for block in self.email_slot(node):
+                self.add(block, node.line)
             return
         if isinstance(node, Directive):
             self.opened(node.line, "answer" if node.name in _ANSWERS else f"'::: {node.name}'")
@@ -202,12 +220,17 @@ class _ReportBuilder:
             if isinstance(piece, Beside):
                 self.beside(piece)
                 continue
-            if isinstance(piece, KeyMessage):
+            if isinstance(piece, KeyMessage) and self.output == "email":  # a short paragraph
+                piece = Text(f"**{piece.message}**" + (f"\n\n{piece.note}" if piece.note else ""))
+            elif isinstance(piece, KeyMessage):
                 piece = Alert(piece.note or "", title=piece.message) if piece.note else Alert(piece.message)
             elif isinstance(piece, Slide):
                 raise self.context.error(node.line, f"a report has no slides: this slot holds a "
                                                     f"{type(piece).__name__}.", "Give it blocks instead.",
                                          code="invalid-value")
+            if self.output == "email":
+                self.email_blocks(node, piece)
+                continue
             if isinstance(piece, Table) and _rows(piece) > MAX_TABLE_ROWS:
                 self.rules.append((node.line, "long-table", f"This table has {_rows(piece)} rows: above "
                                                             f"{MAX_TABLE_ROWS}, give it as a DataTable (sortable "
@@ -217,8 +240,47 @@ class _ReportBuilder:
             if any(isinstance(item, Plot | Table | DataTable) for item in _data_blocks(piece)):
                 self.part_data.append((piece, node.line))
 
+    def email_slot(self, node: Directive) -> list[t.Any]:
+        """A slot in an email: only blocks an email shows (#284); a dataframe is a ``Table``."""
+        from briefing._digest import _slot
+
+        name = node.args.strip()
+        if name not in self.context.blocks:
+            raise self.context.error(node.line, f"no block for the slot {name!r}; blocks has "
+                                                f"{sorted(self.context.blocks)!r}.", code="unknown-ref")
+        self.context.used.add(name)
+        try:
+            return _slot(self.context.blocks[name], name, "")
+        except BriefingError as exc:
+            raise self.context.error(node.line, str(exc).removeprefix(": "), code="invalid-value") from exc
+
+    def email_blocks(self, node: t.Any, piece: t.Any) -> None:
+        """What *piece* becomes in an email: a layout's parts one after another, a long table cut."""
+        from briefing._digest import convert
+        from briefing.blocks.asset import Table
+        from briefing.blocks.layout import Group
+        from briefing.email import MAX_TABLE_ROWS as EMAIL_ROWS
+
+        if isinstance(piece, Table) and _rows(piece) > EMAIL_ROWS:
+            self.rules.append((node.line, "long-table", f"This table has {_rows(piece)} rows: an email shows the "
+                                                        f"first {EMAIL_ROWS}. Keep the rows that make the point; "
+                                                        "the full report has the rest."))
+        parts = piece.blocks if isinstance(node, Directive) and node.name in ("columns", "compare") \
+            and isinstance(piece, Group) else [piece]
+        from briefing.blocks.asset import DataTable, Plot
+
+        left: list[str] = []
+        for part in parts:
+            for block in convert(part, left):
+                self.add(block, node.line)
+                if any(isinstance(item, Plot | Table | DataTable) for item in _data_blocks(block)):
+                    self.part_data.append((block, node.line))
+        if left:
+            self.rules.append((node.line, "left-out", f"An email can't show {', '.join(left)}; it is left out."))
+
     def beside(self, takeaway: Beside) -> None:
-        """A takeaway's card beside the chart or table just before it, 2:1, as in a deck."""
+        """A takeaway's card beside the chart or table just before it, 2:1, as in a deck; in an
+        email, under it."""
         from briefing.blocks.asset import DataTable, Plot, Table
         from briefing.blocks.layout import Group
 
@@ -228,6 +290,9 @@ class _ReportBuilder:
             after = f"a {type(last).__name__}" if last is not None else "text" if self.text else "nothing"
             raise self.context.error(takeaway.line, f"'::: takeaway' goes right after a chart or a table, to sit "
                                                     f"beside it; here it follows {after}.")
+        if self.output == "email":
+            self.email_blocks(takeaway, takeaway.card)
+            return
         group = Group(last, takeaway.card, columns=2, widths=[2, 1])
         blocks[-1] = (group, blocks[-1][1])
         self.part_data = [(group if block is last else block, line) for block, line in self.part_data]
@@ -236,6 +301,8 @@ class _ReportBuilder:
 
     def answer_first(self) -> None:
         """The first part opens with the answer: a heading that states a finding, or a number or a message."""
+        if self.output != "report":
+            return
         if self.first_heading is not None and not is_label(self.context.fill(self.first_heading.title,
                                                                              self.first_heading.line)):
             return
@@ -246,9 +313,7 @@ class _ReportBuilder:
                                                  "that states what was found, or '::: kpis', '::: number' or "
                                                  "'::: message' first."))
 
-    def report(self, options: Mapping[str, t.Any]) -> tuple[Briefing, dict[str, int]]:
-        from briefing.blocks.layout import Briefing, Page
-
+    def finish(self) -> None:
         self.flush_text()
         self.close_part()
         self.answer_first()
@@ -256,6 +321,11 @@ class _ReportBuilder:
         if unused:
             raise MarkdownError(self.where, 1, "unknown-ref", f"blocks {unused!r} have no slot in {self.where}.",
                                 f"Add '::: block {unused[0]}' where it goes, or drop it.")
+
+    def report(self, options: Mapping[str, t.Any]) -> tuple[Briefing, dict[str, int]]:
+        from briefing.blocks.layout import Briefing, Page
+
+        self.finish()
         options = {**self.front_options(), **{k: v for k, v in options.items() if v is not None}}
         paths: dict[str, int] = {}
         try:
@@ -370,4 +440,111 @@ def build_report(
     return BuiltReport(report, paths, document.where, caught, sorted(builder.rules))
 
 
-__all__ = ["LABELS", "MAX_TABLE_ROWS", "BuiltReport", "build_report", "is_label", "pages_of"]
+#: About this many words, and an email is read to its end.
+MAX_EMAIL_WORDS = 200
+#: Mail apps cut a subject longer than this.
+MAX_SUBJECT = 60
+
+
+@dataclass
+class BuiltEmail:
+    """An email digest built from a Markdown file (#319): the line each of its blocks comes from,
+    the warnings building it gave, and the email rules' findings, each with its line and code."""
+
+    digest: Digest
+    lines: list[int]
+    where: str
+    warnings: list[tuple[int, str]] = field(default_factory=list)
+    rules: list[tuple[int, str, str]] = field(default_factory=list)
+
+
+def _words(block: t.Any) -> int:
+    from briefing.blocks.layout import Group
+    from briefing.blocks.text import Alert, Text
+
+    if isinstance(block, Text):
+        return len(_WORD.findall(re.sub(r"\{#[\w-]+\}", "", block.content)))
+    if isinstance(block, Alert):
+        return len(_WORD.findall(f"{block.title or ''} {block.message}"))
+    if isinstance(block, Group):
+        return sum(_words(child) for child in block.blocks)
+    return 0
+
+
+def build_email(
+    document: Document,
+    values: Mapping[str, t.Any] | None = None,
+    blocks: Mapping[str, t.Any] | None = None,
+    *,
+    record: bool = False,
+    data: Mapping[str, t.Any] | None = None,
+    theme: object = None,
+    link: str | None = None,
+    footer: str | None = None,
+) -> BuiltEmail:
+    """The email digest *document* describes (#319), each block's line, and the email rules'
+    findings; with *record*, the warnings its blocks give are kept with their line."""
+    from briefing.blocks.text import Text
+    from briefing.email import Digest
+
+    check_chart_library(document, "email")
+    chosen = front_theme(document, theme)
+    context = Context(document.where, dict(values or {}), dict(blocks or {}), document.folder,
+                      data=dict(data or {}), formatting=chosen.formatting if chosen else None,
+                      logo=chosen.logo if chosen else None, output="email")
+    builder = _ReportBuilder(document, context, pages=False, output="email")
+    caught: list[tuple[int, str]] = []
+
+    def step(line: int, work: Callable[[], t.Any]) -> t.Any:
+        if not record:
+            return work()
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            result = work()
+        caught.extend((line, str(w.message)) for w in seen)
+        return result
+
+    for node in document.nodes:
+        step(node.line, lambda node=node: builder.node(node))  # type: ignore[misc]
+    step(1, builder.finish)
+    front = document.front
+    title = front.get("title")
+    head: list[tuple[t.Any, int]] = []
+    if title:  # the email's first heading, and its subject
+        line = front.lines["title"]
+        by = " · ".join(part for part in (front.get("by"), front.get("date")) if part)
+        text = "\n\n".join(part for part in (f"# {context.fill(title, line)}", front.get("subtitle"),
+                                               f"*{by}*" if by else None) if part)
+        head.append((Text(text), line))
+        if len(title) > MAX_SUBJECT:
+            builder.rules.append((line, "long-subject", f"The subject has {len(title)} characters: mail apps cut it "
+                                                        f"after about {MAX_SUBJECT}. Say the point in fewer."))
+    content = head + builder.sections[0].blocks
+    if not content:
+        raise MarkdownError(document.where, 1, "invalid-markdown", "the email is empty.")
+    link = link or front.get("link")
+    if not link:
+        builder.rules.append((front.lines.get("title", 1), "missing-link", "The email has no link to the full "
+                                                                           "report: add 'link: https://…' to the "
+                                                                           "front matter."))
+    words = sum(_words(block) for block, _ in content)
+    if words > MAX_EMAIL_WORDS:
+        builder.rules.append((1, "long-email", f"The email holds {words} words: above about {MAX_EMAIL_WORDS}, it "
+                                               "isn't read to its end. Keep the answer and the numbers; the full "
+                                               "report has the rest."))
+
+    def made() -> t.Any:
+        try:
+            return Digest(*(block for block, _ in content), link=link, footer=footer or front.get("footer"),
+                          subject=context.fill(title, front.lines["title"]) if title else None,
+                          formatting=context.formatting)
+        except BriefingError as exc:
+            at = front.lines.get("link", 1) if "link" in str(exc) else 1
+            raise MarkdownError(document.where, at, "invalid-value", str(exc)) from exc
+
+    digest = step(1, made)
+    return BuiltEmail(digest, [line for _, line in content], document.where, caught, sorted(builder.rules))
+
+
+__all__ = ["LABELS", "MAX_EMAIL_WORDS", "MAX_SUBJECT", "MAX_TABLE_ROWS", "BuiltEmail", "BuiltReport", "build_email",
+           "build_report", "is_label", "pages_of"]

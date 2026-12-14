@@ -47,6 +47,7 @@ DECK_KEYS: dict[str, str] = {
     "theme": "the theme: a preset's name, a theme file next to the Markdown file, or its keys as inline JSON",
     "output": "what render makes: deck (the default), report or email; render --as overrides it",
     "pages": "a report's '#' sections as pages, each a tab: true or false (the default)",
+    "link": "an email's 'Open the full report' button: the full report's address (https://…)",
 }
 
 #: What one Markdown file can make (#318, #319); ``output:`` picks one, ``render --as`` overrides it.
@@ -345,6 +346,7 @@ class Context:
     data: Mapping[str, t.Any] = field(default_factory=dict)
     formatting: t.Any = None
     logo: Path | None = None  # the theme's, for a cover whose front matter names none
+    output: str = "deck"  # an email's charts are Matplotlib PNGs (#319)
 
     def fill(self, text: str, line: int) -> str:
         try:
@@ -1057,8 +1059,11 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
 
     try:
         document = read(markdown, DECK_KEYS, who="validate")
-        if output_of(document, output) == "report":
+        made = output_of(document, output)
+        if made == "report":
             return _validate_report(document, data, max_size, theme)
+        if made == "email":
+            return _validate_email(document, data, theme)
         built = build_deck(document, record=True, data=data, theme=theme)
     except MarkdownError as exc:
         return [Diagnostic("error", exc.code, f"{exc.where}:{exc.line}", exc.detail, exc.hint)]
@@ -1092,6 +1097,23 @@ def _validate_report(document: Document, data: Mapping[str, t.Any] | None, max_s
     for problem in validate(built.report, data, max_size=max_size):
         found.append(Diagnostic(problem.severity, problem.code, f"{where}:{line_of(problem.path)}", problem.message,
                                 problem.hint))
+    return found
+
+
+def _validate_email(document: Document, data: Mapping[str, t.Any] | None, theme: object) -> list[t.Any]:
+    """``validate`` for a Markdown file made into an email (#319): the email rules, then drawing it."""
+    from briefing._mdreport import build_email
+    from briefing.email import to_html
+    from briefing.spec._diagnostic import Diagnostic
+
+    built = build_email(document, record=True, data=data, theme=theme)
+    where = built.where
+    found = [Diagnostic("warning", "block-warning", f"{where}:{line}", message) for line, message in built.warnings]
+    found += [Diagnostic("warning", code, f"{where}:{line}", message) for line, code, message in built.rules]
+    try:
+        to_html(built.digest)
+    except BriefingError as exc:
+        found.append(Diagnostic("error", "render-error", f"{where}:1", str(exc)))
     return found
 
 

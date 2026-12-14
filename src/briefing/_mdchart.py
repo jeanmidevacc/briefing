@@ -192,8 +192,9 @@ def chart(node: Chart, context: Context) -> Block:
     if series and points:
         raise context.error(options["highlight"][0], "'highlight:' names y columns or values of x, not both.",
                             code="invalid-data")
+    draw = _mpl_figure if context.output == "email" else _figure  # mail apps show a picture (#319)
     try:
-        return Plot(_figure(node.kind, frame, x, ys, series, points, context.formatting))
+        return Plot(draw(node.kind, frame, x, ys, series, points, context.formatting))
     except BriefingError as exc:
         raise context.error(node.line, str(exc), code="invalid-data") from exc
 
@@ -251,4 +252,69 @@ def _figure(kind: str, frame: t.Any, x: str, ys: list[str], series: list[str], p
                      rangemode="tozero" if kind in ("bar", "area") else "normal")
     if kind != "scatter":
         fig.update_xaxes(type="category")
+    return fig
+
+
+def _mpl_figure(kind: str, frame: t.Any, x: str, ys: list[str], series: list[str], points: list[str],
+                formatting: t.Any) -> t.Any:
+    """The chart as a Matplotlib figure, for an email (#319): the same colours as the Plotly one."""
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import FuncFormatter
+
+    from briefing import color
+    from briefing.renderers.formatting import Formatting
+
+    fmt = formatting if formatting is not None else Formatting()
+    from matplotlib import font_manager
+
+    style = fmt.mpl_style()
+    installed = {entry.name for entry in font_manager.fontManager.ttflist}
+    family = [name for name in style[f"font.{style['font.family']}"] if name in installed] or ["DejaVu Sans"]
+    accent, tint = fmt.accent_color, color.mix(fmt.accent_color, fmt.bg_color, 0.6)
+    quiet = color.mix(fmt.muted_color, fmt.bg_color, 0.45)
+    palette = fmt.categorical()
+    labels = [_label(value) for value in frame[x]]
+    marked = [label in points for label in labels]
+    positions = list(range(len(labels))) if kind != "scatter" else list(frame[x])
+    fig = Figure(figsize=(6.4, 3.2), dpi=100, facecolor=fmt.bg_color)
+    ax = fig.subplots()
+    ax.set_facecolor(fmt.bg_color)
+    width = 0.75 / len(ys)
+    for index, y in enumerate(ys):
+        colour = accent if series and y in series else quiet if series else palette[index % len(palette)]
+        colours: t.Any = [accent if hit else tint for hit in marked] if points and len(ys) == 1 else colour
+        values = list(frame[y])
+        if kind == "bar":
+            shift = (index - (len(ys) - 1) / 2) * width
+            ax.bar([p + shift for p in positions], values, width=width, color=colours, label=y, zorder=2)
+        elif kind == "scatter":
+            ax.scatter(positions, values, c=colours, s=60, label=y, zorder=2)
+        else:
+            ax.plot(positions, values, color=colour, linewidth=2.5, label=y, zorder=2)
+            if kind == "area":
+                ax.fill_between(positions, values, color=colour, alpha=0.25, linewidth=0, zorder=1)
+            if points:
+                hits = [(p, v) for p, v, hit in zip(positions, values, marked, strict=True) if hit]
+                ax.scatter([p for p, _ in hits], [v for _, v in hits], color=accent, s=60, zorder=3)
+    units = {frame.attrs.get("units", {}).get(y, ("", "")) for y in ys}
+    prefix, suffix = units.pop() if len(units) == 1 else ("", "")
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{prefix}{v:,.10g}{suffix}"))
+    if kind != "scatter":
+        ax.set_xticks(positions, labels)
+    if kind in ("bar", "area"):
+        ax.set_ylim(bottom=0)
+    ax.set_xlabel(x, color=fmt.text_color, fontfamily=family)
+    if len(ys) == 1:
+        ax.set_ylabel(ys[0], color=fmt.text_color, fontfamily=family)
+    ax.tick_params(colors=fmt.text_color, labelfontfamily=family, length=0)
+    ax.grid(axis="y", color=fmt.border_color, linewidth=0.8, zorder=0)
+    for side, spine in ax.spines.items():
+        spine.set_visible(side == "bottom")
+        spine.set_color(fmt.border_color)
+    if len(ys) > 1:
+        legend = ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0, 1.0), ncols=len(ys))
+        for text in legend.get_texts():
+            text.set_color(fmt.text_color)
+            text.set_fontfamily(family)
+    fig.tight_layout()
     return fig
