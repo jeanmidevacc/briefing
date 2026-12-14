@@ -1,4 +1,4 @@
-"""The template gallery (#278): every template runs both ways, keeps the contract, and both ways agree."""
+"""The template gallery (#278, #322): every template runs three ways, keeps the contract, and the ways agree."""
 from __future__ import annotations
 
 import ast
@@ -11,6 +11,7 @@ import pytest
 import briefing as bf
 from briefing import gallery
 from briefing._cli import main
+from briefing._mdfile import validate_file
 from tests.contract import RULES, parse_report
 
 pytest.importorskip("plotly")
@@ -45,8 +46,46 @@ def test_each_template_keeps_the_contract(template: gallery.Template) -> None:
         rule(soup)
 
 
+#: The headings the Markdown-only variant words differently, and why (#322).
+_RENAMED = {
+    "pipeline-health": {"Every run"},  # a Markdown table holds the last 20 runs, not a searchable table of all
+    "slide-layouts": {"Full-width chart: revenue, day by day"},  # 52 weeks typed in, not 365 days
+}
+
+
+def _soup_texts(html: str, selector: str) -> list[str]:
+    return [e.get_text(" ", strip=True) for e in parse_report(html).select(selector)]
+
+
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.name)
-@pytest.mark.parametrize("variant", gallery.VARIANTS)
+def test_the_markdown_only_variant_keeps_the_contract_and_validates(template: gallery.Template) -> None:
+    for rule in RULES.values():
+        rule(parse_report(_html(template, "markdown_only")))
+    path = template.path("markdown_only", template.markdown)
+    assert [(p.code, p.message) for p in validate_file(path)] == []  # no error, no warning
+    assert main(["validate", str(path)]) == 0
+
+
+@pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.name)
+def test_the_markdown_only_variant_says_what_the_others_say(template: gallery.Template) -> None:
+    """Its numbers are typed, not worked out, so it can't be the same HTML byte for byte (#322); it
+    holds every headline number of the others, in their order, and every heading but those it
+    words differently on purpose."""
+    python, only = _html(template, "python"), _html(template, "markdown_only")
+    numbers = iter(_soup_texts(only, ".bf-bignumber__value"))
+    assert all(n in numbers for n in _soup_texts(python, ".bf-bignumber__value"))  # in order
+    headings = set(_soup_texts(only, "h1, h2"))
+    assert [h for h in _soup_texts(python, "h1, h2") if h not in headings] == sorted(_RENAMED.get(template.name, ()))
+
+
+def test_the_markdown_only_variant_needs_the_charts_extra_only_for_charts() -> None:
+    assert gallery.get("kpi-review").installs("markdown_only") == '"briefing[charts]"'
+    assert gallery.get("project-status").installs("markdown_only") == "briefing"
+    assert gallery.get("kpi-review").installs("python") == "briefing plotly"
+
+
+@pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.name)
+@pytest.mark.parametrize("variant", gallery.SCRIPTED)
 def test_each_script_says_what_to_install_and_defines_what_the_docs_run(template: gallery.Template,
                                                                         variant: str) -> None:
     source = template.path(variant, template.script).read_text(encoding="utf-8")
@@ -82,13 +121,14 @@ def test_a_wrong_name_lists_the_right_ones() -> None:
         gallery.get("kpi")
 
 
+_FLAGS = {"markdown": [], "python": ["--python-only"], "markdown_only": ["--markdown-only"]}
+
+
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.name)
-@pytest.mark.parametrize("python_only", [False, True], ids=["markdown", "python"])
-def test_new_writes_a_templates_files_and_no_more(tmp_path: Path, template: gallery.Template,
-                                                   python_only: bool) -> None:
+@pytest.mark.parametrize("variant", gallery.SCRIPTED)
+def test_new_writes_a_templates_files_and_no_more(tmp_path: Path, template: gallery.Template, variant: str) -> None:
     folder = tmp_path / "my-report"
-    assert main(["new", str(folder), "--template", template.name, *(["--python-only"] if python_only else [])]) == 0
-    variant = "python" if python_only else "markdown"
+    assert main(["new", str(folder), "--template", template.name, *_FLAGS[variant]]) == 0
     assert sorted(p.name for p in folder.iterdir()) == sorted([*template.files(variant), "README.md"])
     script = (folder / template.script).read_text(encoding="utf-8")
     assert f'TITLE = "{template.title}"' in script  # the template's own name, not the folder's (#311)
@@ -97,6 +137,37 @@ def test_new_writes_a_templates_files_and_no_more(tmp_path: Path, template: gall
     assert f"pip install {template.install}" in readme
     assert (f"`{template.data}` sample" if template.data else "its rows are written in it") in readme
     assert ("--deck" in readme) == (template.output == "report")  # --diff and --deck are for reports
+    assert readme.startswith(f"# {template.title}\n\n{'An email' if template.output == 'email' else 'A '}")
+
+
+@pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.name)
+def test_new_markdown_only_writes_the_markdown_alone_and_it_renders(tmp_path: Path, template: gallery.Template,
+                                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    folder = tmp_path / "mine"
+    assert main(["new", str(folder), "--template", template.name, "--markdown-only", "--title", "Ours"]) == 0
+    assert capsys.readouterr().out.endswith(f"python -m briefing render {template.markdown}\n")
+    assert sorted(p.name for p in folder.iterdir()) == sorted([template.markdown, "README.md"])
+    text = (folder / template.markdown).read_text(encoding="utf-8")
+    shipped = template.path("markdown_only", template.markdown).read_text(encoding="utf-8")
+    assert text.splitlines()[1] == "title: Ours"  # the title in its front matter, the rest as shipped
+    assert text.splitlines()[2:] == shipped.splitlines()[2:]
+    readme = (folder / "README.md").read_text(encoding="utf-8")
+    install = template.installs("markdown_only")
+    assert f"pip install {install}\npython -m briefing validate {template.markdown}" in readme
+    assert "load()" not in readme and template.script not in readme
+    assert main(["render", str(folder / template.markdown)]) == 0
+    html = (folder / f"{template.output}.html").read_text(encoding="utf-8")
+    assert "Ours" in parse_report(html).get_text()
+
+
+def test_new_takes_one_way_of_writing_a_template(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["new", str(tmp_path), "--python-only", "--markdown-only"])
+    assert "not allowed with" in capsys.readouterr().err
+    with pytest.raises(bf.BriefingError, match="pass one of them"):
+        from briefing._scaffold import new_project
+
+        new_project(tmp_path, python_only=True, markdown_only=True)
 
 
 def test_new_lists_the_templates(capsys: pytest.CaptureFixture[str]) -> None:

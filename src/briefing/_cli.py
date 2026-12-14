@@ -75,8 +75,12 @@ def _parser() -> argparse.ArgumentParser:
     new.add_argument("folder", type=Path, nargs="?", help="the project's folder (created if needed)")
     new.add_argument("--template", metavar="NAME",
                      help="the template to start from (default: pipeline-health)")
-    new.add_argument("--python-only", action="store_true",
-                     help="the template written in Python alone, without its Markdown")
+    written = new.add_mutually_exclusive_group()
+    written.add_argument("--python-only", action="store_true",
+                         help="the template written in Python alone, without its Markdown")
+    written.add_argument("--markdown-only", action="store_true",
+                         help="the template written in Markdown alone, every number typed in it, rendered by "
+                              "python -m briefing render")
     new.add_argument("--list", action="store_true", help="list the templates, and write nothing")
     new.add_argument("--title", help="the title (default: the template's name, or without --template the "
                                       "folder's name)")
@@ -491,7 +495,7 @@ def _new(args: argparse.Namespace) -> int:
         raise BriefingError("new needs a folder to write the project in: python -m briefing new my-report "
                             "[--template NAME]. --list lists the templates.")
     written = new_project(args.folder, title=args.title, force=args.force, template=args.template,
-                          python_only=args.python_only)
+                          python_only=args.python_only, markdown_only=args.markdown_only)
     for path in written:
         print(f"wrote {path}")
     if args.template == SOURCE_TEMPLATE:
@@ -499,6 +503,10 @@ def _new(args: argparse.Namespace) -> int:
               "skill needs in them")
         return 0
     template = gallery.get(args.template or DEFAULT_TEMPLATE)
+    if args.markdown_only:
+        print(f"next: pip install {template.installs('markdown_only')}, then cd {args.folder} && python -m briefing "
+              f"render {template.markdown}")
+        return 0
     print(f"next: pip install {template.install}, then cd {args.folder} && python {template.script} --open")
     return 0
 

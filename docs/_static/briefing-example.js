@@ -36,7 +36,7 @@
   else init();
 })();
 
-/* A template's two variants as tabs (#278), and the Designs page's looks (#320): the reader's
+/* A template's variants as tabs (#278), and the Designs page's looks (#320): the reader's
    choice stays from page to page. A box's data-bf-key names what it remembers, and the boxes
    that share it switch together. */
 (function () {

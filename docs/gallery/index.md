@@ -4,22 +4,28 @@ A template is a whole report, slide deck or email to copy: it runs as it is on a
 {doc}`../guides/datasets`, and once it runs you point `load()` at your own data. It's code you own, made of the blocks
 the other guides describe, not a new kind of block or theme.
 
-Each template is written two ways, and both make the same report, deck or email, byte for byte:
+Each template is written three ways. The first two make the same report, deck or email, byte for
+byte; the third says the same with its numbers typed in, as they stood on the sample:
 
-| | Markdown + Python | Python |
-| --- | --- | --- |
-| Files | `report.md`, the words with `{values}` and `::: block` slots ({doc}`../guides/markdown`), and `build_report.py`, which loads the data, works out the numbers and builds the blocks | `build_report.py` alone: the blocks and the words, in Python |
-| For a deck | `deck.md` and `build_deck.py`, with {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` | `build_deck.py` alone |
-| For an email | `email.md` and `build_email.py`, with {func}`bf.email.from_markdown <briefing.email.from_markdown>` | `build_email.py` alone |
-| Suits | Prose that someone else edits; long narratives | Code-first teams; reports built in loops |
+| | Markdown + Python | Python | Markdown only |
+| --- | --- | --- | --- |
+| Files | `report.md`, the words with `{values}` and `::: block` slots ({doc}`../guides/markdown`), and `build_report.py`, which loads the data, works out the numbers and builds the blocks | `build_report.py` alone: the blocks and the words, in Python | `report.md` alone: the words, the numbers, the tables and each chart's rows ({doc}`../guides/markdown-deck`) |
+| For a deck | `deck.md` and `build_deck.py`, with {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` | `build_deck.py` alone | `deck.md` alone |
+| For an email | `email.md` and `build_email.py`, with {func}`bf.email.from_markdown <briefing.email.from_markdown>` | `build_email.py` alone | `email.md` alone |
+| Runs with | `python build_report.py` | `python build_report.py` | `python -m briefing render report.md` |
+| Suits | Prose that someone else edits; long narratives | Code-first teams; reports built in loops | A one-off written by hand or by an agent; no Python to keep |
 
-Each template's page shows both, as tabs, over a live preview. Your choice of tab stays from page to page.
+Each template's page shows all three, as tabs, over a live preview. Your choice of tab stays from page to page.
+The Markdown-only variant draws a few things differently, as Markdown can hold them: a table of the
+last runs rather than every run, a table rather than a calendar, a line of text rather than
+status chips.
 
 Start a project from one on the command line:
 
 ```bash
 python -m briefing new my-report --template kpi-review                 # Markdown + Python
 python -m briefing new my-report --template kpi-review --python-only   # Python
+python -m briefing new my-report --template kpi-review --markdown-only # Markdown only
 python -m briefing new my-deck --template quarterly-review             # a deck
 python -m briefing new my-email --template daily-digest                # an email
 python -m briefing new --list                                          # every template

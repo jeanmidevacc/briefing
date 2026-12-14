@@ -35,9 +35,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any folder, and `python -m briefing skill --agents-md` prints the same workflow as a section
   for `AGENTS.md`. CI checks every skill with the Agent Skills standard's own checker
   (`skills-ref`).
+- A third way to write each template of the gallery: Markdown only (#322).
+  `python -m briefing new my-deck --template quarterly-review --markdown-only` writes `deck.md`
+  and a README, nothing else: every number, table and chart's rows typed in the file, which
+  `python -m briefing validate` checks and `python -m briefing render` draws. All sixteen
+  templates have one, reports and emails as well as decks, and each template's page shows it
+  as a third tab. It holds the other variants' headline numbers and headings; a few things are
+  drawn as Markdown can hold them (a table of the last runs, a line of text for status chips).
 
 ### Fixed
 
+- A project's README from an email template begins "An email", not "A email" (#322).
 - A slide or an email counts only the words a reader sees (#358). HTML tags and their
   attributes, link targets and `{#anchor}` names no longer count towards `long-slide` or
   `long-email`, so a slide holding a raw-HTML layout with a few words is no longer called long.

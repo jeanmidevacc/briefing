@@ -120,7 +120,8 @@ Sending stays yours: `message` is a standard `EmailMessage` for SMTP, the Gmail 
 - **In Markdown:** the prose lives in a `.md` file, with `{values}` and `::: block name` slots
   that Python fills: `bf.from_markdown("report.md", values=facts, blocks={"kpis": kpis})`.
 - **From a template:** the [template gallery](https://briefing.readthedocs.io/en/stable/gallery/)
-  has whole reports to copy, each written two ways, in Markdown and Python or in Python alone.
+  has whole reports to copy, each written three ways: in Markdown and Python, in Python alone,
+  or in Markdown alone with every number typed in (`--markdown-only`).
   `python -m briefing new my-report --template kpi-review` writes one, ready to run;
   `bf.run` gives its build script `--open`, `--spec` and `--diff`.
 - **As JSON, by an agent:** the same blocks and options as JSON. `python -m briefing reference`
