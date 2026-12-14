@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import email
 import email.policy
+import re
 import typing as t
 from pathlib import Path
 
@@ -147,3 +148,13 @@ def test_to_eml_writes_a_message_a_mail_app_opens(tmp_path: Path) -> None:
 def test_a_dark_theme() -> None:
     body, _ = bf.email.to_html(_digest(), formatting=bf.Formatting.dark())
     assert "background: #0f172a" in body
+
+
+def test_a_computed_change_takes_the_theme_s_colours() -> None:
+    """#343: good and bad are the theme's up and down colours, as in a report."""
+    themed = bf.Formatting(up_color="#1d7471", down_color="#7a2440")
+    digest = bf.email.Digest(bf.BigNumber("Revenue", 120, prev_value=100), bf.BigNumber("Orders", 80, prev_value=100),
+                             bf.BigNumber("Churn", 2.0, prev_value=2.5, higher_is_better=False))
+    html, _ = bf.email.to_html(digest, themed)
+    colours = re.findall(r'font-size: 14px; color: (#[0-9a-f]{6})">[▲▼]', html)
+    assert colours == ["#1d7471", "#7a2440", "#1d7471"]

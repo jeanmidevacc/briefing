@@ -737,7 +737,7 @@
           "default": "percent"
         },
         "higher_is_better": {
-          "description": "With `prev_value`: `True` shows a rise in green, `False` a fall (churn, cost, latency).",
+          "description": "With `prev_value`: `True` shows a rise in the theme's `up_color` (green by default), `False` a fall (churn, cost, latency).",
           "anyOf": [
             {
               "type": "boolean"

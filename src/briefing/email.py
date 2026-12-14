@@ -223,7 +223,7 @@ class _Writer:
         if change is not None:
             arrow = "" if up is None else ("▲ " if up else "▼ ")
             if good is not None:
-                colour = "#16a34a" if good else "#dc2626"
+                colour = self.fmt.up_color if good else self.fmt.down_color  # the theme's, as in a report (#343)
             elif up is not None:
                 colour = self.fmt.up_color if up else self.fmt.down_color
             else:
