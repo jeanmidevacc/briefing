@@ -76,6 +76,12 @@ CODES: dict[str, tuple[Severity, str]] = {
     "invalid-color": ("error", "A theme's colour that briefing can't read: write it as hex, such as #0f766e."),
     "low-contrast": ("error", "A theme's text, muted text or text on the accent has less than 4.5:1 contrast "
                               "with what it sits on."),
+    "palette-too-close": ("warning", "Two colours of a theme's palette are hard to tell apart: move them apart, "
+                                     "in hue or lightness."),
+    "palette-colour-blind": ("warning", "Two colours of a theme's palette look alike to colour-blind readers "
+                                        "(protanopia or deuteranopia): move them apart in lightness."),
+    "palette-low-contrast": ("warning", "A colour of a theme's palette has less than 3:1 contrast with the "
+                                        "background, so its marks fade into the page."),
     "too-big": ("warning", "The rendered report is bigger than max_size (10 MB by default); the message "
                            "names its largest parts."),
 }

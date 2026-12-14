@@ -10,6 +10,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Eleven new theme presets (#350): `afterglow`, `afterglow-night`, `dungeon-ledger`,
+  `neon-arcade`, `orbital-hud`, `pixel-meadow`, `frostbound`, `ink-and-vermilion`, `pit-lane`,
+  `handheld` and `close-quarters`, by name everywhere a preset goes:
+  `bf.Formatting.preset("pit-lane")`, `{"preset": "pit-lane"}` in a theme file, `theme: pit-lane`
+  in a Markdown file and `--theme pit-lane`. `bf.Formatting.presets()` lists every preset with
+  its mood and whether it is dark, and `python -m briefing theme --list` prints them. Every
+  preset passes the colour checks: text, muted text and accent at 4.5:1 on the background and
+  the surface, and chart series and up/down colours that colour-blind readers tell apart.
+- Two theme tokens (#350). `palette` is the colours charts draw their series in, in order:
+  `plotly_template()`, `mpl_style()` and a Markdown file's charts use it, and a theme without
+  one derives its palette from the accent, as before. `validate` checks it against the
+  background, with warnings that don't stop the render: `palette-low-contrast`,
+  `palette-too-close` and `palette-colour-blind`. `cover` is `"accent"` (the default) or
+  `"quiet"`: a deck's cover, closing and section slides keep the page's background, with the
+  title in the text colour over an accent rule; the dark new presets use it. Both go in theme
+  files, the JSON form and Markdown front matter like any token.
+- The theming page opens with every built-in look (#350): a card each, with a report and a
+  deck's cover and chart slide, its mood, its colours and the three ways to use it, a filter for
+  light or dark looks, and a section per look with the same report live and its tokens. The
+  Designs page shows the same deck in every look.
+
+### Changed
+
+- The first five presets have slightly different shades so they pass the same checks (#350):
+  `dark`'s up colour is lighter (`#3ab95f`), and `corporate`, `minimal`, `ocean` and `warm` have
+  a darker or lighter up, down or muted colour (each a small step in lightness from the old one),
+  so up and down stay apart for colour-blind readers and muted text reads at 4.5:1.
+
 ## [0.19.0] - 2026-12-14
 
 ### Added

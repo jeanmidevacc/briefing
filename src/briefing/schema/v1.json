@@ -4433,7 +4433,18 @@
             "corporate",
             "minimal",
             "ocean",
-            "warm"
+            "warm",
+            "afterglow",
+            "afterglow-night",
+            "dungeon-ledger",
+            "neon-arcade",
+            "orbital-hud",
+            "pixel-meadow",
+            "frostbound",
+            "ink-and-vermilion",
+            "pit-lane",
+            "handheld",
+            "close-quarters"
           ]
         },
         {
@@ -4493,15 +4504,42 @@
                 "justify"
               ]
             },
+            "palette": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "The colours charts draw their series in, in order (hex): what plotly_template, mpl_style and a Markdown file's charts use. Without it, categorical derives them from the accent."
+            },
+            "cover": {
+              "type": "string",
+              "description": "A deck's cover, closing and section slides: `\"accent\"` fills them with the accent colour; `\"quiet\"` keeps the page's background, the title in the text colour under an accent rule and the section's number in the accent.",
+              "enum": [
+                "accent",
+                "quiet"
+              ]
+            },
             "preset": {
               "enum": [
                 "dark",
                 "corporate",
                 "minimal",
                 "ocean",
-                "warm"
+                "warm",
+                "afterglow",
+                "afterglow-night",
+                "dungeon-ledger",
+                "neon-arcade",
+                "orbital-hud",
+                "pixel-meadow",
+                "frostbound",
+                "ink-and-vermilion",
+                "pit-lane",
+                "handheld",
+                "close-quarters"
               ],
-              "description": "starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it"
+              "description": "starts from a preset (python -m briefing theme --list lists them); the other keys override it"
             },
             "accent": {
               "type": "string",

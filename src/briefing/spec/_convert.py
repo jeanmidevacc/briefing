@@ -592,7 +592,7 @@ class Reader:
         for problem in found:
             self._add(problem.severity, problem.code,
                       _join(path, problem.key) if problem.key else path, problem.message, problem.hint)
-        if found:
+        if any(problem.severity == "error" for problem in found):  # a palette's warnings don't stop it (#350)
             return None, False
         return read_theme(value).formatting, True
 

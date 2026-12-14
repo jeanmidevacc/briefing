@@ -998,7 +998,7 @@ def front_theme(document: Document, theme: object = None) -> t.Any:
 def _read_theme(document: Document, value: object, folder: Path, key: str, line: int) -> t.Any:
     from briefing import _theme
 
-    found = _theme.problems(value, folder)
+    found = [p for p in _theme.problems(value, folder) if p.severity == "error"]  # warnings: theme_warnings
     if found:
         first = found[0]
         where = "--theme" if key == "--theme" else f"'{key}:'"
@@ -1049,16 +1049,51 @@ def build_deck(
 _SLIDE_PATH = re.compile(r"^/slides/(\d+)")
 
 
+#: The codes of a theme's warnings (#350: its palette), which ``theme_warnings`` reports once.
+_THEME_WARNINGS = frozenset(("palette-too-close", "palette-colour-blind", "palette-low-contrast"))
+
+
+def theme_warnings(document: Document) -> list[t.Any]:
+    """The warnings of the front matter's theme (#350: its palette), at the line that names it;
+    ``--theme``'s are the command line's own."""
+    from briefing import _theme
+    from briefing.spec._diagnostic import Diagnostic
+
+    front = document.front
+    key = "theme" if front.get("theme") else "accent" if front.get("accent") else None
+    if key is None:
+        return []
+    value = front.get(key) if key == "theme" else {"accent": front.get(key)}
+    return [Diagnostic("warning", p.code, f"{document.where}:{front.lines[key]}",
+                       f"'{key}:' ({p.key}): {p.message}" if p.key else p.message, p.hint)
+            for p in _theme.problems(value, document.folder) if p.severity == "warning"]
+
+
 def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
                   max_size: int | str | None = None, theme: object = None, output: str | None = None) -> list[t.Any]:
     """Every problem in a Markdown file, each at its line (``q4.md:12``): ``validate`` for
     ``.md`` files. A problem in the file itself stops there; then the deck is checked as any
     deck is, each problem pointing at the line its slide starts on."""
     from briefing.spec._diagnostic import Diagnostic
-    from briefing.spec._validate import validate
 
     try:
         document = read(markdown, DECK_KEYS, who="validate")
+    except MarkdownError as exc:
+        return [Diagnostic("error", exc.code, f"{exc.where}:{exc.line}", exc.detail, exc.hint)]
+    except BriefingError as exc:  # the file itself can't be read
+        return [Diagnostic("error", "unreadable-file", "", str(exc))]
+    found = _validate_document(document, data, max_size, theme, output)
+    if theme is None and not any(d.severity == "error" for d in found):
+        found = [*theme_warnings(document), *found]
+    return found
+
+
+def _validate_document(document: Document, data: Mapping[str, t.Any] | None, max_size: int | str | None,
+                       theme: object, output: str | None) -> list[t.Any]:
+    from briefing.spec._diagnostic import Diagnostic
+    from briefing.spec._validate import validate
+
+    try:
         made = output_of(document, output)
         if made == "report":
             return _validate_report(document, data, max_size, theme)
@@ -1072,6 +1107,8 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
     where = built.where
     found = [Diagnostic("warning", "block-warning", f"{where}:{line}", message) for line, message in built.warnings]
     for problem in validate(built.deck, data, max_size=max_size):
+        if problem.code in _THEME_WARNINGS:  # theme_warnings gives them at the theme's line
+            continue
         slide = _SLIDE_PATH.match(problem.path)
         line = built.lines[int(slide.group(1))] if slide and int(slide.group(1)) < len(built.lines) else 1
         found.append(Diagnostic(problem.severity, problem.code, f"{where}:{line}", problem.message, problem.hint))
@@ -1095,6 +1132,8 @@ def _validate_report(document: Document, data: Mapping[str, t.Any] | None, max_s
         return built.paths[max(hits, key=len)] if hits else 1
 
     for problem in validate(built.report, data, max_size=max_size):
+        if problem.code in _THEME_WARNINGS:  # theme_warnings gives them at the theme's line
+            continue
         found.append(Diagnostic(problem.severity, problem.code, f"{where}:{line_of(problem.path)}", problem.message,
                                 problem.hint))
     return found

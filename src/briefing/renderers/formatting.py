@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import typing as t
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from briefing._error import BriefingError
@@ -112,6 +112,12 @@ class Formatting:
     ``radius``         — border-radius applied to cards, badges, buttons
     ``width``          — report container max-width (NARROW / MEDIUM / FULL or CSS value)
     ``text_alignment`` — paragraph text alignment
+    ``palette``        — the colours charts draw their series in, in order
+    ``cover``          — a deck's cover, closing and section slides: ``"accent"`` or ``"quiet"``
+
+    Built-in looks by name — sixteen presets, listed by :meth:`presets`::
+
+        bf.Formatting.preset("dungeon-ledger")
 
     Args:
         accent_color: Tab underlines, active borders, links and focus rings.
@@ -126,6 +132,12 @@ class Formatting:
         radius: Corner radius of cards, badges and buttons.
         width: Content width: a :class:`Width` (``NARROW``, ``MEDIUM``, ``FULL``) or a CSS value.
         text_alignment: Paragraph alignment in ``Text`` blocks (a :class:`TextAlignment`).
+        palette: The colours charts draw their series in, in order (hex): what
+            :meth:`plotly_template`, :meth:`mpl_style` and a Markdown file's charts use. Without
+            it, :meth:`categorical` derives them from the accent.
+        cover: A deck's cover, closing and section slides: ``"accent"`` fills them with the
+            accent colour; ``"quiet"`` keeps the page's background, the title in the text colour
+            under an accent rule and the section's number in the accent.
     """
 
     # ── primary colours ───────────────────────────────────────────────────────
@@ -147,6 +159,21 @@ class Formatting:
     # ── layout ────────────────────────────────────────────────────────────────
     width: Width | str = Width.MEDIUM
     text_alignment: TextAlignment | str = TextAlignment.LEFT
+
+    # ── charts and decks (#350) ───────────────────────────────────────────────
+    palette: t.Sequence[str] | None = field(default=None)  # a tuple once built
+    cover: str = "accent"
+
+    def __post_init__(self) -> None:
+        from briefing import color
+
+        if self.palette is not None:
+            if isinstance(self.palette, str) or not isinstance(self.palette, Sequence) or not self.palette:
+                raise BriefingError(f"Formatting: palette is a list of hex colours, such as ['#a8452c', '#2a9d8f'], "
+                                    f"not {self.palette!r}.")
+            self.palette = tuple(color.check_hex(c, "Formatting: palette: each colour") for c in self.palette)
+        if self.cover not in COVERS:
+            raise BriefingError(f"Formatting: cover is {' or '.join(map(repr, COVERS))}, not {self.cover!r}.")
 
     # ── helpers ───────────────────────────────────────────────────────────────
 
@@ -196,7 +223,8 @@ class Formatting:
         "#00c3fc", "#ee5e23", "#4ca77b", "#a670f3", "#fcdf00", "#ff89bf", "#ffa10e")
 
     def categorical(self) -> list[str]:
-        """The theme's categorical palette: its accent, then the hues that stay apart from it.
+        """The theme's categorical palette: its ``palette`` when it has one (#350); else its
+        accent, then the hues that stay apart from it.
 
         Example::
 
@@ -205,6 +233,8 @@ class Formatting:
         """
         from briefing import color
 
+        if self.palette:
+            return list(self.palette)
         dark = color.lightness(color.check_hex(self.bg_color, "bg_color")) < 0.5
         base = self.CATEGORICAL_DARK if dark else self.CATEGORICAL_LIGHT
         accent = color.check_hex(self.accent_color, "accent_color")
@@ -230,7 +260,8 @@ class Formatting:
 
     def plotly_template(self, palette: t.Any = None) -> t.Any:
         """A Plotly template in the report's theme: its font, text and border colours, see-through
-        backgrounds, and ``palette`` (or :meth:`categorical`) as the colours of the traces.
+        backgrounds, and ``palette`` (else the theme's own, :meth:`categorical`) as the colours of
+        the traces.
 
         Args:
             palette: A :class:`~briefing.Scale` (a named palette) or a list of hex colours.
@@ -283,7 +314,7 @@ class Formatting:
         }
 
     @classmethod
-    def from_accent(cls, accent: str, dark: bool = False, **overrides: str) -> Formatting:
+    def from_accent(cls, accent: str, dark: bool = False, **overrides: t.Any) -> Formatting:
         """A whole theme from one brand colour (#179).
 
         The background, surfaces, borders and text are neutrals tinted a little toward the
@@ -341,60 +372,230 @@ class Formatting:
         })
 
     @classmethod
-    def dark(cls, **overrides: str) -> Formatting:
+    def preset(cls, name: str, **overrides: t.Any) -> Formatting:
+        """A built-in look by its name (#350), as theme files and ``--theme`` name it.
+
+        Args:
+            name: The preset's name, as :meth:`presets` lists them: ``"dark"``,
+                ``"dungeon-ledger"``… (``"default"`` is briefing's own look).
+            **overrides: Any token to set by hand.
+
+        Example::
+
+            bf.Formatting.preset("afterglow-night", radius="0")
+        """
+        if name == "default":
+            return cls(**overrides)
+        if name in _CLASSIC:
+            return t.cast(Formatting, getattr(cls, name)(**overrides))
+        if name not in _LOOKS:
+            raise BriefingError(f"There is no preset {name!r}. Pass one of: {', '.join(PRESET_NAMES)}.")
+        return cls(**{**_LOOKS[name], **overrides})
+
+    @classmethod
+    def presets(cls) -> list[Preset]:
+        """Every built-in look (#350): its name, its mood in a line, and whether its page is dark.
+
+        Example::
+
+            [p.name for p in bf.Formatting.presets() if p.dark]
+        """
+        from briefing import color
+
+        return [Preset(name, _MOODS[name], color.lightness(cls.preset(name).bg_color) < 0.5)
+                for name in PRESET_NAMES]
+
+    @classmethod
+    def dark(cls, **overrides: t.Any) -> Formatting:
         """Slate dark theme — easy on the eyes, great for dashboards."""
         return cls(**{
             "bg_color": "#0f172a", "surface_color": "#1e293b",
             "border_color": "#334155", "text_color": "#e2e8f0",
             "muted_color": "#94a3b8", "accent_color": "#818cf8",
+            "up_color": "#3ab95f",  # lighter than the default green, so it stays apart from red for every reader
             **overrides,
         })
 
     @classmethod
-    def corporate(cls, **overrides: str) -> Formatting:
+    def corporate(cls, **overrides: t.Any) -> Formatting:
         """Clean blue corporate style — neutral tones, blue accent."""
         return cls(**{
             "bg_color": "#f8fafc", "surface_color": "#f1f5f9",
             "border_color": "#e2e8f0", "text_color": "#0f172a",
-            "muted_color": "#64748b", "accent_color": "#0369a1",
+            "muted_color": "#617188", "accent_color": "#0369a1",
+            "down_color": "#c30008",  # darker than the default red: apart from green for every reader
             "radius": "0.25rem",
             "font": "'Helvetica Neue', Helvetica, Arial, 'Nimbus Sans', 'Liberation Sans', sans-serif",
             **overrides,
         })
 
     @classmethod
-    def minimal(cls, **overrides: str) -> Formatting:
+    def minimal(cls, **overrides: t.Any) -> Formatting:
         """Ultra-clean minimal style — white space, black text, hairline borders."""
         return cls(**{
             "bg_color": "#ffffff", "surface_color": "#fafafa",
             "border_color": "#d4d4d4", "text_color": "#171717",
             "muted_color": "#737373", "accent_color": "#171717",
+            "up_color": "#1da64d", "down_color": "#c6000d",
             "radius": "0.125rem",
             "font": "Avenir, 'Avenir Next', Corbel, 'URW Gothic', 'URW Gothic L', sans-serif",
             **overrides,
         })
 
     @classmethod
-    def ocean(cls, **overrides: str) -> Formatting:
+    def ocean(cls, **overrides: t.Any) -> Formatting:
         """Deep teal ocean theme — rich mid-dark, emerald accent."""
         return cls(**{
             "bg_color": "#0d2137", "surface_color": "#112d45",
             "border_color": "#1e4060", "text_color": "#e0f2fe",
             "muted_color": "#7ab8d4", "accent_color": "#10b981",
+            "up_color": "#3ebd62", "down_color": "#e02b29",
             "font": "Seravek, 'Gill Sans Nova', Calibri, Ubuntu, 'DejaVu Sans', sans-serif",
             **overrides,
         })
 
     @classmethod
-    def warm(cls, **overrides: str) -> Formatting:
+    def warm(cls, **overrides: t.Any) -> Formatting:
         """Warm sand theme — cream backgrounds, amber accent."""
         return cls(**{
             "bg_color": "#fefce8", "surface_color": "#fef9c3",
             "border_color": "#fde68a", "text_color": "#1c1917",
-            "muted_color": "#78716c", "accent_color": "#b45309",
+            "muted_color": "#77706b", "accent_color": "#b45309",
+            "down_color": "#c30008",
             "font": "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, 'DejaVu Serif', serif",
             **overrides,
         })
 
 
-__all__ = ["Formatting", "TextAlignment", "Width"]
+#: What a deck's cover, closing and section slides can be: filled with the accent, or quiet (#350).
+COVERS: tuple[str, ...] = ("accent", "quiet")
+
+
+@dataclass(frozen=True)
+class Preset:
+    """A built-in look, as :meth:`Formatting.presets` lists it.
+
+    Args:
+        name: Its name, for :meth:`Formatting.preset`, a theme file's ``"preset"`` and ``--theme``.
+        mood: What it looks like, in a line.
+        dark: Whether its page is dark.
+    """
+
+    name: str
+    mood: str
+    dark: bool
+
+
+#: The first five presets, each also a class method (Formatting.dark()…).
+_CLASSIC: tuple[str, ...] = ("dark", "corporate", "minimal", "ocean", "warm")
+
+#: Each preset's mood, in a line: what the docs, ``theme --list`` and skills show.
+_MOODS: dict[str, str] = {
+    "dark": "Slate at night: easy on the eyes, an indigo accent",
+    "corporate": "Clean and neutral: cool greys, a blue accent",
+    "minimal": "White space, black text, hairline borders",
+    "ocean": "Deep teal water, an emerald accent",
+    "warm": "Cream paper, an amber accent, serif",
+    "afterglow": "Warm sand at sunset, glowing teal light, an indigo night",
+    "afterglow-night": "The same, after dark: indigo, embers, glyph glow",
+    "dungeon-ledger": "Dark-fantasy ledger: parchment, oxblood, brass, serif",
+    "neon-arcade": "Arcade at night: magenta, cyan, mono type, no corners",
+    "orbital-hud": "Sci-fi HUD: deep navy, cyan, condensed type, sharp",
+    "pixel-meadow": "Cozy farm: cream, leaf green, round corners",
+    "frostbound": "Survival in the cold: ice, slate, quiet blue",
+    "ink-and-vermilion": "Martial-arts epic: rice paper, ink, seal red",
+    "pit-lane": "Race telemetry: carbon, signal orange, full width",
+    "handheld": "Pocket console: olive greens, mono type, no corners",
+    "close-quarters": "Tactical night: near-black, signal red, pale steel, condensed and sharp",
+}
+
+_OPTIMA = "Optima, Candara, 'Segoe UI', 'Noto Sans', sans-serif"
+_MONO = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+
+#: The presets designed on 13 Dec 2026 (#350), as tokens. Each passes bf.color.check (its palette
+#: and its up/down pair) and keeps text, muted text and the accent at 4.5:1 on the background and
+#: the surface (tests/test_presets.py). Three accents were darkened a shade (OKLab distance 1 or
+#: less) to reach 4.5:1 on the surface: pixel-meadow, frostbound and ink-and-vermilion.
+_LOOKS: dict[str, dict[str, t.Any]] = {
+    # Inspired by: thatgamecompany, the art of Journey (2012) and Sky: Children of the Light (2019):
+    #   desert dunes at sunset, a deep red cloth, glowing glyph light, pastel cloud kingdoms, candle gold.
+    #   Palette family and mood only; no logo, font, name or symbol is taken from the games.
+    "afterglow": {
+        "bg_color": "#fbf6ee", "surface_color": "#f4e9d8", "border_color": "#e8d6bb", "text_color": "#2a2340",
+        "muted_color": "#6f6480", "accent_color": "#a8452c", "up_color": "#1d7471", "down_color": "#7a2440",
+        "font": _OPTIMA, "radius": "0.75rem",
+        "palette": ("#a8452c", "#2a9d8f", "#b07d1e", "#6a5ca8", "#2a2340"),
+    },
+    "afterglow-night": {
+        "bg_color": "#16132a", "surface_color": "#211c3a", "border_color": "#342d55", "text_color": "#f3ecdf",
+        "muted_color": "#b5aac6", "accent_color": "#e08a5a", "up_color": "#5fd3c6", "down_color": "#e0688a",
+        "font": _OPTIMA, "radius": "0.75rem",
+        "palette": ("#d9734a", "#8ee6dc", "#e8c36a", "#8b7bd6", "#f08aa6"), "cover": "quiet",
+    },
+    # The eight moods below are original: no single source.
+    "dungeon-ledger": {
+        "bg_color": "#f4ecd8", "surface_color": "#ebdfc4", "border_color": "#d6c6a3", "text_color": "#2b1d14",
+        "muted_color": "#6b5a48", "accent_color": "#8b1e2d", "up_color": "#253f19", "down_color": "#b5401d",
+        "font": "Charter, 'Bitstream Charter', 'Iowan Old Style', Georgia, serif", "radius": "0.125rem",
+        "palette": ("#691722", "#366743", "#ac7c14", "#2c3f6b", "#1b110a"),
+    },
+    "neon-arcade": {
+        "bg_color": "#0d0b1a", "surface_color": "#17142b", "border_color": "#2c2650", "text_color": "#f2efff",
+        "muted_color": "#a39cc7", "accent_color": "#ff3ea5", "up_color": "#3ef2c2", "down_color": "#ff8a3d",
+        "font": _MONO, "radius": "0",
+        "palette": ("#ff3ea5", "#3ef2c2", "#ffe14d", "#8f7bff", "#ff8a3d"), "cover": "quiet",
+    },
+    "orbital-hud": {
+        "bg_color": "#07131f", "surface_color": "#0d1f30", "border_color": "#1d3a52", "text_color": "#d8ecf7",
+        "muted_color": "#7fa3b8", "accent_color": "#35d0ff", "up_color": "#5ce08a", "down_color": "#ff5c6c",
+        "font": "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif", "radius": "0",
+        "palette": ("#35d0ff", "#6de396", "#ffb624", "#ff23c0", "#dbeeff"), "cover": "quiet",
+    },
+    "pixel-meadow": {
+        "bg_color": "#fbf6e9", "surface_color": "#f1ead3", "border_color": "#e2d6b5", "text_color": "#3a2f23",
+        "muted_color": "#6e604c", "accent_color": "#3c772b", "up_color": "#1e3b16", "down_color": "#b04a2e",
+        "font": "'Trebuchet MS', 'Segoe UI', 'Noto Sans', sans-serif", "radius": "0.9rem",
+        "palette": ("#305c23", "#2f6fa8", "#c0632a", "#a3426e", "#3a2f23"),
+    },
+    "frostbound": {
+        "bg_color": "#eef4f8", "surface_color": "#e1ebf2", "border_color": "#c9d7e2", "text_color": "#1b2b38",
+        "muted_color": "#566b7c", "accent_color": "#2e6e9e", "up_color": "#113c32", "down_color": "#b8443a",
+        "font": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", "radius": "0.25rem",
+        "palette": ("#2f6f9f", "#1a5b4d", "#c2622d", "#4b3d82", "#1b2b38"),
+    },
+    "ink-and-vermilion": {
+        "bg_color": "#f7f3ea", "surface_color": "#efe8da", "border_color": "#ddd3c2", "text_color": "#161412",
+        "muted_color": "#665e54", "accent_color": "#c0380f", "up_color": "#152f25", "down_color": "#9b2c2c",
+        "font": "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif", "radius": "0",
+        "palette": ("#af3410", "#161412", "#2f6b55", "#2f4f8a", "#b0862e"),
+    },
+    "pit-lane": {
+        "bg_color": "#16181c", "surface_color": "#1f2227", "border_color": "#30343b", "text_color": "#eceff3",
+        "muted_color": "#9aa1ab", "accent_color": "#ff6a13", "up_color": "#39d98a", "down_color": "#ff394c",
+        "font": "'Helvetica Neue', Helvetica, Arial, sans-serif", "radius": "0.25rem", "width": "full",
+        "palette": ("#ff6a13", "#39c2ff", "#39d98a", "#ebecef", "#ac5cfb"), "cover": "quiet",
+    },
+    "handheld": {
+        "bg_color": "#e3ecc2", "surface_color": "#cfdca3", "border_color": "#a9bd78", "text_color": "#22301a",
+        "muted_color": "#3f5129", "accent_color": "#2f4a1f", "up_color": "#172b0f", "down_color": "#7a3b1d",
+        "font": _MONO, "radius": "0",
+        "palette": ("#172b0f", "#5f8a2c", "#7a3b1d", "#2a4a6b"),
+    },
+    # Inspired by: Ubisoft, Tom Clancy's Rainbow Six Siege, its website (screenshot of 13 Dec 2026):
+    #   near-black bars, the signal red-orange of its navigation, pale steel lettering, embers and smoke.
+    #   Colours sampled from the page; no logo, font, name or symbol is taken from the game.
+    "close-quarters": {
+        "bg_color": "#0c0c12", "surface_color": "#15161e", "border_color": "#2a3036", "text_color": "#dde5ee",
+        "muted_color": "#aebac6", "accent_color": "#fc3c2a", "up_color": "#7fb8e8", "down_color": "#fc3c2a",
+        "font": "'Bahnschrift Condensed', Bahnschrift, 'DIN Condensed', 'Roboto Condensed', 'Arial Narrow', "
+                "sans-serif",
+        "radius": "0",
+        "palette": ("#fc3c2a", "#ccd8e4", "#f0a070", "#5b8fc8"), "cover": "quiet",
+    },
+}
+
+#: Every preset's name, in the order the docs and ``theme --list`` show them.
+PRESET_NAMES: tuple[str, ...] = (*_CLASSIC, *_LOOKS)
+
+
+__all__ = ["COVERS", "PRESET_NAMES", "Formatting", "Preset", "TextAlignment", "Width"]

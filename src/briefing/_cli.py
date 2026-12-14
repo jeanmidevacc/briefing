@@ -101,14 +101,18 @@ def _parser() -> argparse.ArgumentParser:
 
     theme = commands.add_parser("theme", help="print a theme file to start from: a theme from one colour, or a preset",
                                 description="Print a theme file (every token, as JSON) to save as theme.json and "
-                                "edit: python -m briefing theme --accent '#0f766e' > theme.json")
+                                "edit: python -m briefing theme --accent '#0f766e' > theme.json. --list lists the "
+                                "presets.")
     start = theme.add_mutually_exclusive_group(required=True)
     start.add_argument("--accent", metavar="HEX", help="make the whole theme from this colour")
-    start.add_argument("--preset", choices=["default", *THEME_PRESETS], help="print this preset")
+    start.add_argument("--preset", choices=["default", *THEME_PRESETS], metavar="NAME",
+                       help="print this preset (--list lists them)")
+    start.add_argument("--list", action="store_true", help="list the presets: each one's name, light or dark, "
+                                                            "and mood")
     theme.add_argument("--dark", action="store_true", help="with --accent: a dark page")
 
     data_help = "an object the JSON names by reference, as name=file.csv or name=file.parquet (repeatable)"
-    theme_help = ("the theme, which wins over the file's own: a preset (dark, corporate, minimal, ocean, warm) or a "
+    theme_help = ("the theme, which wins over the file's own: a preset (python -m briefing theme --list) or a "
                   "theme file such as brand.json")
     as_help = "what a Markdown file makes: deck, report or email; wins over its 'output:' (default: deck)"
     size_help = 'warn when the report is bigger than this, such as "25 MB" (default: 10 MB; "none": never)'
@@ -266,6 +270,12 @@ def _theme(args: argparse.Namespace) -> int:
     from briefing._theme import as_dict, contrast, read
     from briefing.renderers.formatting import Formatting
 
+    if args.list:
+        presets = Formatting.presets()
+        width = max(len(p.name) for p in presets)
+        for preset in presets:
+            print(f"{preset.name:<{width}}  {'dark ' if preset.dark else 'light'}  {preset.mood}")
+        return 0
     if args.dark and args.accent is None:
         raise BriefingError("--dark goes with --accent; for a dark preset, use --preset dark.")
     formatting = Formatting.from_accent(args.accent, dark=args.dark) if args.accent else read(args.preset).formatting

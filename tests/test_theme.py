@@ -4,6 +4,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import typing as t
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,13 @@ def _file(tmp_path: Path, theme: dict[str, str], name: str = "brand.json") -> Pa
 
 @pytest.mark.parametrize("preset", _theme.PRESETS)
 def test_a_preset_by_name_is_the_preset(preset: str) -> None:
-    assert _theme.read(preset).formatting == getattr(bf.Formatting, preset)()
+    assert _theme.read(preset).formatting == bf.Formatting.preset(preset)
+    assert _theme.read({"preset": preset, "radius": "0"}).formatting == bf.Formatting.preset(preset, radius="0")
+
+
+@pytest.mark.parametrize("preset", ["dark", "corporate", "minimal", "ocean", "warm"])
+def test_the_first_five_presets_keep_their_class_methods(preset: str) -> None:
+    assert bf.Formatting.preset(preset) == getattr(bf.Formatting, preset)()
 
 
 def test_keys_override_the_preset_they_start_from() -> None:
@@ -90,7 +97,8 @@ def test_every_built_in_theme_passes_its_own_contrast_check(preset: str) -> None
 def test_a_theme_file_writes_only_what_differs_from_the_default() -> None:
     assert _theme.as_dict(bf.Formatting()) == {}
     assert _theme.as_dict(bf.Formatting(radius="0")) == {"radius": "0"}
-    assert set(_theme.as_dict(bf.Formatting(), full=True)) == set(_theme.tokens())
+    assert set(_theme.as_dict(bf.Formatting(), full=True)) == set(_theme.tokens()) - {"palette"}  # none: derived
+    assert _theme.as_dict(bf.Formatting(palette=["#123456"]))["palette"] == ["#123456"]
 
 
 # ── Python ───────────────────────────────────────────────────────────────────
@@ -235,11 +243,13 @@ def _theme_file(capsys: pytest.CaptureFixture[str], tmp_path: Path, *args: str) 
     (["--accent", "#0f766e", "--dark"], bf.Formatting.from_accent("#0f766e", dark=True)),
     (["--preset", "warm"], bf.Formatting.warm()),
     (["--preset", "default"], bf.Formatting()),
+    (["--preset", "neon-arcade"], bf.Formatting.preset("neon-arcade")),
 ])
 def test_the_theme_command_writes_a_file_that_renders_as_the_same_theme(
         capsys: pytest.CaptureFixture[str], tmp_path: Path, args: list[str], expected: bf.Formatting) -> None:
     path = _theme_file(capsys, tmp_path, *args)
-    assert set(json.loads(path.read_text(encoding="utf-8"))) == set(_theme.tokens())
+    keys = set(_theme.tokens()) - (set() if expected.palette else {"palette"})  # derived when the theme has none
+    assert set(json.loads(path.read_text(encoding="utf-8"))) == keys
     read = _theme.read(str(path)).formatting
     assert read == expected
     report = bf.Briefing(bf.Text("x"))
@@ -304,12 +314,13 @@ def test_the_token_table_is_read_from_formatting() -> None:
 
 
 def test_each_token_sets_the_css_variable_the_table_says() -> None:
-    css = bf.Formatting(**{name: f"v-{name}" for name in _theme.tokens() if name.endswith("_color")}).to_css_vars()
+    colours: dict[str, t.Any] = {name: f"v-{name}" for name in _theme.tokens() if name.endswith("_color")}
+    css = bf.Formatting(**colours).to_css_vars()
     for name, variable in _theme.CSS_VARIABLES.items():
         assert re.search(rf"{variable}:\s", css), variable
         if name.endswith("_color"):
             assert re.search(rf"{variable}:\s+v-{name};", css), name
-    assert set(_theme.CSS_VARIABLES) == set(_theme.tokens())
+    assert set(_theme.CSS_VARIABLES) == set(_theme.tokens()) - set(_theme.NOT_CSS)
 
 
 def test_the_reference_carries_the_themes() -> None:

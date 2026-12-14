@@ -25,6 +25,12 @@ template's own files from the package, as ``python -m briefing new`` writes them
 The ``briefing-designs`` directive (#320) renders the Markdown deck it holds in each built-in
 look, as tabs over live previews; ``briefing-swatches`` lists each look's colour tokens with a swatch.
 
+``briefing-looks`` (#350) shows every built-in look as a card: its thumbnail (made by
+``nox -s docs-assets``), name, mood, light or dark, chart palette and up/down colours, and the
+three ways to use it, with a filter for light or dark looks; a card links to the look's section,
+``(look-<name>)=``. ``briefing-look <name>`` fills that section: the same sample report
+(``looks.py``), run live in the look, and its tokens as a table, both from the code.
+
 ``briefing-markdown`` (#323) renders a Markdown file live, as ``python -m briefing render`` does: the
 file's path, next to the page, as its argument, or the Markdown as its body. ``:as: deck report
 email`` shows it as each, in tabs; ``:source:`` shows the Markdown above. ``tests/test_docs_gallery.py``
@@ -48,6 +54,8 @@ from sphinx.util.docutils import SphinxDirective
 
 sys.path.insert(0, str(Path(__file__).parent))
 from gallery import ExampleError, markdown_outputs, render_markdown, run_example, run_template  # noqa: E402
+from looks import THUMBNAILS as LOOK_THUMBNAILS  # noqa: E402
+from looks import formatting_code, looks, report_code  # noqa: E402
 
 OUTPUT_DIR = "_examples"
 TEMPLATES_DIR = "_templates"  # each variant's files, zipped
@@ -209,7 +217,7 @@ class BriefingGallery(SphinxDirective):
 
 
 class BriefingDesigns(SphinxDirective):
-    """The same Markdown deck in the six built-in looks, as tabs over live previews, and their colours (#320)."""
+    """The same Markdown deck in every built-in look, as tabs over live previews (#320, #350)."""
 
     has_content = True
 
@@ -307,8 +315,108 @@ class BriefingMarkdown(SphinxDirective):
         return [*result, _raw(box)]
 
 
+class BriefingLooks(SphinxDirective):
+    """Every built-in look as a card, with a light/dark filter; a card links to its section (#350)."""
+
+    def run(self) -> list[nodes.Node]:
+        import briefing as bf
+
+        up = "../" * self.env.docname.count("/")
+        cards = []
+        for look in looks():
+            missing = LOOK_THUMBNAILS / f"{look.name}.png"
+            if not missing.exists():
+                raise ExtensionError(f"{self.env.doc2path(self.env.docname)}:{self.lineno}: no thumbnail for the "
+                                     f"{look.name} look; run nox -s docs-assets")
+            fmt = bf.Formatting.preset(look.name)
+            ground = "dark" if look.dark else "light"
+            uses = (("Python", f"formatting={formatting_code(look.name)}"),
+                    ("Markdown", f"theme: {look.name}"), ("Command line", f"--theme {look.name}"))
+            cards.append(
+                f'<article class="bf-look" data-ground="{ground}">'
+                f'<a class="bf-look__shot" href="#look-{look.name}">'
+                f'<img src="{up}_static/looks/{look.name}.png" alt="The {look.name} look: a report, and a deck\'s '
+                f'cover and chart slide" loading="lazy"></a>'
+                f'<div class="bf-look__head"><a class="bf-look__name" href="#look-{look.name}">'
+                f"<code>{look.name}</code></a>"
+                f'<span class="bf-look__ground">{ground}</span></div>'
+                f'<p class="bf-look__mood">{html.escape(look.mood)}</p>'
+                f'<div class="bf-look__colours">{_dots(fmt.categorical(), "Chart palette")}'
+                f'{_dots([fmt.up_color, fmt.down_color], "Up and down")}</div>'
+                + "".join(f'<div class="bf-look__use"><span>{what}</span><div class="highlight"><pre>'
+                          f"{html.escape(code)}</pre></div></div>" for what, code in uses)
+                + "</article>"
+            )
+        filter_ = "".join(
+            f'<button type="button" data-ground="{ground}" aria-pressed="{str(ground == "all").lower()}">'
+            f"{label}</button>" for ground, label in (("all", "All"), ("light", "Light"), ("dark", "Dark")))
+        self.env.note_dependency(__file__)
+        return [_raw(f'<div class="bf-looks"><div class="bf-looks__filter" role="group" aria-label="Show">'
+                     f'{filter_}</div><div class="bf-looks__grid">{"".join(cards)}</div></div>')]
+
+
+def _dots(colours: list[str], label: str) -> str:
+    """A row of colour dots, each with its hex as a tooltip."""
+    dots = "".join(f'<span class="bf-swatch" style="background: {html.escape(c)}" title="{html.escape(c)}"></span>'
+                   for c in colours)
+    named = html.escape(", ".join(colours))
+    return f'<span class="bf-look__dots" title="{label}" aria-label="{label}: {named}">{dots}</span>'
+
+
+class BriefingLook(SphinxDirective):
+    """One built-in look's section (#350): its mood, the sample report run live in it, and its tokens."""
+
+    required_arguments = 1
+
+    def run(self) -> list[nodes.Node]:
+        import briefing as bf
+        from briefing import _theme
+
+        name = self.arguments[0]
+        where = f"{self.env.doc2path(self.env.docname)}:{self.lineno}"
+        found = {look.name: look for look in looks()}
+        if name not in found:
+            raise ExtensionError(f"{where}: {name!r} is not a built-in look; one of {', '.join(found)}")
+        look = found[name]
+        code = report_code(name)
+        target = f"look-{name}.html"
+        with tempfile.TemporaryDirectory(prefix="briefing-look-") as tmp:
+            try:
+                report = run_example(code, Path(tmp), where=where)
+            except ExampleError as exc:
+                raise ExtensionError(str(exc)) from exc
+            out = Path(self.env.app.outdir) / OUTPUT_DIR
+            out.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(report, out / target)
+        self.env.note_dependency(__file__)
+        fmt = bf.Formatting.preset(name)
+        rows = []
+        for token in _theme.tokens():
+            value = getattr(fmt, token)
+            if token == "palette":
+                colours = fmt.categorical()
+                shown = (_dots(colours, "Chart palette") + f" <code>{html.escape(', '.join(colours))}</code>"
+                         + ("" if value else " <em>(derived)</em>"))
+            elif token in _theme.colours():
+                shown = f'{_dots([value], token)} <code>{html.escape(value)}</code>'
+            else:
+                shown = f"<code>{html.escape(str(value))}</code>"
+            rows.append(f"<tr><th><code>{token}</code></th><td>{shown}</td></tr>")
+        ground = "dark" if look.dark else "light"
+        intro = _raw(f'<p class="bf-look__about"><span class="bf-look__ground">{ground}</span> '
+                     f"{html.escape(look.mood)}.</p>")
+        literal = nodes.literal_block(code, code)
+        literal["language"] = "python"
+        up = "../" * self.env.docname.count("/")
+        tokens = _raw(f'<details class="bf-look__tokens"><summary>Its tokens</summary><div class="bf-swatches">'
+                      f'<table class="docutils"><tbody>{"".join(rows)}</tbody></table></div></details>')
+        return [intro, _frame(f"{up}{OUTPUT_DIR}/{target}", f"The sample report in the {name} look", 640),
+                _raw('<details class="bf-look__code"><summary>The code</summary>'), literal, _raw("</details>"),
+                tokens]
+
+
 class BriefingSwatches(SphinxDirective):
-    """The colour tokens (rows) of each built-in look (columns), each with a swatch (#320)."""
+    """The colour tokens of each built-in look, a row each, with a swatch (#320, #350)."""
 
     def run(self) -> list[nodes.Node]:
         from briefing import _theme
@@ -316,21 +424,21 @@ class BriefingSwatches(SphinxDirective):
         return [_raw(_swatches(["default", *_theme.PRESETS]))]
 
 
-def _swatches(looks: list[str]) -> str:
-    """The colour tokens (rows) of each look (columns), each with a swatch."""
+def _swatches(names: list[str]) -> str:
+    """The colour tokens (columns) of each look (rows) as swatches, hex in the tooltip, then the chart palette."""
+    import briefing as bf
     from briefing import _theme
 
-    themes = {look: _theme.read(look).formatting for look in looks}
-    head = "".join(f"<th>{html.escape(look)}</th>" for look in looks)
+    tokens = _theme.colours()
+    head = "".join(f"<th><code>{token.removesuffix('_color')}</code></th>" for token in tokens)
     rows = []
-    for token in _theme.colours():
-        cells = "".join(
-            f'<td><span class="bf-swatch" style="background: {html.escape(getattr(fmt, token))}"></span>'
-            f"<code>{html.escape(getattr(fmt, token))}</code></td>" for fmt in themes.values()
-        )
-        rows.append(f"<tr><th><code>{token}</code></th>{cells}</tr>")
-    return (f'<div class="bf-swatches"><table class="docutils"><thead><tr><th>Token</th>{head}</tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table></div>')
+    for name in names:
+        fmt = bf.Formatting.preset(name)
+        cells = "".join(f"<td>{_dots([getattr(fmt, token)], token)}</td>" for token in tokens)
+        rows.append(f'<tr><th><a href="theming.html#look-{name}"><code>{name}</code></a></th>{cells}'
+                    f'<td>{_dots(fmt.categorical(), "Chart palette")}</td></tr>')
+    return (f'<div class="bf-swatches"><table class="docutils"><thead><tr><th>Look</th>{head}<th>palette</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 
 
 def setup(app: Sphinx) -> dict[str, Any]:
@@ -339,6 +447,8 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_directive("briefing-gallery", BriefingGallery)
     app.add_directive("briefing-designs", BriefingDesigns)
     app.add_directive("briefing-swatches", BriefingSwatches)
+    app.add_directive("briefing-looks", BriefingLooks)
+    app.add_directive("briefing-look", BriefingLook)
     app.add_directive("briefing-markdown", BriefingMarkdown)
     app.add_css_file("briefing-example.css")
     app.add_js_file("briefing-example.js")

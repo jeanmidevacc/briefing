@@ -11,7 +11,7 @@
   {% if head_scripts %}{{ head_scripts }}{% endif %}
 </head>
 <body class="bf-deck-body">
-  <div class="bf-deck" data-bf-deck data-bf-width="{{ width }}" data-bf-height="{{ height }}">
+  <div class="bf-deck{{ deck_class }}" data-bf-deck data-bf-width="{{ width }}" data-bf-height="{{ height }}">
     <main class="bf-deck__stage" aria-roledescription="slide deck" aria-label="{{ deck_name }}">
 {{ slides_html }}
     </main>
