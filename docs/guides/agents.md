@@ -19,6 +19,8 @@ installed package instead, at the installed version:
 | `python -m briefing validate report.json` | Lists the problems in a report's JSON, one per line (`--json`: as a JSON list), and exits with status 1 when there is an error. |
 | `python -m briefing render report.json -o report.html --name "Q1"` | Builds the report and saves it. |
 | `python -m briefing skill --install` | Writes a Claude Code skill to `.claude/skills/briefing/SKILL.md` in the current project. It tells Claude to read the reference before writing briefing code. |
+| `python -m briefing reference --markdown --as deck` | Prints the Markdown format alone, as a deck, a report or an email makes it, with that output's rules and a complete example ({doc}`markdown-deck`). |
+| `python -m briefing skill --markdown --install` | Writes the three skills that make a deck, a report and an email from one Markdown file, `briefing-deck`, `briefing-report` and `briefing-email` ({doc}`build-a-skill`). |
 
 `validate` and `render` take the tables a JSON names by reference as
 `--data sales=sales.csv` (CSV or Parquet), and read the JSON from standard input when
