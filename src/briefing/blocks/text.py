@@ -203,8 +203,8 @@ class BigNumber(Block):
         change_as: How a computed change is shown: ``"percent"`` (``+10.5%``),
             ``"absolute"`` (the difference, in ``format``) or ``"points"`` (the
             difference of two rates in percentage points, ``-0.3 pt``).
-        higher_is_better: With ``prev_value``: ``True`` shows a rise in green,
-            ``False`` a fall (churn, cost, latency).
+        higher_is_better: With ``prev_value``: ``True`` shows a rise in the theme's
+            ``up_color`` (green by default), ``False`` a fall (churn, cost, latency).
         format: How ``value`` is shown: a format string such as ``"{:,.0f}"``,
             ``"$ {:.1f}M"`` or ``"{:.1%}"``, or a function.
         sparkline: A short series of numbers drawn as a trend line under the value

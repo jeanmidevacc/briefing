@@ -48,6 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference and on the theming page is generated from `bf.Formatting`; a new "Designs" page shows
   the same deck in every built-in look.
 
+### Fixed
+
+- A `BigNumber` whose change is computed from `prev_value`, or set with `is_positive_intent`,
+  showed the default green and red whatever the theme said; it now takes the theme's `up_color`
+  and `down_color`, in reports, slides and emails (#343).
+
 ## [0.17.0] - 2026-12-13
 
 ### Added

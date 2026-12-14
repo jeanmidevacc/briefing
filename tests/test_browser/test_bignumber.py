@@ -105,3 +105,30 @@ def test_short_values_keep_their_size(viewer: Viewer) -> None:
                                    bf.BigNumber("Alone", "$4,200,000")))
     sizes = page.locator(".bf-bignumber__value").evaluate_all("vs => vs.map(v => getComputedStyle(v).fontSize)")
     assert sizes == ["32px", "32px", "32px"]  # 2rem: short values, and a long one with the report's width to itself
+
+
+# ── the theme's up and down colours (#343) ───────────────────────────────────
+
+TEAL, WINE = "rgb(29, 116, 113)", "rgb(122, 36, 64)"
+_THEMED = bf.Formatting(up_color="#1d7471", down_color="#7a2440")
+
+
+def _computed() -> list[bf.BigNumber]:
+    """Changes computed from prev_value: higher, lower, and lower where lower is better."""
+    return [
+        bf.BigNumber("Revenue", 120, prev_value=100),
+        bf.BigNumber("Orders", 80, prev_value=100),
+        bf.BigNumber("Churn", 2.0, prev_value=2.5, higher_is_better=False),
+    ]
+
+
+def test_a_computed_change_takes_the_theme_s_colours(viewer: Viewer) -> None:
+    changes = viewer.open(bf.Briefing(bf.Group(*_computed(), columns=3)), formatting=_THEMED).locator(
+        ".bf-bignumber__change")
+    assert [changes.nth(i).evaluate("e => getComputedStyle(e).color") for i in range(3)] == [TEAL, WINE, TEAL]
+
+
+def test_a_computed_change_on_a_slide_takes_the_theme_s_colours(viewer: Viewer) -> None:
+    deck = bf.deck.Deck(bf.deck.Slide(bf.Group(*_computed(), columns=3), title="Numbers"), formatting=_THEMED)
+    changes = viewer.open(bf.deck.to_html(deck)).locator(".bf-bignumber__change")
+    assert [changes.nth(i).evaluate("e => getComputedStyle(e).color") for i in range(3)] == [TEAL, WINE, TEAL]

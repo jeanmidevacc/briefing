@@ -377,9 +377,10 @@ html.bf-printing .bf-heading-actions { display: none; }
 }
 .bf-bignumber__change--up   { color: var(--bf-up); }
 .bf-bignumber__change--down { color: var(--bf-down); }
-/* is_positive_intent sets the colour apart from the arrow; declared later, so it wins. */
-.bf-bignumber__change--good { color: #16a34a; }
-.bf-bignumber__change--bad  { color: #dc2626; }
+/* is_positive_intent sets the colour apart from the arrow; declared later, so it wins. Good is the
+   theme's up colour and bad its down colour, as for the arrow (#343). */
+.bf-bignumber__change--good { color: var(--bf-up); }
+.bf-bignumber__change--bad  { color: var(--bf-down); }
 /* Neither an arrow nor a verdict was given: show the change without judging it. */
 .bf-bignumber__change--neutral { color: var(--bf-muted); }
 /* BigNumber(accent=) (#27): a stripe on the card's left edge, inside its rounded corners. */
