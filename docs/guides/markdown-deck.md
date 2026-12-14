@@ -1,7 +1,9 @@
-# One Markdown file
+# The Markdown format
 
 A deck can be one Markdown file and nothing else: the words, the numbers and the tables are
-all written in it, and the command line turns it into slides. No Python to write.
+all written in it, and the command line turns it into slides. No Python to write. The same
+file makes a report or an email too ({ref}`markdown-three-outputs`), and it is what briefing's
+skills write ({doc}`../agent-skills/index`).
 
 ```bash
 python -m briefing validate q4.md   # every problem, with its line
@@ -26,10 +28,14 @@ import briefing as bf
 q4 = """---
 title: Q4 review
 subtitle: Revenue and what's next
-by: Data team · 12 Dec 2026
+by: Data team
+date: 12 Dec 2026
 footer: Sales analytics · Internal
 source: Sales sample, 2025
 ---
+
+::: agenda
+:::
 
 # Where we are
 
@@ -102,6 +108,32 @@ know is an error that names it and its line.
 `formatting=` (`render --theme`) over `theme:` and `accent:`. A theme file's `logo` goes on the
 title slide when the front matter names none.
 
+```{briefing-example}
+:title: A title slide with a logo, in one accent colour
+:height: 420
+
+import briefing as bf
+from pathlib import Path
+
+Path("logo.svg").write_text(  # a logo file next to the Markdown file
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
+    '<circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="8"/></svg>'
+)
+cover = """---
+title: Q4 review
+subtitle: Revenue and what's next
+date: 12 Dec 2026
+logo: logo.svg
+accent: #7c3aed
+---
+
+## Revenue fell 11% in December
+
+Every region fell, as every December.
+"""
+bf.deck.save(bf.deck.from_markdown(cover), "cover.html", name="Q4 review")
+```
+
 ## Slides
 
 The same rules as {doc}`Markdown with Python <decks>`:
@@ -146,6 +178,29 @@ Conversion
 12.4% | +1.2 pt
 Treatment against control, 4 weeks.
 :::
+```
+
+**A slot** takes a block from Python: whatever Markdown can't hold, such as a lab block or a
+table styled by pandas. A Markdown-only file has none; `validate` names a slot left empty
+(`unknown-ref`).
+
+```{briefing-example}
+:title: A slot filled from Python
+:height: 420
+
+import briefing as bf
+
+slides = """---
+source: Sales sample, 2025
+---
+
+## The margin held at 29.6%
+
+::: block margin
+:::
+"""
+margin = bf.BigNumber("Margin", 0.296, prev_value=0.300, format="{:.1%}")
+bf.deck.save(bf.deck.from_markdown(slides, blocks={"margin": margin}), "slot.html", name="Slot")
 ```
 
 (md-charts)=
@@ -199,6 +254,7 @@ import briefing as bf
 slides = """---
 footer: Sales analytics · Internal
 source: Sales sample, 2025
+theme: ocean
 ---
 
 ## South fell more than any other region
@@ -259,6 +315,76 @@ now: Oct
 bf.deck.save(bf.deck.from_markdown(slides), "layouts.html", name="Layouts")
 ```
 
+(markdown-three-outputs)=
+## One file, three outputs
+
+The same file makes a deck, a report or an email: `output:` in the front matter says which,
+and `--as` on the command line wins over it. Each output draws the same Markdown its own way,
+and checks it against its own rules ({doc}`../agent-skills/skills`):
+
+````{briefing-markdown}
+:as: deck report email
+:source:
+:height: 560
+
+---
+title: Q4 review
+subtitle: Revenue and what's next
+by: Data team
+date: 12 Dec 2026
+source: Sales sample, 2025
+output: deck
+pages: false
+link: https://example.com/q4-report.html
+---
+
+## Revenue fell 11% in December
+
+::: number
+Revenue in December
+$6,600 | -11.4%
+Against $7,450 in November.
+:::
+
+## November was the year's best month
+
+```chart bar
+month, revenue
+Oct, 5020
+Nov, 7450
+Dec, 6600
+highlight: Nov
+```
+
+::: takeaway
+- Every region fell in December
+- January usually recovers
+:::
+
+## Orders and customers fell with revenue
+
+::: kpis
+Orders    | 130 | -10.3%
+Customers | 95  | -13.6%
+:::
+````
+
+| Markdown | In a deck | In a report | In an email |
+| --- | --- | --- | --- |
+| Front matter | The title slide; `footer` and `source` on every slide | The report's title and header (`subtitle`, `by`, `date`, `logo`), its footer and theme; `pages` | The first heading (`title`, `subtitle`, `by`, `date`) and the subject; `link` is the "Open the full report" button, `footer` the footer |
+| `#` | A section slide | A heading; with `pages: true`, a page | A heading |
+| `##` | A slide | A heading, and the blocks under it | A heading |
+| `---` | A new slide, with the same title | A rule | A rule |
+| `Source: …`, `source:` | The slide's source line | The caption of the section's charts and tables | The caption of the section's charts and tables |
+| `::: message` | A key message slide | A callout (an `Alert`) | A short paragraph, its sentence in bold |
+| `::: number`, `::: kpis` | Numbers on the slide | The same numbers | The same numbers |
+| `::: agenda`, `::: closing` | Their slides | Left out (`left-out`) | Left out (`left-out`) |
+| `::: takeaway`, `columns`, `compare` | Side by side | Side by side | Their parts one after another |
+| `::: steps`, `::: timeline` | Drawn | Drawn | Left out (`left-out`) |
+| Charts | Plotly, on the slide | Plotly, in the report | A Matplotlib picture, in the theme's colours |
+| Tables | On the slide | In the report | A table of its first 30 rows |
+| Pictures | On the slide | In the report | Left out (`left-out`) |
+
 (markdown-as-report)=
 ## As a report
 
@@ -271,20 +397,6 @@ as a deck.
 python -m briefing validate q4.md --as report   # the report's rules, below
 python -m briefing render q4.md --as report     # writes q4.html, a report
 ```
-
-| Markdown | In a deck | In a report |
-| --- | --- | --- |
-| Front matter | The title slide | The report's title and header (`subtitle`, `by`, `date`, `logo`), its footer and theme |
-| `#` | A section slide | A heading; with `pages: true`, a page |
-| `##` | A slide | A heading, and the blocks under it |
-| `---` | A new slide, with the same title | A rule |
-| `Source: …`, `source:` | The slide's source line | The caption of the section's charts and tables |
-| `::: message` | A key message slide | A callout (an `Alert`) |
-| `::: number`, `::: kpis` | Numbers on the slide | The same numbers |
-| `::: agenda`, `::: closing` | Their slides | Left out, with a note from `validate` (`left-out`) |
-| `::: takeaway`, `columns`, `compare` | Side by side | Side by side |
-| `::: steps`, `::: timeline` | Drawn | Drawn |
-| Charts, tables, pictures | On the slide | In the report |
 
 ````{briefing-example}
 :title: The same file as a report
@@ -331,15 +443,8 @@ bf.save(bf.from_markdown(q4), "q4-report.html")
 ````
 
 A report is read, not presented, so `validate` checks it against rules of its own, as
-warnings pointed at their line:
-
-| Code | The report… | What to do |
-| --- | --- | --- |
-| `answer-first` | opens with something other than its answer | Open with a heading that states what was found, or with `::: kpis`, `::: number` or `::: message` |
-| `label-heading` | has a `##` heading that names a topic ("Overview", "Revenue") | Say what was found: "Revenue fell 11% in December" |
-| `missing-source` | shows a chart or a table with no source from its section (`Source: …`) or the front matter (`source:`) | Give its source |
-| `long-table` | holds a table of more than 20 rows | Give it as a `DataTable` (sortable and paged), or keep the rows that make the point |
-| `left-out` | holds `::: agenda` or `::: closing`, which only a deck shows | Leave it, for the deck; or drop it |
+warnings pointed at their line: the answer first, headings that state findings, a source for
+each chart and table, tables of 20 rows. {ref}`briefing-report-rules` lists each with its fix.
 
 (markdown-as-email)=
 ## As an email
@@ -356,30 +461,14 @@ python -m briefing validate q4.md --as email   # the email's rules, below
 python -m briefing render q4.md --as email     # writes q4.html and q4.eml
 ```
 
-| Markdown | In an email |
-| --- | --- |
-| Front matter | The first heading (`title`, `subtitle`, `by`, `date`) and the subject; `link` is the "Open the full report" button, `footer` the footer |
-| `#`, `##` | A heading |
-| `---` | A rule |
-| `Source: …`, `source:` | The caption of the section's charts and tables |
-| `::: message` | A short paragraph, its sentence in bold |
-| `::: number`, `::: kpis` | The same numbers |
-| `::: takeaway`, `columns`, `compare` | Their parts one after another |
-| Charts | A Matplotlib picture, in the theme's colours |
-| Tables | A table of its first 30 rows |
-| Pictures, `::: steps`, `::: timeline`, `::: agenda`, `::: closing` | Left out: mail apps can't show them (`left-out`) |
+Mail apps run no script and block pictures, so an email leaves out pictures, steps, timelines
+and a deck's special slides (`left-out`), and draws its charts as pictures
+({ref}`markdown-three-outputs`).
 
 A slot (`::: block <name>`) holds only what an email shows: `Text`, `BigNumber`, `Alert`,
 `Group`, `Plot`, and a `Table` of up to 30 rows; anything else is an error naming the slot.
-`validate` checks an email against its own rules:
-
-| Code | The email… | What to do |
-| --- | --- | --- |
-| `long-email` | holds more than about 200 words | Keep the answer and the numbers; the full report has the rest |
-| `missing-link` | has no `link:` to the full report | Add `link: https://…` to the front matter |
-| `long-subject` | has a title (its subject) of more than 60 characters | Say the point in fewer: mail apps cut the rest |
-| `long-table` | holds a table of more than 30 rows | Keep the rows that make the point; the email shows the first 30 |
-| `left-out` | holds something an email can't show | Leave it, for the deck or the report; or drop it |
+`validate` checks an email against its own rules: about 200 words, a subject under 60
+characters, a link to the full report. {ref}`briefing-email-rules` lists each with its fix.
 
 ## Escaping
 
@@ -392,14 +481,8 @@ passes through as it does there.
 A problem in the file is an error that names its line: `q4.md:12: there is no directive
 '::: kpi'. Did you mean 'kpis'?`. `python -m briefing validate q4.md` reports the same
 problems without raising, each with a code a script can act on (see {doc}`json`), and then
-the rules of {doc}`slide-layouts` as warnings, each pointed at the line its slide starts on:
-
-| Code | The slide… | What to do |
-| --- | --- | --- |
-| `long-slide` | holds more than about 120 words of text | Shorten it, or split it over two slides |
-| `missing-source` | shows a chart, a table or numbers, with no source from the slide (`Source: …`) or the front matter (`source:`) | Give its source |
-| `long-table` | holds a table of more than 7 rows | Keep the rows that make the point; the whole table goes in the appendix |
-| `long-title` | has a title of more than 12 words | Say the point in fewer words, the rest on the slide |
+the rules of {doc}`slide-layouts` as warnings, each pointed at the line its slide starts on.
+{ref}`briefing-deck-rules` lists each with its fix, and every error with its fix follows it.
 
 ```text
 error unknown-directive at q4.md:12: there is no directive '::: kpi'. Did you mean 'kpis'? …

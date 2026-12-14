@@ -1,4 +1,5 @@
-"""Regenerate the sample images and PDF shown in guides/export.md, and the gallery's thumbnails.
+"""Regenerate the sample images and PDF shown in guides/export.md, the gallery's thumbnails, and
+the worked example of the agent skills' quick start (``agent-skills/worked-example/``, #323).
 
 The documentation build has no browser, so these files are committed. Run
 ``nox -s docs-assets`` (or this script, with ``briefing[image]`` installed and
@@ -6,6 +7,8 @@ The documentation build has no browser, so these files are committed. Run
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import tempfile
 from collections.abc import Sequence
@@ -23,6 +26,7 @@ from briefing.export._render import open_report  # noqa: E402
 
 OUT = Path(__file__).parent / "_static" / "export"
 THUMBNAILS = Path(__file__).parent / "_static" / "gallery"
+WORKED = Path(__file__).parent / "agent-skills" / "worked-example"
 
 
 def sample_report(*, export: tuple[str, ...] = ()) -> bf.Briefing:
@@ -120,7 +124,8 @@ def main() -> None:
         browser.close()
 
     gallery_thumbnails()
-    for path in sorted([*OUT.iterdir(), *THUMBNAILS.iterdir()]):
+    worked_example()
+    for path in sorted([*OUT.iterdir(), *THUMBNAILS.iterdir(), *WORKED.iterdir()]):
         print(f"{path.relative_to(Path(__file__).parent)}  {path.stat().st_size // 1024} KB")
 
 
@@ -150,6 +155,26 @@ def gallery_thumbnails(names: Sequence[str] | None = None) -> None:
                 page.wait_for_timeout(1000)
             page.screenshot(path=str(THUMBNAILS / f"{template.name}.png"))
         browser.close()
+
+
+def worked_example() -> None:
+    """Rebuild what the worked example's run said and drew, from the files it kept (#323).
+
+    The run wrote its notes, a first draft, the deck after ``validate`` and its reply; those stay
+    as they came out. What ``validate`` said of the draft and of the deck, and the deck's PDF,
+    are rebuilt here with briefing as it is now (``tests/test_agent_skills_docs.py`` checks them).
+    """
+    from briefing._cli import main as cli
+
+    with tempfile.TemporaryDirectory(prefix="briefing-worked-") as tmp:
+        for draft, said in (("draft-1.md", "validate-1.txt"), ("deck.md", "validate-2.txt")):
+            deck = Path(tmp) / "deck.md"  # the run wrote, and validated, deck.md
+            deck.write_text((WORKED / draft).read_text(encoding="utf-8"), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cli(["validate", str(deck)])
+            (WORKED / said).write_text(out.getvalue(), encoding="utf-8")
+    bf.deck.save_pdf(bf.deck.from_markdown(WORKED / "deck.md"), WORKED / "deck.pdf")
 
 
 if __name__ == "__main__":

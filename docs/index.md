@@ -46,6 +46,9 @@ template runs as it is, written in Markdown and Python, in Python alone, or in M
 - **Reports:** saving, the header and footer, size, printing and PDF, embedding, comparing runs.
 - **Slide decks** and **email digests:** each output's own guide.
 - **Ways to write it:** Markdown-first reports, notebooks, JSON, and coding agents.
+- **briefing with agent skills:** a deck, a report or an email from one Markdown file, written by
+  an agent with briefing's skills: a quick start on a real run, the format, the three skills and
+  every rule they check, your own skill on top, where it runs, and troubleshooting.
 - **Look:** themes, and colours and scales.
 - The **API reference**.
 
@@ -101,7 +104,6 @@ guides/diff
 :hidden:
 
 guides/decks
-guides/markdown-deck
 guides/slide-layouts
 ```
 
@@ -123,7 +125,19 @@ guides/notebooks
 guides/json
 guides/agents
 guides/agent-prompt
+```
+
+```{toctree}
+:caption: briefing with agent skills
+:maxdepth: 1
+:hidden:
+
+agent-skills/index
+guides/markdown-deck
+agent-skills/skills
 guides/build-a-skill
+agent-skills/where-it-runs
+agent-skills/troubleshooting
 guides/sources
 ```
 

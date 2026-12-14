@@ -27,7 +27,8 @@ extensions = [
 ]
 
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
-exclude_patterns = ["_build", "_ext", "skills"]  # skills/: example SKILL.md files, shown by literalinclude
+exclude_patterns = ["_build", "_ext", "skills", "agent-skills/worked-example"]
+# skills/: example SKILL.md files, shown by literalinclude; agent-skills/worked-example/: one real run (#323)
 
 # Autodoc: document what each page lists, in source order, with base classes.
 autodoc_member_order = "bysource"

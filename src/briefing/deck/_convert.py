@@ -213,7 +213,7 @@ def from_markdown(
     supplying values and blocks.
 
     The file is the one ``python -m briefing render deck.md`` turns into a deck, which the
-    guide "One Markdown file" describes in full:
+    guide "The Markdown format" describes in full:
 
     - front matter between ``---`` lines at the top: ``title``, ``subtitle``, ``by``,
       ``date`` and ``logo`` make the :class:`Cover`; ``footer``, ``source`` and ``theme``

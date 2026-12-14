@@ -77,6 +77,24 @@ def test_example_is_deterministic(example_id: str, tmp_path_factory: pytest.Temp
     assert again.read_text(encoding="utf-8") == _report(example_id, tmp_path_factory)
 
 
+MARKDOWN = list(gallery.find_markdown_examples(DOCS))
+MARKDOWN_BY_ID = {example.id: example for example in MARKDOWN}
+
+
+def test_the_docs_have_live_markdown() -> None:
+    assert len(MARKDOWN) >= 2, [e.id for e in MARKDOWN]  # the worked example and the three outputs (#323)
+
+
+@pytest.mark.parametrize(("example_id", "output"),
+                         [(e.id, o) for e in MARKDOWN for o in (e.outputs or (None,))])
+def test_markdown_example_follows_the_contract(example_id: str, output: str | None, tmp_path: Path) -> None:
+    example = MARKDOWN_BY_ID[example_id]
+    path = gallery.render_markdown(example.markdown, tmp_path, output, where=example_id)
+    soup = parse_report(path.read_text(encoding="utf-8"))
+    for rule in RULES.values():
+        rule(soup)
+
+
 def _public_blocks() -> list[str]:
     names = [f"bf.{n}" for n in bf.__all__ if inspect.isclass(getattr(bf, n)) and issubclass(getattr(bf, n), Block)]
     names += [f"lab.{n}" for n in bf.lab.__all__ if issubclass(getattr(bf.lab, n), Block)]
