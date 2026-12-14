@@ -37,6 +37,7 @@ from briefing._mdfile import (
     front_theme,
     node_blocks,
 )
+from briefing._prose import count_words
 
 if t.TYPE_CHECKING:
     from briefing.blocks.layout import Briefing
@@ -463,7 +464,7 @@ def _words(block: t.Any) -> int:
     from briefing.blocks.text import Alert, Text
 
     if isinstance(block, Text):
-        return len(_WORD.findall(re.sub(r"\{#[\w-]+\}", "", block.content)))
+        return count_words(block.content)
     if isinstance(block, Alert):
         return len(_WORD.findall(f"{block.title or ''} {block.message}"))
     if isinstance(block, Group):

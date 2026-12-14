@@ -41,6 +41,7 @@ def _named(index: int, slide: Slide) -> str:
 
 def deck_rules(deck: Deck) -> list[tuple[int, str, str]]:
     """Each slide that breaks a rule of the slide-layout guide: its index, the code and the message."""
+    from briefing._prose import count_words
     from briefing.blocks.asset import DataTable, Plot, Table
     from briefing.blocks.text import BigNumber, Text
     from briefing.deck._blocks import Slide
@@ -51,7 +52,7 @@ def deck_rules(deck: Deck) -> list[tuple[int, str, str]]:
     for index, slide in enumerate(deck.slides):
         named = _named(index, slide)
         blocks = list(iter_blocks(slide))
-        words = sum(len(_WORD.findall(b.content)) for b in blocks if isinstance(b, Text))
+        words = sum(count_words(b.content) for b in blocks if isinstance(b, Text))
         if words > MAX_WORDS:
             found.append((index, "long-slide", f"{named} holds {words} words of text; a slide reads best with "
                                                f"fewer than about {MAX_WORDS}. Shorten it, or split it over two "

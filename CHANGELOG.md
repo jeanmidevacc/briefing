@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for `AGENTS.md`. CI checks every skill with the Agent Skills standard's own checker
   (`skills-ref`).
 
+### Fixed
+
+- A slide or an email counts only the words a reader sees (#358). HTML tags and their
+  attributes, link targets and `{#anchor}` names no longer count towards `long-slide` or
+  `long-email`, so a slide holding a raw-HTML layout with a few words is no longer called long.
+
 ## [0.18.0] - 2026-12-13
 
 ### Added
