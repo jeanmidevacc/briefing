@@ -45,10 +45,11 @@
     if (win.Plotly && win.Plotly.relayout) win.Plotly.relayout(plot, { height: height });
   }
 
-  // How big each BigNumber's value is: growing narrows the layout, and a value that no longer
-  // fits its tile shrinks (#271). Growth stops before any value would.
+  // How big each BigNumber's value and Steps label is: growing narrows the layout, and a value
+  // that no longer fits its tile shrinks (#271), as does a row of steps whose longest word no
+  // longer fits its box (#344). Growth stops before any of them would.
   function valueSizes(content, win) {
-    return Array.prototype.map.call(content.querySelectorAll('.bf-bignumber__value'),
+    return Array.prototype.map.call(content.querySelectorAll('.bf-bignumber__value, .bf-steps__text'),
       function (v) { return parseFloat(win.getComputedStyle(v).fontSize); });
   }
 

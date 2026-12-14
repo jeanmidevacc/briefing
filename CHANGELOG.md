@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `BigNumber` whose change is computed from `prev_value`, or set with `is_positive_intent`,
   showed the default green and red whatever the theme said; it now takes the theme's `up_color`
   and `down_color`, in reports, slides and emails (#343).
+- A `Steps` label too wide for its box broke at any letter ("prototyp" / "e" on a slide). Labels
+  now break only between words, and a row's labels shrink together, down to 60%, so its longest
+  word fits; a slide stops growing before they would shrink (#344).
 
 ## [0.17.0] - 2026-12-13
 
