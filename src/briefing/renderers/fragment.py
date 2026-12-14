@@ -110,7 +110,7 @@ def render_fragment(
     ``bf-e`` and 8 hex digits of a hash of the fragment. *name* shows only with *header*.
     *parts*, when given, is filled as by :func:`~briefing.renderers.html.render_report`.
     """
-    fmt = formatting or Formatting()
+    fmt = formatting or getattr(blocks, "formatting", None) or Formatting()  # save's, else the report's
     normalised = normalize(blocks)
     known = check_embed_id(embed_id) if embed_id else _named(normalised)
 

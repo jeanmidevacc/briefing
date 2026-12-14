@@ -21,6 +21,9 @@ variants as tabs, "Markdown + Python" and "Python", each file in a code block, t
 command that writes them and a zip to download, then one live preview. It runs the
 template's own files from the package, as ``python -m briefing new`` writes them.
 ``briefing-gallery`` lists the templates as cards, by what they make and their family.
+
+The ``briefing-designs`` directive (#320) renders the Markdown deck it holds in each built-in
+look, as tabs over live previews; ``briefing-swatches`` lists each look's colour tokens with a swatch.
 """
 from __future__ import annotations
 
@@ -200,10 +203,76 @@ class BriefingGallery(SphinxDirective):
         return [_raw(f'<div class="bf-gallery">{"".join(cards)}</div>')]
 
 
+class BriefingDesigns(SphinxDirective):
+    """The same Markdown deck in the six built-in looks, as tabs over live previews, and their colours (#320)."""
+
+    has_content = True
+
+    def run(self) -> list[nodes.Node]:
+        import briefing as bf
+        from briefing import _theme
+
+        markdown = "\n".join(self.content) + "\n"
+        where = f"{self.env.doc2path(self.env.docname)}:{self.lineno}"
+        up = "../" * self.env.docname.count("/")
+        out = Path(self.env.app.outdir) / OUTPUT_DIR
+        out.mkdir(parents=True, exist_ok=True)
+        looks = ["default", *_theme.PRESETS]
+        tabs, panels = [], []
+        for i, look in enumerate(looks):
+            target = f"designs-{look}.html"
+            try:
+                deck = bf.deck.from_markdown(markdown, formatting=look)
+                bf.deck.save(deck, out / target, name=f"The {look} look")
+            except Exception as exc:  # noqa: BLE001 — any failure stops the build, with where it is
+                raise ExtensionError(f"{where}: the {look} look: {exc}") from exc
+            on = i == 0
+            tabs.append(f'<button type="button" role="tab" class="bf-template__tab" data-variant="{look}" '
+                        f'aria-selected="{str(on).lower()}" tabindex="{0 if on else -1}">{html.escape(look)}</button>')
+            panels.append(f'<div class="bf-template__panel" role="tabpanel" data-variant="{look}"'
+                          f'{"" if on else " hidden"}>')
+            panels.append(_frame(f"{up}{OUTPUT_DIR}/{target}", f"The deck in the {look} look", 405).astext())
+            panels.append("</div>")
+        self.env.note_dependency(__file__)
+        literal = nodes.literal_block(markdown, markdown)
+        literal["language"] = "markdown"
+        box = (f'<div class="bf-template" data-bf-key="bf-design-look"><div class="bf-template__tabs" '
+               f'role="tablist" aria-label="Look">{"".join(tabs)}</div>{"".join(panels)}</div>')
+        return [_raw(box), literal]
+
+
+class BriefingSwatches(SphinxDirective):
+    """The colour tokens (rows) of each built-in look (columns), each with a swatch (#320)."""
+
+    def run(self) -> list[nodes.Node]:
+        from briefing import _theme
+
+        return [_raw(_swatches(["default", *_theme.PRESETS]))]
+
+
+def _swatches(looks: list[str]) -> str:
+    """The colour tokens (rows) of each look (columns), each with a swatch."""
+    from briefing import _theme
+
+    themes = {look: _theme.read(look).formatting for look in looks}
+    head = "".join(f"<th>{html.escape(look)}</th>" for look in looks)
+    rows = []
+    for token in _theme.colours():
+        cells = "".join(
+            f'<td><span class="bf-swatch" style="background: {html.escape(getattr(fmt, token))}"></span>'
+            f"<code>{html.escape(getattr(fmt, token))}</code></td>" for fmt in themes.values()
+        )
+        rows.append(f"<tr><th><code>{token}</code></th>{cells}</tr>")
+    return (f'<div class="bf-swatches"><table class="docutils"><thead><tr><th>Token</th>{head}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
+
+
 def setup(app: Sphinx) -> dict[str, Any]:
     app.add_directive("briefing-example", BriefingExample)
     app.add_directive("briefing-template", BriefingTemplate)
     app.add_directive("briefing-gallery", BriefingGallery)
+    app.add_directive("briefing-designs", BriefingDesigns)
+    app.add_directive("briefing-swatches", BriefingSwatches)
     app.add_css_file("briefing-example.css")
     app.add_js_file("briefing-example.js")
     return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}

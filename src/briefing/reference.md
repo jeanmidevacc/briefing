@@ -71,6 +71,7 @@ checks them.
 - `footer`: text. Text to put before the report's footer line, such as a team name. Every report ends with "Made with briefing" and its version; that line can't be turned off.
 - `tabs`: a tab style {"layout": "stretch", "sticky": true, ...}. How the page tabs look, for a report made of Page blocks: a TabStyle such as `bf.TabStyle(layout="stretch", sticky=True)`.
 - `header`: a header {"subtitle": "...", "author": "...", "as_of": "2026-11-20", ...}. What the header shows besides the name and render time: a Header with a subtitle, author, logo, "data as of" date and time zone.
+- `formatting`: a theme block. The report's theme, used when save is given none: a Formatting, a preset's name (`"dark"`, `"corporate"`, `"minimal"`, `"ocean"`, `"warm"`), the path of a theme file (`"theme.json"`) or its keys as a dict, such as `{"preset": "corporate", "accent_color": "#0f766e"}`.
 
 ## Blocks
 
@@ -495,6 +496,7 @@ The deck's options:
 - `footer`: text. Text before the "Made with briefing" line at the foot of every slide, such as a team name.
 - `source`: text. The default source line of the slides that hold blocks (`Slide(source=...)` sets one slide's): `"Source: …"` at the start of their footer. Covers, section slides and the other special slides go without.
 - `title`: text. The deck's title, shown in the browser tab when save is given no `name=`. A Markdown file's front matter sets it.
+- `formatting`: a theme block. The deck's theme, used when save is given none: a Formatting, a preset's name, the path of a theme file or its keys as a dict, as Briefing takes it. A Markdown file's `theme:` or `accent:` sets it.
 
 A slide's options:
 
@@ -588,6 +590,52 @@ must be unique in the whole report or deck.
 ]}
 ```
 
+## Themes
+
+A theme sets the look with `bf.Formatting`'s tokens and nothing else: no CSS. It is a preset's
+name (`dark`, `corporate`, `minimal`, `ocean`, `warm`), or an object of tokens: a report's or deck's `"formatting"`,
+or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
+
+```json
+{"briefing": 1, "formatting": {"preset": "corporate", "accent_color": "#0f766e", "radius": "0.25rem"},
+ "blocks": [{"type": "Text", "text": "# Q4 review"}]}
+```
+
+| Token | CSS variable | What it sets |
+| --- | --- | --- |
+| `accent_color` | `--bf-accent` | Tab underlines, active borders, links and focus rings. |
+| `bg_color` | `--bf-bg` | Page background (hex or `rgb()`; banner veils use it). |
+| `text_color` | `--bf-text` | Body and heading text. |
+| `muted_color` | `--bf-muted` | Labels, captions, axis text and icons. |
+| `border_color` | `--bf-border` | Table, card and divider borders. |
+| `surface_color` | `--bf-surface` | Card, table-header and code-block backgrounds. |
+| `up_color` | `--bf-up` | Things that went up: a BigNumber's ▲, and `"up"` chips and accents. |
+| `down_color` | `--bf-down` | Things that went down: a BigNumber's ▼, and `"down"` chips and accents. |
+| `font` | `--bf-font` | CSS `font-family` stack. |
+| `radius` | `--bf-radius` | Corner radius of cards, badges and buttons. |
+| `width` | `--bf-max-width` | Content width: a Width (`NARROW`, `MEDIUM`, `FULL`) or a CSS value. |
+| `text_alignment` | `--bf-text-align` | Paragraph alignment in `Text` blocks (a TextAlignment). |
+| `preset` | – | Starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it |
+| `accent` | – | Makes the whole theme from one colour (Formatting.from_accent); the other keys override it |
+| `logo` | – | A picture next to the theme file, on a deck's cover when the front matter names none |
+
+- Where a theme comes from, the first one found winning: `render file --theme brand.json` (or
+  `--theme corporate`); then the file's own: `theme:` in a Markdown file's front matter (a preset,
+  a theme file next to it, or inline keys such as `theme: {"accent": "#0f766e"}`) or `accent:`,
+  and `"formatting"` in a report's or deck's JSON (a preset or the keys, without `logo`); then the
+  default theme.
+- `python -m briefing theme --accent "#0f766e" > theme.json` writes a starting file;
+  `python -m briefing theme --preset warm` prints a preset to edit. Check one with
+  `python -m briefing validate file --theme theme.json`.
+- `validate` reports a key that isn't a token (`unknown-token`), a colour it can't read
+  (`invalid-color`) and text, muted text or the text on the accent under 4.5:1 contrast
+  with what it sits on (`low-contrast`). They are errors: the file isn't rendered.
+- Reports embed no web fonts: `font` names a stack of installed fonts, ending in a generic family,
+  such as `"Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"`.
+- `logo` names a picture next to the theme file: a deck's cover, or a report's header, shows it
+  when the file names none.
+- A design that needs more than the tokens is a request for a new token, not a stylesheet.
+
 ## Diagnostics
 
 `validate` lists every problem with a severity, a code, a path (a JSON Pointer such as
@@ -633,6 +681,9 @@ or rendered; a warning means it renders but is worth a look.
 - `missing-source` (warning): A slide with a chart, a table or numbers, and no source from the slide or the deck.
 - `long-table` (warning): A table of more than 7 rows on a slide: keep the rows that make the point, and put the whole table in the appendix.
 - `long-title` (warning): A slide title of more than 12 words: say the point in fewer, the rest on the slide.
+- `unknown-token` (error): A theme names a key that isn't one of bf.Formatting's tokens (or preset, accent, logo); the hint lists them. Themes take tokens only, never CSS.
+- `invalid-color` (error): A theme's colour that briefing can't read: write it as hex, such as #0f766e.
+- `low-contrast` (error): A theme's text, muted text or text on the accent has less than 4.5:1 contrast with what it sits on.
 - `too-big` (warning): The rendered report is bigger than max_size (10 MB by default); the message names its largest parts.
 
 ## A complete example

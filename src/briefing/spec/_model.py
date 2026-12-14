@@ -46,6 +46,7 @@ from briefing.lab._blocks import (
     Threshold,
     TimeHeatmap,
 )
+from briefing.renderers.formatting import Formatting, TextAlignment
 
 #: The format version this briefing reads and writes (``"briefing": 1``). It changes only
 #: when JSON written for an older version would stop working.
@@ -112,9 +113,6 @@ def accepted(field: Field) -> bool:
     return field.attr is not None or field.name in ("file", "values", "max_width", "format", "quality")
 
 
-#: Options the JSON form doesn't take yet: a deck's theme comes with themes outside Python (#320).
-_NOT_IN_JSON: set[tuple[str, str]] = {("Deck", "formatting")}
-
 #: Options whose JSON key isn't their parameter's name: ``type`` already names the block.
 _KEYS: dict[tuple[str, str], str] = {("Select", "type"): "select_type"}
 
@@ -167,6 +165,8 @@ _OVERRIDES: dict[tuple[str, str], dict[str, t.Any]] = {
                                  {"type": "null"}]},
     ("Chips", "items"): {"type": "array", "minItems": 1, "items": {"anyOf": [{"type": "string"}, _ref("chip")]}},
     ("Briefing", "header"): {"anyOf": [_ref("header"), {"type": "null"}]},
+    ("Briefing", "formatting"): {"anyOf": [_ref("theme"), {"type": "null"}]},
+    ("Deck", "formatting"): {"anyOf": [_ref("theme"), {"type": "null"}]},
     ("Select", "style"): {"anyOf": [_ref("tab_style"), {"type": "null"}]},
     ("lab.CalendarHeatmap", "start"): {"anyOf": [{"type": "string", "format": "date"}, {"type": "null"}]},
     ("lab.CalendarHeatmap", "end"): {"anyOf": [{"type": "string", "format": "date"}, {"type": "null"}]},
@@ -208,7 +208,7 @@ class _Pandas:
     Series = _Series
 
 
-_HINT_NAMES = {"pd": _Pandas, "Styler": _Styler, "Block": Block, "Slide": Slide}
+_HINT_NAMES = {"pd": _Pandas, "Styler": _Styler, "Block": Block, "Slide": Slide, "Formatting": Formatting}
 
 
 # ── the model ─────────────────────────────────────────────────────────────────
@@ -293,8 +293,6 @@ def _block_type(name: str, cls: type[Block] | type[Deck]) -> BlockType:
         if param.name in ("self", "blocks", "slides") or param.kind is param.VAR_POSITIONAL:
             continue
         key = (name, param.name)
-        if key in _NOT_IN_JSON:
-            continue
         if key in _OVERRIDES:
             schema = _OVERRIDES[key]
         elif param.name == "name":  # an input's name is its key: required (#259)
@@ -312,6 +310,26 @@ def _block_type(name: str, cls: type[Block] | type[Deck]) -> BlockType:
         ))
     return BlockType(name=name, cls=t.cast(type[Block], cls), fields=tuple(fields),
                      description=_summary(cls.__doc__ or ""))
+
+
+def _theme_schema() -> dict[str, t.Any]:
+    """A theme (#320): a preset's name, or bf.Formatting's tokens with the preset or accent to start from."""
+    from briefing import _theme
+
+    tokens: dict[str, t.Any] = {name: {"type": "string", "description": _theme.describe(name)}
+                                for name in _theme.tokens()}
+    tokens["text_alignment"]["enum"] = [a.value for a in TextAlignment]
+    tokens["preset"] = {"enum": list(_theme.PRESETS), "description": _theme.SHORTCUTS["preset"]}
+    tokens["accent"] = {"type": "string", "description": _theme.SHORTCUTS["accent"]}
+    return {
+        "description": "The theme (bf.Formatting): a preset's name, or an object of its tokens, which may start "
+        "from a 'preset' or make the whole theme from one 'accent' colour. Colours are hex; text, muted text and "
+        "the text on the accent need 4.5:1 contrast. Tokens only: there is no raw CSS.",
+        "anyOf": [
+            {"enum": list(_theme.PRESETS)},
+            {"type": "object", "properties": tokens, "additionalProperties": False},
+        ],
+    }
 
 
 # ── type hints → JSON Schema ──────────────────────────────────────────────────
@@ -524,6 +542,7 @@ def build_schema() -> dict[str, t.Any]:
             },
             "additionalProperties": False,
         },
+        "theme": _theme_schema(),
         "scale": {
             "description": "A colour scale (bf.Scale): hex colours low to high, mixed in OKLab; domain fixes "
             "the values they stand for ([low, high], or category names for a named palette), center makes it "

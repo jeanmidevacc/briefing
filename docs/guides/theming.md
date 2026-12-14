@@ -70,25 +70,60 @@ bf.save(report, "custom.html", name="Custom theme", formatting=brand)
 
 ## Tokens
 
-| Argument | Default | Controls |
+A theme is these tokens and nothing else. This table is generated from `bf.Formatting`, so
+it lists exactly what the installed version takes; `python -m briefing reference --theme`
+prints it too.
+
+<!-- tokens: start -->
+| Token | CSS variable | What it sets |
 | --- | --- | --- |
-| `accent_color` | `#4F46E5` | tab underlines, active borders, links, focus rings |
-| `bg_color` | `#ffffff` | page background (banner veils use it too) |
-| `text_color` | `#111827` | body and heading text |
-| `muted_color` | `#6b7280` | labels, captions, axis text, icons |
-| `border_color` | `#e5e7eb` | table, card and divider borders |
-| `surface_color` | `#f9fafb` | card, table-header and code backgrounds |
-| `up_color` | `#16a34a` | a BigNumber's ▲, `"up"` chips and accents |
-| `down_color` | `#dc2626` | a BigNumber's ▼, `"down"` chips and accents |
-| `font` | `system-ui, -apple-system, 'Segoe UI', …` | CSS `font-family` stack |
-| `radius` | `0.5rem` | corner radius of cards, badges, buttons |
-| `width` | `Width.MEDIUM` | content width: `NARROW` (768 px), `MEDIUM` (1200 px), `FULL`, or any CSS width |
-| `text_alignment` | `left` | paragraph alignment in `Text` |
+| `accent_color` | `--bf-accent` | Tab underlines, active borders, links and focus rings. |
+| `bg_color` | `--bf-bg` | Page background (hex or `rgb()`; banner veils use it). |
+| `text_color` | `--bf-text` | Body and heading text. |
+| `muted_color` | `--bf-muted` | Labels, captions, axis text and icons. |
+| `border_color` | `--bf-border` | Table, card and divider borders. |
+| `surface_color` | `--bf-surface` | Card, table-header and code-block backgrounds. |
+| `up_color` | `--bf-up` | Things that went up: a BigNumber's ▲, and `"up"` chips and accents. |
+| `down_color` | `--bf-down` | Things that went down: a BigNumber's ▼, and `"down"` chips and accents. |
+| `font` | `--bf-font` | CSS `font-family` stack. |
+| `radius` | `--bf-radius` | Corner radius of cards, badges and buttons. |
+| `width` | `--bf-max-width` | Content width: a Width (`NARROW`, `MEDIUM`, `FULL`) or a CSS value. |
+| `text_alignment` | `--bf-text-align` | Paragraph alignment in `Text` blocks (a TextAlignment). |
+| `preset` | – | Starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it |
+| `accent` | – | Makes the whole theme from one colour (Formatting.from_accent); the other keys override it |
+| `logo` | – | A picture next to the theme file, on a deck's cover when the front matter names none |
+<!-- tokens: end -->
+
+The last three are for theme files, below. briefing's CSS class names aren't part of its API, and
+a stylesheet written against them would break on the next release, so a theme has no CSS: a
+design that needs more than the tokens is a request for a new token, made as an issue.
 
 The font must be installed on the reader's machine; reports embed no web fonts, so
 the stack should end with a generic family such as `sans-serif`. The presets use only
 fonts that ship with macOS, Windows or common Linux systems, with one for each in every
 stack, so a preset looks the same to everyone.
+
+## Theme files
+
+Outside Python, a theme is a preset's name or a JSON file of the same tokens, so a Markdown
+file, a report's JSON or a skill can carry a design:
+
+```json
+{"preset": "corporate", "accent_color": "#0f766e", "radius": "0.25rem", "logo": "logo.png"}
+```
+
+- `python -m briefing theme --accent "#0f766e" > theme.json` writes every token of a theme made
+  from one colour; `python -m briefing theme --preset warm` prints a preset to edit.
+- `render deck.md --theme theme.json` (or `--theme corporate`) wins over the file's own theme;
+  then a Markdown file's `theme:` (a preset, a file next to it, or inline JSON) or `accent:`, and
+  `"formatting"` in a report's or deck's JSON; then the default theme.
+- In Python, `bf.Briefing(..., formatting=...)` and `bf.deck.Deck(..., formatting=...)` take the
+  same forms, and a `formatting=` given to `save` wins over them.
+- `validate` checks a theme: a key that isn't a token (`unknown-token`), a colour it can't read
+  (`invalid-color`) and text under 4.5:1 contrast (`low-contrast`) are errors.
+
+{doc}`designs` shows the same deck in every built-in look, and how to ship a brand's theme
+with a skill.
 
 ## Colours that mean something
 

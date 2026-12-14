@@ -4424,6 +4424,94 @@
       },
       "additionalProperties": false
     },
+    "theme": {
+      "description": "The theme (bf.Formatting): a preset's name, or an object of its tokens, which may start from a 'preset' or make the whole theme from one 'accent' colour. Colours are hex; text, muted text and the text on the accent need 4.5:1 contrast. Tokens only: there is no raw CSS.",
+      "anyOf": [
+        {
+          "enum": [
+            "dark",
+            "corporate",
+            "minimal",
+            "ocean",
+            "warm"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "accent_color": {
+              "type": "string",
+              "description": "Tab underlines, active borders, links and focus rings."
+            },
+            "bg_color": {
+              "type": "string",
+              "description": "Page background (hex or `rgb()`; banner veils use it)."
+            },
+            "text_color": {
+              "type": "string",
+              "description": "Body and heading text."
+            },
+            "muted_color": {
+              "type": "string",
+              "description": "Labels, captions, axis text and icons."
+            },
+            "border_color": {
+              "type": "string",
+              "description": "Table, card and divider borders."
+            },
+            "surface_color": {
+              "type": "string",
+              "description": "Card, table-header and code-block backgrounds."
+            },
+            "up_color": {
+              "type": "string",
+              "description": "Things that went up: a BigNumber's ▲, and `\"up\"` chips and accents."
+            },
+            "down_color": {
+              "type": "string",
+              "description": "Things that went down: a BigNumber's ▼, and `\"down\"` chips and accents."
+            },
+            "font": {
+              "type": "string",
+              "description": "CSS `font-family` stack."
+            },
+            "radius": {
+              "type": "string",
+              "description": "Corner radius of cards, badges and buttons."
+            },
+            "width": {
+              "type": "string",
+              "description": "Content width: a Width (`NARROW`, `MEDIUM`, `FULL`) or a CSS value."
+            },
+            "text_alignment": {
+              "type": "string",
+              "description": "Paragraph alignment in `Text` blocks (a TextAlignment).",
+              "enum": [
+                "left",
+                "center",
+                "right",
+                "justify"
+              ]
+            },
+            "preset": {
+              "enum": [
+                "dark",
+                "corporate",
+                "minimal",
+                "ocean",
+                "warm"
+              ],
+              "description": "starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it"
+            },
+            "accent": {
+              "type": "string",
+              "description": "makes the whole theme from one colour (Formatting.from_accent); the other keys override it"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "scale": {
       "description": "A colour scale (bf.Scale): hex colours low to high, mixed in OKLab; domain fixes the values they stand for ([low, high], or category names for a named palette), center makes it diverging, steps makes it classed.",
       "type": "object",
@@ -4601,6 +4689,21 @@
           ],
           "default": null
         },
+        "formatting": {
+          "description": "The report's theme, used when save is given none: a Formatting, a preset's name (`\"dark\"`, `\"corporate\"`, `\"minimal\"`, `\"ocean\"`, `\"warm\"`), the path of a theme file (`\"theme.json\"`) or its keys as a dict, such as `{\"preset\": \"corporate\", \"accent_color\": \"#0f766e\"}`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/theme"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
         "blocks": {
           "description": "The report's blocks, in order: all of them Page blocks, or none.",
           "anyOf": [
@@ -4673,6 +4776,21 @@
                 "string",
                 "null"
               ]
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "default": null
+        },
+        "formatting": {
+          "description": "The deck's theme, used when save is given none: a Formatting, a preset's name, the path of a theme file or its keys as a dict, as Briefing takes it. A Markdown file's `theme:` or `accent:` sets it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/theme"
+            },
+            {
+              "type": "null"
             },
             {
               "$ref": "#/$defs/ref"

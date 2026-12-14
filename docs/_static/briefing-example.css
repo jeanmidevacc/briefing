@@ -91,3 +91,20 @@
   font-size: 0.9em;
   color: var(--color-foreground-secondary, #555);
 }
+
+/* The Designs page's colours: a swatch before each hex (#320). */
+.bf-swatches {
+  overflow-x: auto;
+}
+.bf-swatches td {
+  white-space: nowrap;
+}
+.bf-swatch {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.35em;
+  border: 1px solid rgb(0 0 0 / 0.2);
+  border-radius: 3px;
+  vertical-align: -0.1em;
+}

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 import typing as t
@@ -14,6 +15,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from briefing._error import BriefingError
+from briefing._theme import PRESETS as THEME_PRESETS
 from briefing.export import PAPERS, PRESETS, save_image, save_pdf
 from briefing.renderers.size import DEFAULT_MAX_SIZE, parse_size
 
@@ -63,7 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"briefing {__version__}")
     commands = parser.add_subparsers(dest="command", required=True,
-                                     metavar="{new,reference,validate,render,skill,image,pdf}")
+                                     metavar="{new,reference,validate,render,theme,skill,image,pdf}")
 
     new = commands.add_parser("new", help="start a project from a template: a build script and its Markdown",
                               description="Write a template of the gallery into a folder, ready to run: "
@@ -78,10 +80,23 @@ def _parser() -> argparse.ArgumentParser:
                                       "folder's name)")
     new.add_argument("--force", action="store_true", help="replace the project's files if they are there")
 
-    commands.add_parser("reference", help="print the reference for agents: the JSON format, every block and option",
-                        description="Print briefing's reference for agents, for the version installed here.")
+    reference = commands.add_parser("reference", help="print the reference for agents: the JSON format, every "
+                                    "block and option", description="Print briefing's reference for agents, for "
+                                    "the version installed here.")
+    reference.add_argument("--theme", action="store_true", help="print only the themes: the tokens and the theme "
+                                                                "file's rules")
+
+    theme = commands.add_parser("theme", help="print a theme file to start from: a theme from one colour, or a preset",
+                                description="Print a theme file (every token, as JSON) to save as theme.json and "
+                                "edit: python -m briefing theme --accent '#0f766e' > theme.json")
+    start = theme.add_mutually_exclusive_group(required=True)
+    start.add_argument("--accent", metavar="HEX", help="make the whole theme from this colour")
+    start.add_argument("--preset", choices=["default", *THEME_PRESETS], help="print this preset")
+    theme.add_argument("--dark", action="store_true", help="with --accent: a dark page")
 
     data_help = "an object the JSON names by reference, as name=file.csv or name=file.parquet (repeatable)"
+    theme_help = ("the theme, which wins over the file's own: a preset (dark, corporate, minimal, ocean, warm) or a "
+                  "theme file such as brand.json")
     size_help = 'warn when the report is bigger than this, such as "25 MB" (default: 10 MB; "none": never)'
     validate = commands.add_parser("validate", help="check a report's JSON, or a deck's Markdown file, and list "
                                    "its problems", description="Check a report's JSON (see bf.validate), or a deck "
@@ -92,6 +107,7 @@ def _parser() -> argparse.ArgumentParser:
     validate.add_argument("--data", action="append", default=[], metavar="NAME=FILE", help=data_help)
     validate.add_argument("--json", action="store_true", help="print the problems as a JSON list")
     validate.add_argument("--max-size", type=_max_size, default=DEFAULT_MAX_SIZE, metavar="SIZE", help=size_help)
+    validate.add_argument("--theme", metavar="THEME", help=theme_help)
 
     render = commands.add_parser("render", help="render a report's (or a deck's) JSON, or a deck's Markdown file, "
                                  "to an HTML file", description="Build a report from its JSON (see bf.from_spec), "
@@ -106,6 +122,7 @@ def _parser() -> argparse.ArgumentParser:
                         help="also write a first draft of a slide deck from the report (experimental)")
     render.add_argument("--data", action="append", default=[], metavar="NAME=FILE", help=data_help)
     render.add_argument("--max-size", type=_max_size, default=DEFAULT_MAX_SIZE, metavar="SIZE", help=size_help)
+    render.add_argument("--theme", metavar="THEME", help=theme_help)
 
     skill = commands.add_parser("skill", help="print, or install, a Claude Code skill that points to the reference",
                                 description="Print a Claude Code skill for briefing, or install it into "
@@ -192,8 +209,26 @@ def _export_deck(args: argparse.Namespace) -> int:
 # ── report JSON, for agents (#32) ─────────────────────────────────────────────
 
 
-def _reference(_: argparse.Namespace) -> int:
+def _reference(args: argparse.Namespace) -> int:
+    if args.theme:
+        from briefing._theme import reference
+
+        sys.stdout.write(reference())
+        return 0
     sys.stdout.write((files("briefing") / "reference.md").read_text(encoding="utf-8"))
+    return 0
+
+
+def _theme(args: argparse.Namespace) -> int:
+    from briefing._theme import as_dict, contrast, read
+    from briefing.renderers.formatting import Formatting
+
+    if args.dark and args.accent is None:
+        raise BriefingError("--dark goes with --accent; for a dark preset, use --preset dark.")
+    formatting = Formatting.from_accent(args.accent, dark=args.dark) if args.accent else read(args.preset).formatting
+    for problem in contrast(formatting):  # from_accent reaches 4.5:1; say so if a colour can't
+        print(f"warning: {problem.message}", file=sys.stderr)
+    print(json.dumps(as_dict(formatting, full=True), indent=2, ensure_ascii=False))
     return 0
 
 
@@ -253,16 +288,18 @@ def _report(problems: list[t.Any], as_json: bool) -> int:
 
 
 def _validate(args: argparse.Namespace) -> int:
-    from briefing._mdfile import is_markdown_path
+    from briefing._mdfile import is_markdown_path, validate_file
     from briefing.spec import validate
     from briefing.spec._convert import load
 
     spec = _spec(args.spec)
     data = _data(args.data)
-    problems = validate(spec, data, max_size=args.max_size)
-    status = _report(problems, args.json)
     if is_markdown_path(spec):
-        return status
+        return _report(validate_file(spec, data, max_size=args.max_size, theme=args.theme), args.json)
+    problems = validate(spec, data, max_size=args.max_size)
+    if args.theme is not None:
+        problems = [*_theme_problems(args.theme), *problems]
+    status = _report(problems, args.json)
     loaded, _ = load(spec)
     names = list(dict.fromkeys(_references(loaded)))
     if data is None and names:
@@ -282,7 +319,7 @@ def _render(args: argparse.Namespace) -> int:
         if args.deck is not None:
             raise BriefingError("--deck drafts a deck from a report, and this Markdown file is already a deck: "
                                 "leave it out.")
-        slides = deck.from_markdown(Path(args.spec), data=_data(args.data))
+        slides = deck.from_markdown(Path(args.spec), data=_data(args.data), formatting=args.theme)
         deck.save(slides, output, name=args.name, max_size=args.max_size)
         print(output)
         return 0
@@ -297,17 +334,40 @@ def _render(args: argparse.Namespace) -> int:
         if "was passed in data" in str(exc):
             raise BriefingError(f"{exc}\nPass referenced tables as --data name=file.csv.") from exc
         raise
+    theme = _read_theme(args.theme) if args.theme is not None else None
+    formatting = theme.formatting if theme else None
     if isinstance(built, deck.Deck):
         if args.deck is not None:
             raise BriefingError("--deck drafts a deck from a report, and this JSON is already a deck: leave it out.")
-        deck.save(built, output, name=args.name or "Deck", max_size=args.max_size)
+        deck.save(built, output, name=args.name or "Deck", formatting=formatting, max_size=args.max_size)
     else:
-        save(built, str(output), name=args.name or "Report", max_size=args.max_size)
+        if theme is not None and theme.logo is not None and (built.header is None or built.header.logo is None):
+            from briefing.blocks.header import Header  # the theme's logo, when the report has none (#320)
+
+            header = built.header
+            built.header = dataclasses.replace(header, logo=theme.logo) if header else Header(logo=theme.logo)
+        save(built, str(output), name=args.name or "Report", formatting=formatting, max_size=args.max_size)
     print(output)
     if args.deck is not None and not isinstance(built, deck.Deck):
-        deck.save(deck.from_report(built), args.deck, name=args.name or "Report", max_size=args.max_size)
+        deck.save(deck.from_report(built), args.deck, name=args.name or "Report", formatting=formatting,
+                  max_size=args.max_size)
         print(args.deck)
     return 0
+
+
+def _theme_problems(value: str) -> list[t.Any]:
+    """``--theme``'s problems, as ``validate`` lists them."""
+    from briefing import _theme
+    from briefing.spec._diagnostic import Diagnostic
+
+    return [Diagnostic(p.severity, p.code, "--theme" + (f"/{p.key}" if p.key else ""), p.message, p.hint)
+            for p in _theme.problems(value, Path.cwd())]
+
+
+def _read_theme(value: str) -> t.Any:
+    from briefing import _theme
+
+    return _theme.read(value, Path.cwd(), where="--theme")
 
 
 def _skill(args: argparse.Namespace) -> int:
@@ -350,6 +410,7 @@ _COMMANDS: dict[str, t.Callable[[argparse.Namespace], int]] = {
     "validate": _validate,
     "render": _render,
     "skill": _skill,
+    "theme": _theme,
     "image": _export,
     "pdf": _export,
 }

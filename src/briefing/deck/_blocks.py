@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import typing as t
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from briefing._error import BriefingError
+from briefing._theme import formatting_of
 from briefing.blocks.base import _MAX_CAPTION_LEN, BlockId, BlockOrPrimitive, ContainerBlock, _truncate
 from briefing.blocks.layout import Page
 from briefing.renderers.formatting import Formatting
@@ -113,8 +114,10 @@ class Deck:
             slides and the other special slides go without.
         title: The deck's title, shown in the browser tab when :func:`save` is given no
             ``name=``. A Markdown file's front matter sets it.
-        formatting: The deck's theme, a :class:`~briefing.Formatting`, when :func:`save` is
-            given none. A Markdown file's ``accent:`` sets it.
+        formatting: The deck's theme, used when :func:`save` is given none: a
+            :class:`~briefing.Formatting`, a preset's name, the path of a theme file or its
+            keys as a dict, as :class:`~briefing.Briefing` takes it. A Markdown file's
+            ``theme:`` or ``accent:`` sets it.
 
     Example::
 
@@ -132,7 +135,7 @@ class Deck:
         footer: str | None = None,
         source: str | None = None,
         title: str | None = None,
-        formatting: Formatting | None = None,
+        formatting: Formatting | str | Mapping[str, t.Any] | None = None,
     ) -> None:
         resolved = list(slides if slides is not None else arg_slides)
         if not resolved:
@@ -151,10 +154,7 @@ class Deck:
         self.footer = _truncate(footer, _MAX_CAPTION_LEN) if footer else None
         self.source = _one_line_text(source, "Deck", "source")
         self.title = _one_line_text(title, "Deck", "title")
-        if formatting is not None and not isinstance(formatting, Formatting):
-            raise BriefingError(f"Deck 'formatting' is a bf.Formatting, such as bf.Formatting.from_accent('#0f766e'); "
-                                f"not {formatting!r}.")
-        self.formatting = formatting
+        self.formatting = formatting_of(formatting, "Deck formatting=")
 
     def __iter__(self) -> t.Iterator[Slide]:
         return iter(self.slides)

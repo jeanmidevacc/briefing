@@ -36,15 +36,18 @@
   else init();
 })();
 
-/* A template's two variants as tabs (#278): the reader's choice stays from page to page. */
+/* A template's two variants as tabs (#278), and the Designs page's looks (#320): the reader's
+   choice stays from page to page. A box's data-bf-key names what it remembers, and the boxes
+   that share it switch together. */
 (function () {
   'use strict';
-  var KEY = 'bf-template-variant';
-  function remembered() {
-    try { return window.localStorage.getItem(KEY); } catch (e) { return null; }
+  var DEFAULT_KEY = 'bf-template-variant';
+  function keyOf(box) { return box.getAttribute('data-bf-key') || DEFAULT_KEY; }
+  function remembered(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
   }
-  function remember(variant) {
-    try { window.localStorage.setItem(KEY, variant); } catch (e) { /* private browsing */ }
+  function remember(key, variant) {
+    try { window.localStorage.setItem(key, variant); } catch (e) { /* private browsing */ }
   }
   function show(box, variant) {
     var tabs = box.querySelectorAll('.bf-template__tab');
@@ -61,17 +64,18 @@
   }
   function init() {
     var boxes = document.querySelectorAll('.bf-template');
-    var chosen = remembered();
     for (var i = 0; i < boxes.length; i++) {
       (function (box) {
+        var key = keyOf(box);
+        var chosen = remembered(key);
         if (chosen) show(box, chosen);
         var tabs = box.querySelectorAll('.bf-template__tab');
         for (var j = 0; j < tabs.length; j++) {
           tabs[j].addEventListener('click', function (event) {
             var variant = event.currentTarget.getAttribute('data-variant');
-            remember(variant);
+            remember(key, variant);
             var all = document.querySelectorAll('.bf-template');
-            for (var k = 0; k < all.length; k++) show(all[k], variant);
+            for (var k = 0; k < all.length; k++) if (keyOf(all[k]) === key) show(all[k], variant);
           });
           tabs[j].addEventListener('keydown', function (event) {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
