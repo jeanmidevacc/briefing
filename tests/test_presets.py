@@ -147,6 +147,21 @@ def test_a_markdown_file_s_theme_palette_is_checked_at_its_line(tmp_path: Path) 
     assert _cli.main(["render", str(path)]) == 0  # a warning: it renders
 
 
+def test_validate_reports_a_theme_file_s_palette_warnings_for_a_markdown_file_too(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """#365: with --theme, a Markdown file lost them; a JSON file and the front matter kept them."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "close.json").write_text('{"preset": "frostbound", "palette": ["#2e6e9e", "#2f6fa0"]}',
+                                         encoding="utf-8")
+    (tmp_path / "q4.md").write_text("---\ntitle: Q4\n---\n\n## Revenue rose 4%\n\nText.\n", encoding="utf-8")
+    found = validate_file(tmp_path / "q4.md", theme="close.json")
+    assert [(d.code, d.path) for d in found] == [("palette-too-close", "--theme/palette")]
+    assert _cli.main(["validate", "q4.md", "--theme", "close.json"]) == 0
+    assert capsys.readouterr().out.count("palette-too-close") == 1  # once, not again from the deck's check
+    assert _cli.main(["render", "q4.md", "--theme", "close.json"]) == 0
+    assert validate_file(tmp_path / "q4.md", theme="frostbound") == []
+
+
 # ── cover: quiet ─────────────────────────────────────────────────────────────
 
 

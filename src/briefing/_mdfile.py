@@ -1053,12 +1053,15 @@ _SLIDE_PATH = re.compile(r"^/slides/(\d+)")
 _THEME_WARNINGS = frozenset(("palette-too-close", "palette-colour-blind", "palette-low-contrast"))
 
 
-def theme_warnings(document: Document) -> list[t.Any]:
-    """The warnings of the front matter's theme (#350: its palette), at the line that names it;
-    ``--theme``'s are the command line's own."""
+def theme_warnings(document: Document, theme: object = None) -> list[t.Any]:
+    """The warnings of the theme that dresses *document* (#350: its palette): ``--theme``'s (*theme*), at
+    ``--theme/<token>`` as for a JSON file (#365), else the front matter's, at the line that names it."""
     from briefing import _theme
     from briefing.spec._diagnostic import Diagnostic
 
+    if theme is not None:
+        return [Diagnostic("warning", p.code, "--theme" + (f"/{p.key}" if p.key else ""), p.message, p.hint)
+                for p in _theme.problems(theme, Path.cwd()) if p.severity == "warning"]
     front = document.front
     key = "theme" if front.get("theme") else "accent" if front.get("accent") else None
     if key is None:
@@ -1083,8 +1086,8 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
     except BriefingError as exc:  # the file itself can't be read
         return [Diagnostic("error", "unreadable-file", "", str(exc))]
     found = _validate_document(document, data, max_size, theme, output)
-    if theme is None and not any(d.severity == "error" for d in found):
-        found = [*theme_warnings(document), *found]
+    if not any(d.severity == "error" for d in found):
+        found = [*theme_warnings(document, theme), *found]
     return found
 
 
