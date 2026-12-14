@@ -130,8 +130,8 @@ Treatment against control, 4 weeks.
 ```
 
 Write values and changes as the source gives them. The arrow comes from the change's sign; a
-rise is good news unless `(lower is better)` follows it; leave the change empty when the source
-gives none."""
+rise is good news unless `(lower is better)` follows it. When the source gives no change, leave
+it empty in `kpis` (`Orders | 130 |`) and write the value alone in `number` (`3.2 hours`)."""
 
 _LAYOUTS = """\
 ```markdown
@@ -432,6 +432,22 @@ Numbers may be written as people write them (`5,020`, `"$2,430"`, `12%`). {libra
 
 
 #: The steps each skill gives for outlining, by output.
+#: What each output is, in the skill's description: no ": ", which YAML front matter can't hold
+#: unquoted (the standard's checker, skills-ref, rejects it).
+_DESCRIBE: dict[str, str] = {
+    "deck": "a slide deck for a talk, as one self-contained HTML file and its PDF",
+    "report": "a report to read, as one self-contained HTML page and its PDF",
+    "email": "an email to send, as an HTML preview and a message (.eml) that mail apps show as they are",
+}
+
+#: Where each agent reads a project's skills (#325, #312 §8): ``skill --install --agent X``.
+AGENT_FOLDERS: dict[str, str] = {
+    "claude": ".claude/skills",
+    "codex": ".codex/skills",
+    "gemini": ".gemini/skills",
+    "copilot": ".github/skills",
+}
+
 _OUTLINE: dict[str, str] = {
     "deck": """\
    - one finding per slide, its `##` title stating it ("Revenue fell 11% in December", not "Revenue");
@@ -479,7 +495,7 @@ COMPATIBILITY = 'Requires Python 3.11+ and briefing ("pip install briefing[chart
 def skill(output: str) -> str:
     """The ``SKILL.md`` of the skill that makes *output* from a report, notes or data."""
     _check(output)
-    description = (f"Turn a report, notes or data into {PURPOSE[output]}. Writes one Markdown file that "
+    description = (f"Turn a report, notes or data into {_DESCRIBE[output]}. Writes one Markdown file that "
                    f"briefing checks and renders. {_WHEN[output]}")
     intro = textwrap.fill(f"From a source (a report, notes or data), make {PURPOSE[output]}. It is written as "
                           "one Markdown file that briefing checks and renders. The format and its rules are "
@@ -513,4 +529,24 @@ compatibility: {COMPATIBILITY}
    say why a warning stays.
 7. {_FINAL[output]}
 8. Give the file, the outline in a few lines, and the list of what was missing from the source.
+"""
+
+
+def agents_md() -> str:
+    """A section for ``AGENTS.md``, for an agent that reads instructions files but not skills."""
+    lines = "\n".join(f"- {_an(output).capitalize()}: `python -m briefing reference --markdown --as {output}`."
+                      for output in OUTPUTS)
+    return f"""\
+## Decks, reports and emails with briefing
+
+This project makes slide decks, reports and emails with briefing, each from one Markdown file
+(Python 3.11+, `pip install "briefing[charts]"`). Before writing one, read the format and its
+rules for the output asked for, from the version installed:
+
+{lines}
+
+Read the source and check it against `python -m briefing reference --source`; list what's
+missing. **Never invent a number, a comparison or a source.** Then write the file, check it
+with `python -m briefing validate FILE.md`, fix every error and warning (or say why a warning
+stays), and render it with `python -m briefing render FILE.md`.
 """

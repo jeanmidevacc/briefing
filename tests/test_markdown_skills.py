@@ -15,7 +15,7 @@ import pytest
 
 from briefing import _cli
 from briefing._mdfile import OUTPUTS
-from briefing._mdreference import example, skill, skill_name
+from briefing._mdreference import AGENT_FOLDERS, agents_md, example, skill, skill_name
 
 #: The standard's rules for a name: lowercase letters, digits and single hyphens, at most 64 characters.
 _NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -173,3 +173,68 @@ def test_every_command_in_an_example_skill_is_one_briefing_reads(name: str) -> N
     assert commands
     for command in commands:
         _cli._parser().parse_args(shlex.split(command)[3:])  # exits on an unknown command or option
+
+
+# ── Any agent (#325) ─────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_the_front_matter_is_plain_yaml(output: str) -> None:
+    """A value holding ": " isn't valid YAML unquoted: the standard's checker (skills-ref) refuses it."""
+    for key, value in _front(skill(output))[0].items():
+        assert ": " not in value and not value.startswith(("'", '"', "[", "{", "&", "*", "!", "|", ">")), key
+
+
+@pytest.mark.parametrize(("agent", "folder"), list(AGENT_FOLDERS.items()))
+def test_install_writes_the_skills_where_each_agent_reads_them(agent: str, folder: str, tmp_path: Path) -> None:
+    assert _cli.main(["skill", "--markdown", "--install", "--agent", agent, "--dir", str(tmp_path)]) == 0
+    for output in OUTPUTS:
+        assert (tmp_path / folder / skill_name(output) / "SKILL.md").read_text(encoding="utf-8") == skill(output)
+    assert [p.name for p in tmp_path.iterdir()] == [folder.split("/")[0]]  # nothing anywhere else
+
+
+def test_the_agents_folders_are_those_the_spec_names() -> None:
+    assert AGENT_FOLDERS == {"claude": ".claude/skills", "codex": ".codex/skills", "gemini": ".gemini/skills",
+                             "copilot": ".github/skills"}
+
+
+def test_to_writes_the_skills_in_any_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "my-agent" / "skills"
+    assert _cli.main(["skill", "--markdown", "--install", "--to", str(folder)]) == 0
+    assert sorted(p.name for p in folder.iterdir()) == ["briefing-deck", "briefing-email", "briefing-report"]
+
+
+@pytest.mark.parametrize("args", [
+    ["--to", "x", "--agent", "codex"],  # --to is the folder itself
+    ["--to", "x", "--dir", "y"],
+    ["--agent", "codex"],  # where to install, with nothing to install
+])
+def test_where_to_install_must_make_sense(args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    install = [] if args == ["--agent", "codex"] else ["--install"]
+    assert _cli.main(["skill", "--markdown", *install, *args]) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_agents_md_prints_a_section_that_points_to_the_same_commands(capsys: pytest.CaptureFixture[str]) -> None:
+    assert _cli.main(["skill", "--agents-md"]) == 0
+    text = capsys.readouterr().out
+    assert text == agents_md()
+    assert text.startswith("## ")  # a section to paste into AGENTS.md
+    commands = _commands(text)
+    for output in OUTPUTS:
+        assert f"python -m briefing reference --markdown --as {output}" in commands
+    assert {"python -m briefing reference --source", "python -m briefing validate FILE.md",
+            "python -m briefing render FILE.md"} <= set(commands)
+    assert "**Never invent a number, a comparison or a source.**" in text
+    assert not _AGENT_WORDS.search(text)
+    for command in commands:
+        _cli._parser().parse_args(shlex.split(command)[3:])
+
+
+def test_the_standard_s_checker_accepts_every_skill(tmp_path: Path) -> None:
+    """CI runs skills-ref on the installed skills; here too, when it is installed."""
+    validator = pytest.importorskip("skills_ref.validator")
+    assert _cli.main(["skill", "--markdown", "--install", "--to", str(tmp_path)]) == 0
+    for folder in [*tmp_path.iterdir(), *EXAMPLES.iterdir()]:
+        assert validator.validate(folder) == [], folder.name

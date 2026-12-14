@@ -20,7 +20,7 @@ installed package instead, at the installed version:
 | `python -m briefing render report.json -o report.html --name "Q1"` | Builds the report and saves it. |
 | `python -m briefing skill --install` | Writes a Claude Code skill to `.claude/skills/briefing/SKILL.md` in the current project. It tells Claude to read the reference before writing briefing code. |
 | `python -m briefing reference --markdown --as deck` | Prints the Markdown format alone, as a deck, a report or an email makes it, with that output's rules and a complete example ({doc}`markdown-deck`). |
-| `python -m briefing skill --markdown --install` | Writes the three skills that make a deck, a report and an email from one Markdown file, `briefing-deck`, `briefing-report` and `briefing-email` ({doc}`build-a-skill`). |
+| `python -m briefing skill --markdown --install` | Writes the three skills that make a deck, a report and an email from one Markdown file, `briefing-deck`, `briefing-report` and `briefing-email` ({doc}`build-a-skill`); `--agent codex`, `gemini` or `copilot` writes them where that agent reads skills, and `--agents-md` prints a section for `AGENTS.md` instead. |
 
 `validate` and `render` take the tables a JSON names by reference as
 `--data sales=sales.csv` (CSV or Parquet), and read the JSON from standard input when
