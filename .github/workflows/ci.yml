@@ -62,6 +62,27 @@ jobs:
       - run: ruff check src tests
       - run: mypy src/briefing tests
 
+  skills:
+    # The skills briefing writes, for every agent, checked by the Agent Skills standard's own
+    # checker (skills-ref, agentskills.io); the example skills of the docs too (#325).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e . "skills-ref==0.1.1"
+      - run: |
+          project="$RUNNER_TEMP/project"
+          for agent in claude codex gemini copilot; do
+            python -m briefing skill --markdown --install --agent "$agent" --dir "$project"
+          done
+          python -m briefing skill --install --dir "$project"
+          for folder in "$project"/.*/skills/* docs/skills/*; do
+            agentskills validate "$folder"
+          done
+
   docs:
     runs-on: ubuntu-latest
     steps:

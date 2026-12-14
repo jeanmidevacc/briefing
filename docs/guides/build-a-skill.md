@@ -18,7 +18,7 @@ Quality comes from `validate`, not from the model, so every agent meets the same
 
 ```bash
 pip install "briefing[charts]"
-python -m briefing skill --markdown --install            # the three, in .claude/skills/
+python -m briefing skill --markdown --install            # the three, in .claude/skills/ (--agent: elsewhere)
 python -m briefing skill --markdown --as deck --install  # only briefing-deck
 python -m briefing skill --markdown --as deck            # print it
 ```
@@ -33,6 +33,37 @@ python -m briefing reference --markdown --as deck     # or report, or email
 That reference is the format alone, as that output makes it: the front matter, the structure,
 every directive, the charts, that output's rules as `validate` gives them, and a complete
 example. The format itself is in {doc}`markdown-deck`.
+
+## Where it runs
+
+The same three skills work in every agent that reads the Agent Skills standard; only the folder
+it reads them from differs. `--agent` writes them there, in the project (`--dir`, by default
+the current folder):
+
+| Agent | Command | Folder |
+| --- | --- | --- |
+| Claude Code | `python -m briefing skill --markdown --install` | `.claude/skills/` |
+| Codex | `python -m briefing skill --markdown --install --agent codex` | `.codex/skills/` |
+| Gemini CLI | `python -m briefing skill --markdown --install --agent gemini` | `.gemini/skills/` |
+| GitHub Copilot | `python -m briefing skill --markdown --install --agent copilot` | `.github/skills/` |
+| Any other | `python -m briefing skill --markdown --install --to path/to/skills` | `path/to/skills/` |
+
+An agent that reads instructions files rather than skills gets the same workflow as a section
+to paste into its `AGENTS.md`:
+
+```bash
+python -m briefing skill --agents-md >> AGENTS.md
+```
+
+What each needs installed: Python 3.11 or later, and `pip install "briefing[charts]"` where it
+runs; the PDF also needs Chromium once (`playwright install chromium`, see {doc}`export`).
+
+**What is tested, and how.** CI checks the files and the commands, not an agent: every skill
+passes the standard's own checker (`skills-ref`), names no agent and no tool, and every command
+in it runs. By hand, the skills have been tried with **Claude Code**: `briefing-deck`, installed
+in a fresh project, turned a page of notes with three gaps into a deck, listed the gaps rather
+than filling them, and fixed the one error `validate` found. Tried them with another agent?
+[Open an issue](https://github.com/jeanmidevacc/briefing/issues) and say how it went.
 
 ## The skills
 

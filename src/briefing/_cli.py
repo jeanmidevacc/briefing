@@ -16,6 +16,7 @@ from pathlib import Path
 
 from briefing._error import BriefingError
 from briefing._mdfile import OUTPUTS
+from briefing._mdreference import AGENT_FOLDERS
 from briefing._theme import PRESETS as THEME_PRESETS
 from briefing.export import PAPERS, PRESETS, save_image, save_pdf
 from briefing.renderers.size import DEFAULT_MAX_SIZE, parse_size
@@ -143,9 +144,19 @@ def _parser() -> argparse.ArgumentParser:
     skill.add_argument("--markdown", action="store_true", help="the skills for Markdown files, one per output")
     skill.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None,
                        help="with --markdown: only the skill for this output")
-    skill.add_argument("--install", action="store_true", help="write it to .claude/skills/<name>/SKILL.md")
+    skill.add_argument("--install", action="store_true", help="write each to <name>/SKILL.md in the agent's "
+                                                              "folder (see --agent), or in --to")
+    skill.add_argument("--agent", choices=list(AGENT_FOLDERS), default=None,
+                       help="with --install: the agent whose folder the skills go in, in the project: "
+                            + ", ".join(f"{name} {folder}/" for name, folder in AGENT_FOLDERS.items())
+                            + " (default: claude)")
     skill.add_argument("--dir", type=Path, default=None, help="the project to install it in (default: here)")
+    skill.add_argument("--to", type=Path, default=None, metavar="FOLDER",
+                       help="with --install: the skills folder itself, for an agent not listed: each skill goes "
+                            "in FOLDER/<name>/SKILL.md")
     skill.add_argument("--force", action="store_true", help="replace a SKILL.md that differs")
+    skill.add_argument("--agents-md", action="store_true",
+                       help="print a section for AGENTS.md instead, for an agent that reads no skills")
 
     image = commands.add_parser("image", help="save report pages as PNG, JPEG or WebP images",
                                 description="Save report pages as images (see bf.save_image), in headless "
@@ -442,11 +453,22 @@ def _skills(args: argparse.Namespace) -> dict[str, str]:
 
 
 def _skill(args: argparse.Namespace) -> int:
+    if args.agents_md:
+        if args.install or args.made_as:
+            raise BriefingError("--agents-md prints one section for every output: leave out --install and --as.")
+        from briefing._mdreference import agents_md
+
+        sys.stdout.write(agents_md())
+        return 0
+    if (args.to or args.agent or args.dir) and not args.install:
+        raise BriefingError("--agent, --dir and --to say where --install writes: add --install.")
+    if args.to and (args.agent or args.dir):
+        raise BriefingError("--to is the skills folder itself: give it alone, without --agent or --dir.")
     skills = _skills(args)
     if not args.install:
         sys.stdout.write("\n".join(skills.values()))
         return 0
-    folder = (args.dir or Path.cwd()) / ".claude" / "skills"
+    folder = args.to or (args.dir or Path.cwd()) / AGENT_FOLDERS[args.agent or "claude"]
     targets = {folder / name / "SKILL.md": text for name, text in skills.items()}
     for target, text in targets.items():  # all or nothing: check every file before writing one
         if target.is_file() and target.read_text(encoding="utf-8") != text and not args.force:

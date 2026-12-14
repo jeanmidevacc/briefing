@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   outlining. Each briefing skill now checks its source against it and lists what's missing.
   `python -m briefing new my-notes --template source-notes` writes a `notes.md` with those
   parts, and a new page, "Writing a source briefing can transform", explains each.
+- The skills in any agent (#325). `python -m briefing skill --markdown --install --agent codex`
+  (or `gemini`, `copilot`; `claude` is the default) writes the three skills where that agent
+  reads them (`.codex/skills/`, `.gemini/skills/`, `.github/skills/`), `--to path/to/skills` in
+  any folder, and `python -m briefing skill --agents-md` prints the same workflow as a section
+  for `AGENTS.md`. CI checks every skill with the Agent Skills standard's own checker
+  (`skills-ref`).
 
 ## [0.18.0] - 2026-12-13
 
