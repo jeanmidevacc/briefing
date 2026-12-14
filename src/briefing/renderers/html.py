@@ -733,7 +733,7 @@ def render_report(
     in *paths* (by default its place in *blocks*), each chart runtime, the
     copy-embed data.
     """
-    fmt = formatting or Formatting()
+    fmt = formatting or getattr(blocks, "formatting", None) or Formatting()  # save's, else the report's
     normalised = normalize(blocks)
     export = getattr(normalised, "export", ())
     embed = "embed" in export

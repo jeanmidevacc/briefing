@@ -125,14 +125,14 @@ def test_python_options_win_over_the_front_matter() -> None:
 
 
 @pytest.mark.parametrize(("markdown", "match"), [
-    ("---\ntitle: Q4\ntheme: dark\n---\n## A\n\nx", r"<markdown>:3: the front matter has no key 'theme'\..*It takes:"),
+    ("---\ntitle: Q4\nlook: dark\n---\n## A\n\nx", r"<markdown>:3: the front matter has no key 'look'\..*It takes:"),
     ("---\ntitel: Q4\n---\n## A\n\nx", r"<markdown>:2: .*'titel'.*Did you mean 'title'"),
     ("---\ntitle: Q4\ntitle: Q5\n---\n## A", r"<markdown>:3: 'title' is given twice .*line 2"),
     ("---\ntitle Q4\n---\n## A", r"<markdown>:2: the front matter holds 'key: value' lines"),
     ("---\ntitle: Q4\n", r"<markdown>:1: the front matter isn't closed"),
     ("---\nsubtitle: S\n---\n## A\n\nx", r"<markdown>:2: 'subtitle' goes on the cover"),
     ("---\ntitle: Q4\nlogo: none.png\n---\n## A", r"<markdown>:3: there is no logo file 'none.png'"),
-    ("---\naccent: teal\n---\n## A\n\nx", r"<markdown>:2: .*accent must be a hex colour"),
+    ("---\naccent: teal\n---\n## A\n\nx", r"<markdown>:2: 'accent' isn't a colour briefing reads: 'teal'"),
 ])
 def test_front_matter_errors_name_the_key_and_its_line(markdown: str, match: str) -> None:
     _error(markdown, match)
@@ -264,7 +264,9 @@ def _problems(tmp_path: Path, markdown: str) -> list[tuple[str, str, str]]:
 
 
 @pytest.mark.parametrize(("markdown", "expected"), [
-    ("---\ntheme: dark\n---\n## A\n\nx", ("error", "unknown-key", "q4.md:2")),
+    ("---\nlook: dark\n---\n## A\n\nx", ("error", "unknown-key", "q4.md:2")),
+    ("---\ntheme: bright\n---\n## A\n\nx", ("error", "invalid-value", "q4.md:2")),
+    ("---\naccent: teal\n---\n## A\n\nx", ("error", "invalid-color", "q4.md:2")),
     ("## A\n\n::: kpi\n:::", ("error", "unknown-directive", "q4.md:3")),
     ("## A\n\n::: kpis\nRevenue\n:::", ("error", "invalid-markdown", "q4.md:4")),
     ("---\ntitle: Q4\nlogo: x.png\n---\n## A", ("error", "missing-file", "q4.md:3")),

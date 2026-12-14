@@ -21,11 +21,15 @@ from pathlib import Path
 
 from briefing._error import BriefingError, OnlineMapWarning
 from briefing._experimental import ExperimentalWarning
+from briefing._theme import PRESETS, as_dict
+from briefing._theme import problems as theme_problems
+from briefing._theme import read as read_theme
 from briefing.blocks.base import Block, ContainerBlock
 from briefing.blocks.chips import Chip
 from briefing.blocks.header import Header
 from briefing.blocks.layout import Briefing, Select, TabStyle
 from briefing.deck._blocks import SLIDE_IN_REPORT, Deck, Slide
+from briefing.renderers.formatting import Formatting
 from briefing.scale import Scale
 from briefing.spec._check import check, describe, refs_in, show
 from briefing.spec._data import decode_figure, decode_image, decode_table, encode_figure, encode_image, encode_table
@@ -78,6 +82,8 @@ def _plain(value: object) -> t.Any:
         return value.to_dict()
     if isinstance(value, Chip):
         return value.to_json()
+    if isinstance(value, Formatting):
+        return as_dict(value)
     raise _NoJSON
 
 
@@ -545,6 +551,8 @@ class Reader:
     def _value(self, value: object, field: Field, path: str, what: str) -> tuple[t.Any, bool]:
         if isinstance(value, Mapping) and set(value) == {"ref"}:
             return self._resolve(value["ref"], path)
+        if field.name == "formatting" and value is not None:
+            return self._theme(value, path, what)
         if not check(value, field.schema):
             self._add("error", "wrong-type", path,
                       f'{what} "{field.key}" must be {describe(field.schema)}, not {show(value)}.',
@@ -564,6 +572,29 @@ class Reader:
             self._add("error", "invalid-data", path, f'{what} "{field.key}": {exc}')
             return None, False
         return value, True
+
+    def _theme(self, value: object, path: str, what: str) -> tuple[t.Any, bool]:
+        """A theme (#320): a preset's name or Formatting's tokens, each problem at its key."""
+        if isinstance(value, str) and value not in PRESETS:
+            self._add("error", "invalid-value", path, f'{what} "formatting" names no preset: {show(value)}.',
+                      f"The presets are {', '.join(PRESETS)}; or write the theme's keys, such as "
+                      '{"accent": "#0f766e"}. A theme file goes to render with --theme.')
+            return None, False
+        if not isinstance(value, str | Mapping):
+            self._add("error", "wrong-type", path, f'{what} "formatting" is a preset\'s name or an object of '
+                      f"tokens, not {show(value)}.")
+            return None, False
+        if isinstance(value, Mapping) and "logo" in value:
+            self._add("error", "unknown-token", _join(path, "logo"), 'The JSON form\'s theme takes no "logo".',
+                      'A report\'s logo goes in "header"; a deck\'s on its Cover.')
+            return None, False
+        found = theme_problems(value)
+        for problem in found:
+            self._add(problem.severity, problem.code,
+                      _join(path, problem.key) if problem.key else path, problem.message, problem.hint)
+        if found:
+            return None, False
+        return read_theme(value).formatting, True
 
     def _tables(self, value: Mapping[str, t.Any], field: Field, path: str, what: str) -> tuple[t.Any, bool]:
         """A mapping of tables (DataCompare's datasets): each one written in or a reference."""

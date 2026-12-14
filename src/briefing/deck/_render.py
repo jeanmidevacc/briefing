@@ -254,7 +254,7 @@ def render_deck(
     """
     deck = check_deck(deck)
     _warn_long_text(deck, stacklevel + 1)
-    fmt = formatting or Formatting()
+    fmt = formatting or deck.formatting or Formatting()  # save's, else the deck's
     tree = Briefing(*deck.slides)
     libraries = scan_for_plots(tree)
     extra = block_scripts(tree)

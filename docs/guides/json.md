@@ -123,6 +123,9 @@ renders its blocks to be sure.
 | `missing-source` | warning | A slide with a chart, a table or numbers, and no source from the slide or the deck |
 | `long-table` | warning | A table of more than 7 rows on a slide: keep the rows that make the point, the whole table in the appendix |
 | `long-title` | warning | A slide title of more than 12 words: say the point in fewer, the rest on the slide |
+| `unknown-token` | error | A theme names a key that isn't one of `bf.Formatting`'s tokens (or `preset`, `accent`, `logo`); the hint lists them. Themes take tokens only, never CSS |
+| `invalid-color` | error | A theme's colour that briefing can't read: write it as hex, such as `#0f766e` |
+| `low-contrast` | error | A theme's text, muted text or text on the accent has less than 4.5:1 contrast with what it sits on |
 
 Without `data`, references aren't checked, and neither is rendering: `validate(spec)`
 checks the JSON alone. A Python report works too: `bf.validate(report)` checks it through

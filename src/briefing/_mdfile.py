@@ -44,6 +44,7 @@ DECK_KEYS: dict[str, str] = {
     "footer": "the line at the foot of every slide",
     "source": "the source line of every slide with data, unless the slide gives its own",
     "accent": "the theme's colour, as hex: the whole theme is made from it",
+    "theme": "the theme: a preset's name, a theme file next to the Markdown file, or its keys as inline JSON",
 }
 
 _KEY = re.compile(r"^([A-Za-z][\w-]*)[ \t]*:[ \t]*(.*?)[ \t]*$")
@@ -327,6 +328,7 @@ class Context:
     used: set[str] = field(default_factory=set)
     data: Mapping[str, t.Any] = field(default_factory=dict)
     formatting: t.Any = None
+    logo: Path | None = None  # the theme's, for a cover whose front matter names none
 
     def fill(self, text: str, line: int) -> str:
         try:
@@ -852,7 +854,7 @@ class _DeckBuilder:
                     raise MarkdownError(self.where, self.at(key), "invalid-markdown", f"{key!r} goes on the cover, "
                                         "and there is no cover without a title.", "Add 'title:' to the front matter.")
             return
-        logo = None
+        logo = self.context.logo
         if front.get("logo"):
             logo = folder / t.cast(str, front.get("logo"))
             if not logo.is_file():
@@ -948,17 +950,44 @@ class _DeckBuilder:
             raise MarkdownError(self.where, 1, "invalid-value", str(exc)) from exc
 
 
-def front_formatting(document: Document) -> t.Any:
-    """The theme the front matter's ``accent:`` makes, or ``None`` for briefing's own."""
+def front_theme(document: Document, theme: object = None) -> t.Any:
+    """The file's theme (#320), the first one found winning: *theme* (``--theme``, or
+    ``formatting=`` from Python), then the front matter's ``theme:`` or ``accent:``; ``None``
+    for briefing's own. A :class:`~briefing._theme.Theme`."""
+    from briefing import _theme
     from briefing.renderers.formatting import Formatting
 
-    accent = document.front.get("accent")
-    if not accent:
-        return None
-    try:
-        return Formatting.from_accent(accent)
-    except BriefingError as exc:
-        raise MarkdownError(document.where, document.front.lines.get("accent", 1), "invalid-value", str(exc)) from exc
+    front = document.front
+    if theme is not None:
+        if isinstance(theme, _theme.Theme):
+            return theme
+        if isinstance(theme, Formatting):
+            return _theme.Theme(theme)
+        return _read_theme(document, theme, Path.cwd(), "--theme", 1)
+    if front.get("theme") and front.get("accent"):
+        raise MarkdownError(document.where, front.lines["accent"], "invalid-markdown",
+                            "the front matter has both 'theme:' and 'accent:'.",
+                            "Keep one: 'accent:' makes the whole theme from one colour; a theme file can say "
+                            '{"preset": ..., "accent_color": ...}.')
+    if front.get("theme"):
+        return _read_theme(document, front.get("theme"), document.folder, "theme", front.lines["theme"])
+    if front.get("accent"):
+        return _read_theme(document, {"accent": front.get("accent")}, document.folder, "accent",
+                           front.lines["accent"])
+    return None
+
+
+def _read_theme(document: Document, value: object, folder: Path, key: str, line: int) -> t.Any:
+    from briefing import _theme
+
+    found = _theme.problems(value, folder)
+    if found:
+        first = found[0]
+        where = "--theme" if key == "--theme" else f"'{key}:'"
+        said = first.message if first.key == key else f"{where}" + (f" ({first.key})" if first.key else "") + \
+            f": {first.message}"
+        raise MarkdownError(document.where, line, first.code, said, first.hint)
+    return _theme.read(value, folder)
 
 
 def build_deck(
@@ -969,13 +998,16 @@ def build_deck(
     source: str | None = None,
     record: bool = False,
     data: Mapping[str, t.Any] | None = None,
+    theme: object = None,
 ) -> Built:
     """The deck *document* describes, and the line each of its slides starts on; with *record*,
     the warnings its blocks give are kept with their line instead of shown. *data* holds the
-    tables a chart's ``data:`` may name."""
+    tables a chart's ``data:`` may name; *theme* (``--theme``) wins over the front matter's."""
     check_chart_library(document, "deck")
+    chosen = front_theme(document, theme)
     context = Context(document.where, dict(values or {}), dict(blocks or {}), document.folder,
-                      data=dict(data or {}), formatting=front_formatting(document))
+                      data=dict(data or {}), formatting=chosen.formatting if chosen else None,
+                      logo=chosen.logo if chosen else None)
     builder = _DeckBuilder(document, context)
     caught: list[tuple[int, str]] = []
 
@@ -1000,7 +1032,7 @@ _SLIDE_PATH = re.compile(r"^/slides/(\d+)")
 
 
 def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
-                  max_size: int | str | None = None) -> list[t.Any]:
+                  max_size: int | str | None = None, theme: object = None) -> list[t.Any]:
     """Every problem in a Markdown file, each at its line (``q4.md:12``): ``validate`` for
     ``.md`` files. A problem in the file itself stops there; then the deck is checked as any
     deck is, each problem pointing at the line its slide starts on."""
@@ -1009,7 +1041,7 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
 
     try:
         document = read(markdown, DECK_KEYS, who="validate")
-        built = build_deck(document, record=True, data=data)
+        built = build_deck(document, record=True, data=data, theme=theme)
     except MarkdownError as exc:
         return [Diagnostic("error", exc.code, f"{exc.where}:{exc.line}", exc.detail, exc.hint)]
     except BriefingError as exc:  # the file itself can't be read

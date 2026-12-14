@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import typing as t
 
+from briefing._theme import reference as theme_reference
 from briefing.spec._check import describe
 from briefing.spec._diagnostic import CODES
 from briefing.spec._model import (
@@ -289,6 +290,7 @@ def build_reference() -> str:
     codes = "\n".join(f"- `{code}` ({severity}): {meaning}" for code, (severity, meaning) in CODES.items())
     return (
         f"{_INTRO}\n## The report's options\n\n{report}\n\n## Blocks\n\n{blocks}\n{_decks()}{_INPUTS}\n"
+        f"{theme_reference()}\n"
         "## Diagnostics\n\n"
         "`validate` lists every problem with a severity, a code, a path (a JSON Pointer such as\n"
         "`/blocks/1/columns`), a message and often a hint. An error means the report can't be built\n"

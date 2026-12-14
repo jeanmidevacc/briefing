@@ -207,6 +207,7 @@ def from_markdown(
     footer: str | None = None,
     source: str | None = None,
     data: Mapping[str, t.Any] | None = None,
+    formatting: t.Any = None,
 ) -> Deck:
     """A deck written in one Markdown file, with no Python needed (#313), or with Python
     supplying values and blocks.
@@ -215,8 +216,8 @@ def from_markdown(
     guide "One Markdown file" describes in full:
 
     - front matter between ``---`` lines at the top: ``title``, ``subtitle``, ``by``,
-      ``date`` and ``logo`` make the :class:`Cover`; ``footer``, ``source`` and ``accent``
-      (the theme's colour) apply to the whole deck;
+      ``date`` and ``logo`` make the :class:`Cover`; ``footer``, ``source`` and ``theme``
+      (a preset, a theme file or its keys) or ``accent`` (one colour) apply to the whole deck;
     - a ``# Heading`` makes a :class:`Section` slide, a ``## Heading`` starts a slide
       (``{#name}`` or ``{#auto}`` names it), and a ``---`` line starts a slide that keeps
       the title;
@@ -242,6 +243,9 @@ def from_markdown(
             blocks; the front matter's ``source:`` by default.
         data: The tables a chart's ``data: <name>`` names, as ``{name: dataframe}``; a name
             not given here is read as a file next to the Markdown file.
+        formatting: The theme, which wins over the front matter's ``theme:`` and ``accent:``:
+            a :class:`~briefing.Formatting`, a preset's name, the path of a theme file
+            (``theme.json``) or its keys as a dict. ``render --theme`` passes it.
 
     Returns:
         The deck, its ``title`` and ``formatting`` taken from the front matter.
@@ -260,7 +264,7 @@ def from_markdown(
     from briefing._mdfile import read as read_file
 
     document = read_file(markdown, DECK_KEYS, who="bf.deck.from_markdown")
-    return build_deck(document, values, blocks, footer=footer, source=source, data=data).deck
+    return build_deck(document, values, blocks, footer=footer, source=source, data=data, theme=formatting).deck
 
 
 __all__ = ["from_markdown", "from_report"]

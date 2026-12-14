@@ -131,6 +131,7 @@ guides/agent-prompt
 :hidden:
 
 guides/theming
+guides/designs
 guides/colours
 ```
 

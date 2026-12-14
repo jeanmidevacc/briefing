@@ -15,6 +15,9 @@ from briefing.blocks.base import _MAX_CAPTION_LEN, _NAME_RE, BlockId, BlockOrPri
 from briefing.blocks.chips import Chip
 from briefing.blocks.header import Header
 
+if t.TYPE_CHECKING:
+    from briefing.renderers.formatting import Formatting
+
 # ── enums ─────────────────────────────────────────────────────────────────────
 
 
@@ -417,6 +420,10 @@ class Briefing(ContainerBlock):
             :class:`TabStyle` such as ``bf.TabStyle(layout="stretch", sticky=True)``.
         header: What the header shows besides the name and render time: a
             :class:`Header` with a subtitle, author, logo, "data as of" date and time zone.
+        formatting: The report's theme, used when :func:`~briefing.save` is given none: a
+            :class:`Formatting`, a preset's name (``"dark"``, ``"corporate"``, ``"minimal"``,
+            ``"ocean"``, ``"warm"``), the path of a theme file (``"theme.json"``) or its keys
+            as a dict, such as ``{"preset": "corporate", "accent_color": "#0f766e"}``.
 
     Example::
 
@@ -441,6 +448,7 @@ class Briefing(ContainerBlock):
     footer: str | None
     tabs: TabStyle | None
     header: Header | None
+    formatting: Formatting | None
 
     def __init__(
         self,
@@ -450,6 +458,7 @@ class Briefing(ContainerBlock):
         footer: str | None = None,
         tabs: TabStyle | Mapping[str, t.Any] | None = None,
         header: Header | Mapping[str, t.Any] | None = None,
+        formatting: Formatting | str | Mapping[str, t.Any] | None = None,
     ) -> None:
         # Unwrap if a single Briefing is passed directly (avoids double-wrapping).
         if len(arg_blocks) == 1 and isinstance(arg_blocks[0], Briefing):
@@ -457,6 +466,7 @@ class Briefing(ContainerBlock):
             footer = footer or arg_blocks[0].footer
             tabs = tabs or arg_blocks[0].tabs
             header = header or arg_blocks[0].header
+            formatting = formatting or arg_blocks[0].formatting
             arg_blocks = tuple(arg_blocks[0].blocks)
         if footer is not None and not isinstance(footer, str):
             raise BriefingError(f"Briefing 'footer' must be text such as 'Analytics team', not {footer!r}.")
@@ -465,6 +475,9 @@ class Briefing(ContainerBlock):
         self.footer = _truncate(footer, _MAX_CAPTION_LEN) if footer else None
         self.tabs = TabStyle.of(tabs, "Briefing tabs=")
         self.header = Header.of(header)
+        from briefing._theme import formatting_of  # renderers import the blocks
+
+        self.formatting = formatting_of(formatting, "Briefing formatting=")
         if self.tabs is not None and not any(isinstance(b, Page) for b in self.blocks):
             raise BriefingError("Briefing: tabs= styles the page tabs, and this report has no Page. "
                                 "Put its blocks in bf.Page(...)s, or style a Select with Select(style=...).")
