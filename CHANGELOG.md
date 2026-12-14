@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `validate file.md --theme theme.json` reports the theme file's palette warnings
+  (`palette-too-close`, …) at `--theme/palette`, as it does for a JSON file; it reported none
+  for a Markdown file (#365).
+
 ## [0.19.1] - 2026-12-14
 
 ### Added
