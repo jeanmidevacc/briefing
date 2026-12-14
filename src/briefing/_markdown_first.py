@@ -161,7 +161,7 @@ def from_markdown(
     values and blocks.
 
     The file is the one a deck is written in (:func:`briefing.deck.from_markdown`, the guide
-    "One Markdown file"), mapped onto a report; ``python -m briefing render file.md --as
+    "The Markdown format"), mapped onto a report; ``python -m briefing render file.md --as
     report`` (or ``output: report`` in its front matter) makes the same report:
 
     - the front matter's ``title`` is the report's title, ``subtitle``, ``by``, ``date`` and

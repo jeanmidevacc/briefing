@@ -24,6 +24,11 @@ template's own files from the package, as ``python -m briefing new`` writes them
 
 The ``briefing-designs`` directive (#320) renders the Markdown deck it holds in each built-in
 look, as tabs over live previews; ``briefing-swatches`` lists each look's colour tokens with a swatch.
+
+``briefing-markdown`` (#323) renders a Markdown file live, as ``python -m briefing render`` does: the
+file's path, next to the page, as its argument, or the Markdown as its body. ``:as: deck report
+email`` shows it as each, in tabs; ``:source:`` shows the Markdown above. ``tests/test_docs_gallery.py``
+runs every one against the contract.
 """
 from __future__ import annotations
 
@@ -42,7 +47,7 @@ from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
 
 sys.path.insert(0, str(Path(__file__).parent))
-from gallery import ExampleError, run_example, run_template  # noqa: E402
+from gallery import ExampleError, markdown_outputs, render_markdown, run_example, run_template  # noqa: E402
 
 OUTPUT_DIR = "_examples"
 TEMPLATES_DIR = "_templates"  # each variant's files, zipped
@@ -241,6 +246,67 @@ class BriefingDesigns(SphinxDirective):
         return [_raw(box), literal]
 
 
+class BriefingMarkdown(SphinxDirective):
+    """A Markdown file rendered live (#323), as one output or as several in tabs."""
+
+    optional_arguments = 1
+    has_content = True
+    option_spec = {
+        "as": directives.unchanged,  # deck, report or email, split by spaces; default: its own output:
+        "height": directives.positive_int,
+        "source": directives.flag,  # show the Markdown above
+    }
+
+    def run(self) -> list[nodes.Node]:
+        docname = self.env.docname
+        where = f"{self.env.doc2path(docname)}:{self.lineno}"
+        if self.arguments:
+            path = Path(self.env.doc2path(docname)).parent / self.arguments[0]
+            self.env.note_dependency(str(path))
+            markdown = path.read_text(encoding="utf-8")
+        else:
+            markdown = "\n".join(self.content) + "\n"
+        try:
+            outputs: tuple[str | None, ...] = markdown_outputs(self.options) or (None,)
+        except ExampleError as exc:
+            raise ExtensionError(f"{where}: {exc}") from exc
+        up = "../" * docname.count("/")
+        out = Path(self.env.app.outdir) / OUTPUT_DIR
+        out.mkdir(parents=True, exist_ok=True)
+        serial = self.env.new_serialno("briefing-markdown") + 1
+        height = self.options.get("height", 420)
+        frames = []
+        for output in outputs:
+            target = f"{docname.replace('/', '-')}-md{serial}-{output or 'own'}.html"
+            with tempfile.TemporaryDirectory(prefix="briefing-markdown-") as tmp:
+                try:
+                    rendered = render_markdown(markdown, Path(tmp), output, where=where)
+                except ExampleError as exc:
+                    raise ExtensionError(str(exc)) from exc
+                shutil.copyfile(rendered, out / target)
+            title = f"The Markdown as {'an' if output == 'email' else 'a'} {output}" if output else "The Markdown"
+            frames.append(_frame(f"{up}{OUTPUT_DIR}/{target}", title, height))
+        self.env.note_dependency(__file__)
+        result: list[nodes.Node] = []
+        if "source" in self.options:
+            literal = nodes.literal_block(markdown, markdown)
+            literal["language"] = "markdown"
+            result.append(literal)
+        if len(frames) == 1:
+            return [*result, frames[0]]
+        tabs, panels = [], []
+        for i, (output, frame) in enumerate(zip(outputs, frames, strict=True)):
+            on = i == 0
+            tabs.append(f'<button type="button" role="tab" class="bf-template__tab" data-variant="{output}" '
+                        f'aria-selected="{str(on).lower()}" tabindex="{0 if on else -1}">'
+                        f"{html.escape(str(output).capitalize())}</button>")
+            panels.append(f'<div class="bf-template__panel" role="tabpanel" data-variant="{output}"'
+                          f'{"" if on else " hidden"}>{frame.astext()}</div>')
+        box = (f'<div class="bf-template" data-bf-key="bf-markdown-output"><div class="bf-template__tabs" '
+               f'role="tablist" aria-label="What it makes">{"".join(tabs)}</div>{"".join(panels)}</div>')
+        return [*result, _raw(box)]
+
+
 class BriefingSwatches(SphinxDirective):
     """The colour tokens (rows) of each built-in look (columns), each with a swatch (#320)."""
 
@@ -273,6 +339,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_directive("briefing-gallery", BriefingGallery)
     app.add_directive("briefing-designs", BriefingDesigns)
     app.add_directive("briefing-swatches", BriefingSwatches)
+    app.add_directive("briefing-markdown", BriefingMarkdown)
     app.add_css_file("briefing-example.css")
     app.add_js_file("briefing-example.js")
     return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}

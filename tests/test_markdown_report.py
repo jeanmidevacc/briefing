@@ -311,7 +311,7 @@ def test_each_rule_has_a_code_and_docs(code: str) -> None:
     from briefing.spec._diagnostic import CODES
 
     assert CODES[code][0] == "warning"
-    guide = (ROOT / "docs" / "guides" / "markdown-deck.md").read_text(encoding="utf-8")
+    guide = (ROOT / "docs" / "agent-skills" / "skills.md").read_text(encoding="utf-8")  # with its fix (#323)
     assert f"| `{code}` |" in guide
     assert f"| `{code}` |" in (ROOT / "docs" / "guides" / "json.md").read_text(encoding="utf-8")
 

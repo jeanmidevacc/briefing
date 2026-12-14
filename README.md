@@ -129,6 +129,25 @@ Sending stays yours: `message` is a standard `EmailMessage` for SMTP, the Gmail 
   every problem with its place, and `python -m briefing render report.json` builds it.
   `python -m briefing skill --install` adds a Claude Code skill that points to the reference.
 
+## Use it from an AI agent
+
+briefing ships three [Agent Skills](https://agentskills.io/specification), `briefing-deck`,
+`briefing-report` and `briefing-email`. Each turns notes, a report or data into one Markdown
+file, checks it against that output's rules with `validate`, and renders it. They name no
+agent: Claude Code, Codex, Gemini CLI, GitHub Copilot or any agent that reads skills follows them.
+
+```bash
+pip install "briefing[charts]"
+python -m briefing skill --markdown --install                 # into .claude/skills/
+python -m briefing skill --markdown --install --agent codex   # or gemini, copilot
+```
+
+Then ask the agent: "Turn notes.md into a deck for a 5-minute talk." A skill never invents a
+number, a comparison or a source: it lists what the source is missing instead.
+[briefing with agent skills](https://briefing.readthedocs.io/en/stable/agent-skills/) walks
+through a real run, lists every rule `validate` checks with its fix, and shows how to build
+your own skill on top.
+
 ## What else it does
 
 - **Themes from one colour:** `bf.Formatting.from_accent("#0f766e")` gives a readable light (or

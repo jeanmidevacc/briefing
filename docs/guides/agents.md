@@ -8,6 +8,9 @@ reports, and renders it; a person can then open the same report in Python with
 To set up an agent for a whole project, start from {doc}`agent-prompt`: a prompt to copy
 into `AGENTS.md`, `CLAUDE.md` or a system prompt, with the outputs and the freedom to tick.
 
+An agent that reads skills can instead write a deck, a report or an email as one Markdown file,
+with the three skills briefing ships: {doc}`../agent-skills/index`.
+
 ## What an agent should read first
 
 briefing is newer than most models' training data. An agent can learn it from the

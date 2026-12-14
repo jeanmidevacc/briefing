@@ -120,3 +120,24 @@ def test_no_fl_prefix_left_in_docs() -> None:
         if old.search(line)
     ]
     assert hits == []
+
+
+def test_the_agent_section_s_commands_run_and_point_to_the_docs(tmp_path: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """The README's "Use it from an AI agent" section (#323): each command it shows works."""
+    import shlex
+
+    from briefing._cli import main
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Use it from an AI agent\n", 1)[1].split("\n## ", 1)[0]
+    commands = re.findall(r"^python -m briefing (.+?)(?:\s+#.*)?$", section, re.M)
+    assert len(commands) == 2
+    monkeypatch.chdir(tmp_path)
+    for command in commands:
+        assert main(shlex.split(command)) == 0
+    for folder in (".claude", ".codex"):
+        assert sorted(p.name for p in (tmp_path / folder / "skills").iterdir()) == [
+            "briefing-deck", "briefing-email", "briefing-report"]
+    assert "never invents a\nnumber, a comparison or a source" in section
+    assert "briefing.readthedocs.io/en/stable/agent-skills/" in section

@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   templates have one, reports and emails as well as decks, and each template's page shows it
   as a third tab. It holds the other variants' headline numbers and headings; a few things are
   drawn as Markdown can hold them (a table of the last runs, a line of text for status chips).
+- A docs section, "briefing with agent skills" (#323), after the guides: a quick start built on
+  one real run (an agent with `briefing-deck`, a page of notes with three gaps, the draft,
+  what `validate` said, the fix, the deck and its PDF, and the reply listing the gaps); the
+  Markdown format, now showing one file as a deck, a report and an email in tabs; the three
+  skills, with every rule and error `validate` gives and its fix; building your own skill;
+  where the skills run (each agent, uploaded to an app, `validate` in CI); and
+  troubleshooting. The README gains a "Use it from an AI agent" section. The guide "One
+  Markdown file" is now "The Markdown format", in that section.
 
 ### Fixed
 

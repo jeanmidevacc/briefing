@@ -1,0 +1,1 @@
+error invalid-markdown at deck.md:32: the value line is 'value' or 'value | change', not '3.2 hours |'.

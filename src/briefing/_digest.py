@@ -202,7 +202,7 @@ def from_markdown(
     """An email digest written in Markdown, with no Python needed (#319), or with Python
     supplying its values and its blocks.
 
-    The file is the one a deck is written in (the guide "One Markdown file"), mapped onto an
+    The file is the one a deck is written in (the guide "The Markdown format"), mapped onto an
     email; ``python -m briefing render file.md --as email`` (or ``output: email`` in its front
     matter) writes the same email as a preview and an ``.eml`` file:
 
