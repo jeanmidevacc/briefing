@@ -140,6 +140,19 @@ html.bf-deck-page { font-size: 22px; }
   border-right: 1px solid var(--bf-border); }
 .bf-slide--divider .bf-slide__footer { position: absolute; left: 64px; right: 64px; bottom: 20px; }
 
+/* cover: "quiet" (#350): the cover, closing and section slides keep the page's background; the title
+   in the text colour under an accent rule, the section's number in the accent. A cover over a
+   picture keeps its darkened picture and white text. */
+.bf-deck--quiet .bf-slide--cover:not(.bf-slide--image) { background: var(--bf-bg); color: var(--bf-text); }
+.bf-deck--quiet .bf-slide--cover:not(.bf-slide--image) .bf-cover__title::after {
+  content: ""; display: block; width: 4rem; height: 6px; margin-top: 1.4rem; border-radius: 3px;
+  background: var(--bf-accent);
+}
+.bf-deck--quiet .bf-slide--cover:not(.bf-slide--image) .bf-cover__by { color: var(--bf-muted); }
+.bf-deck--quiet .bf-slide--divider:not(.bf-slide--quiet) .bf-divider__block {
+  background: var(--bf-surface); color: var(--bf-accent); border-right: 1px solid var(--bf-border);
+}
+
 /* On a colour or a picture, each part of the footer gets a backdrop of the page's own colours. */
 /* There each part of the footer is a pill as wide as its text. */
 :is(.bf-slide--banner, .bf-slide--cover, .bf-slide--divider) .bf-slide__made { flex: 0 1 auto; }

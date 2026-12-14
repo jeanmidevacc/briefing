@@ -1,5 +1,6 @@
-"""Regenerate the sample images and PDF shown in guides/export.md, the gallery's thumbnails, and
-the worked example of the agent skills' quick start (``agent-skills/worked-example/``, #323).
+"""Regenerate the sample images and PDF shown in guides/export.md, the gallery's thumbnails, the
+built-in looks' thumbnails on the theming page (#350), and the worked example of the agent
+skills' quick start (``agent-skills/worked-example/``, #323).
 
 The documentation build has no browser, so these files are committed. Run
 ``nox -s docs-assets`` (or this script, with ``briefing[image]`` installed and
@@ -10,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -23,6 +25,9 @@ import pandas as pd  # noqa: E402
 
 import briefing as bf  # noqa: E402
 from briefing.export._render import open_report  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).parent / "_ext"))
+import looks  # noqa: E402  (docs/_ext/looks.py: the sample report and deck every look shows)
 
 OUT = Path(__file__).parent / "_static" / "export"
 THUMBNAILS = Path(__file__).parent / "_static" / "gallery"
@@ -124,8 +129,9 @@ def main() -> None:
         browser.close()
 
     gallery_thumbnails()
+    look_thumbnails()
     worked_example()
-    for path in sorted([*OUT.iterdir(), *THUMBNAILS.iterdir(), *WORKED.iterdir()]):
+    for path in sorted([*OUT.iterdir(), *THUMBNAILS.iterdir(), *looks.THUMBNAILS.iterdir(), *WORKED.iterdir()]):
         print(f"{path.relative_to(Path(__file__).parent)}  {path.stat().st_size // 1024} KB")
 
 
@@ -157,6 +163,50 @@ def gallery_thumbnails(names: Sequence[str] | None = None) -> None:
         browser.close()
 
 
+def look_thumbnails(names: Sequence[str] | None = None) -> None:
+    """A thumbnail of each built-in look (#350), or of those *names* lists: 960 by 540 px.
+
+    The look's sample report on the left (the top of it); its deck's cover and chart slide on the right.
+    """
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+
+    looks.THUMBNAILS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="briefing-looks-") as tmp, sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        report_page = browser.new_page(viewport={"width": 720, "height": 810})
+        deck_page = browser.new_page(viewport={"width": 1280, "height": 720})
+        for look in looks.looks():
+            if names is not None and look.name not in names:
+                continue
+            work = Path(tmp) / look.name
+            work.mkdir()
+            cwd = Path.cwd()
+            os.chdir(work)
+            try:
+                exec(compile(looks.report_code(look.name), f"<{look.name}>", "exec"), {})  # noqa: S102 - our sample
+            finally:
+                os.chdir(cwd)
+            deck = work / "deck.html"
+            bf.deck.save(bf.deck.from_markdown(looks.DECK, formatting=look.name), deck, name="Q4 review")
+            shots = []
+            report_page.goto((work / f"{look.name}.html").as_uri())
+            report_page.wait_for_timeout(1500)  # the chart draws
+            shots.append(work / "report.png")
+            report_page.screenshot(path=str(shots[-1]))
+            for slide in (1, 2):
+                deck_page.goto(f"{deck.as_uri()}#{slide}")
+                deck_page.wait_for_timeout(1500)
+                shots.append(work / f"slide-{slide}.png")
+                deck_page.screenshot(path=str(shots[-1]))
+            sheet = Image.new("RGB", (960, 540))
+            sheet.paste(Image.open(shots[0]).convert("RGB").resize((480, 540), Image.LANCZOS), (0, 0))
+            for i, shot in enumerate(shots[1:]):
+                sheet.paste(Image.open(shot).convert("RGB").resize((480, 270), Image.LANCZOS), (480, 270 * i))
+            sheet.save(looks.THUMBNAILS / f"{look.name}.png", optimize=True)
+        browser.close()
+
+
 def worked_example() -> None:
     """Rebuild what the worked example's run said and drew, from the files it kept (#323).
 
@@ -178,4 +228,8 @@ def worked_example() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["looks"]:  # only the looks' thumbnails, after changing a theme
+        os.environ.setdefault("SOURCE_DATE_EPOCH", "1704067200")
+        look_thumbnails()
+    else:
+        main()

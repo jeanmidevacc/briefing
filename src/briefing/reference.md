@@ -594,8 +594,9 @@ must be unique in the whole report or deck.
 ## Themes
 
 A theme sets the look with `bf.Formatting`'s tokens and nothing else: no CSS. It is a preset's
-name (`dark`, `corporate`, `minimal`, `ocean`, `warm`), or an object of tokens: a report's or deck's `"formatting"`,
-or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
+name (`dark`, `corporate`, `minimal`, `ocean`, `warm`, `afterglow`, `afterglow-night`, `dungeon-ledger`, `neon-arcade`, `orbital-hud`, `pixel-meadow`, `frostbound`, `ink-and-vermilion`, `pit-lane`, `handheld`, `close-quarters`; `python -m briefing theme --list` gives each one's mood), or an
+object of tokens: a report's or deck's `"formatting"`, or a theme file (`theme.json`) holding
+the same object, plus a `"logo"`:
 
 ```json
 {"briefing": 1, "formatting": {"preset": "corporate", "accent_color": "#0f766e", "radius": "0.25rem"},
@@ -616,7 +617,9 @@ or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
 | `radius` | `--bf-radius` | Corner radius of cards, badges and buttons. |
 | `width` | `--bf-max-width` | Content width: a Width (`NARROW`, `MEDIUM`, `FULL`) or a CSS value. |
 | `text_alignment` | `--bf-text-align` | Paragraph alignment in `Text` blocks (a TextAlignment). |
-| `preset` | – | Starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it |
+| `palette` | – | The colours charts draw their series in, in order (hex): what plotly_template, mpl_style and a Markdown file's charts use. Without it, categorical derives them from the accent. |
+| `cover` | – | A deck's cover, closing and section slides: `"accent"` fills them with the accent colour; `"quiet"` keeps the page's background, the title in the text colour under an accent rule and the section's number in the accent. |
+| `preset` | – | Starts from a preset (python -m briefing theme --list lists them); the other keys override it |
 | `accent` | – | Makes the whole theme from one colour (Formatting.from_accent); the other keys override it |
 | `logo` | – | A picture next to the theme file, on a deck's cover or a report's header when the file names none |
 
@@ -630,7 +633,12 @@ or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
   `python -m briefing validate file --theme theme.json`.
 - `validate` reports a key that isn't a token (`unknown-token`), a colour it can't read
   (`invalid-color`) and text, muted text or the text on the accent under 4.5:1 contrast
-  with what it sits on (`low-contrast`). They are errors: the file isn't rendered.
+  with what it sits on (`low-contrast`). They are errors: the file isn't rendered. A `palette`
+  whose colours readers can't tell apart, colour-blind readers too, or that fades into the
+  background, is a warning (`palette-too-close`, `palette-colour-blind`, `palette-low-contrast`).
+- `palette` is a list of colours, the series charts draw in order; without it, they are derived
+  from the accent. `cover: "quiet"` keeps a deck's cover, closing and section slides on the
+  page's background, as the dark presets do; `"accent"` (the default) fills them with the accent.
 - Reports embed no web fonts: `font` names a stack of installed fonts, ending in a generic family,
   such as `"Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"`.
 - `logo` names a picture next to the theme file: a deck's cover, or a report's header, shows it
@@ -691,6 +699,9 @@ or rendered; a warning means it renders but is worth a look.
 - `unknown-token` (error): A theme names a key that isn't one of bf.Formatting's tokens (or preset, accent, logo); the hint lists them. Themes take tokens only, never CSS.
 - `invalid-color` (error): A theme's colour that briefing can't read: write it as hex, such as #0f766e.
 - `low-contrast` (error): A theme's text, muted text or text on the accent has less than 4.5:1 contrast with what it sits on.
+- `palette-too-close` (warning): Two colours of a theme's palette are hard to tell apart: move them apart, in hue or lightness.
+- `palette-colour-blind` (warning): Two colours of a theme's palette look alike to colour-blind readers (protanopia or deuteranopia): move them apart in lightness.
+- `palette-low-contrast` (warning): A colour of a theme's palette has less than 3:1 contrast with the background, so its marks fade into the page.
 - `too-big` (warning): The rendered report is bigger than max_size (10 MB by default); the message names its largest parts.
 
 ## A complete example

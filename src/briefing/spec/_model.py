@@ -315,10 +315,14 @@ def _block_type(name: str, cls: type[Block] | type[Deck]) -> BlockType:
 def _theme_schema() -> dict[str, t.Any]:
     """A theme (#320): a preset's name, or bf.Formatting's tokens with the preset or accent to start from."""
     from briefing import _theme
+    from briefing.renderers.formatting import COVERS
 
     tokens: dict[str, t.Any] = {name: {"type": "string", "description": _theme.describe(name)}
                                 for name in _theme.tokens()}
     tokens["text_alignment"]["enum"] = [a.value for a in TextAlignment]
+    tokens["palette"] = {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                         "description": _theme.describe("palette")}
+    tokens["cover"]["enum"] = list(COVERS)
     tokens["preset"] = {"enum": list(_theme.PRESETS), "description": _theme.SHORTCUTS["preset"]}
     tokens["accent"] = {"type": "string", "description": _theme.SHORTCUTS["accent"]}
     return {

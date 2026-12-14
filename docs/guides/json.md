@@ -132,6 +132,9 @@ renders its blocks to be sure.
 | `unknown-token` | error | A theme names a key that isn't one of `bf.Formatting`'s tokens (or `preset`, `accent`, `logo`); the hint lists them. Themes take tokens only, never CSS |
 | `invalid-color` | error | A theme's colour that briefing can't read: write it as hex, such as `#0f766e` |
 | `low-contrast` | error | A theme's text, muted text or text on the accent has less than 4.5:1 contrast with what it sits on |
+| `palette-too-close` | warning | Two colours of a theme's `palette` are hard to tell apart |
+| `palette-colour-blind` | warning | Two colours of a theme's `palette` look alike to colour-blind readers |
+| `palette-low-contrast` | warning | A colour of a theme's `palette` has less than 3:1 contrast with the background |
 
 Without `data`, references aren't checked, and neither is rendering: `validate(spec)`
 checks the JSON alone. A Python report works too: `bf.validate(report)` checks it through

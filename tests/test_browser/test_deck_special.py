@@ -67,3 +67,41 @@ def test_an_agenda_item_opens_its_section(viewer: Viewer) -> None:
     page.locator(".bf-slide--current .bf-agenda__link").nth(1).click()
     expect(page.locator(".bf-slide--current")).to_have_attribute("data-bf-slide", "4")
     assert page.url.endswith("#4")
+
+
+def _rgb(hex_colour: str) -> str:
+    h = hex_colour.lstrip("#")
+    return f"rgb({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)})"
+
+
+@pytest.mark.parametrize("preset", ["neon-arcade", "close-quarters"])
+def test_a_quiet_cover_keeps_the_page_s_background_and_its_text_reads(viewer: Viewer, preset: str) -> None:
+    """cover="quiet" (#350): cover, closing, section and agenda on the background, accents kept small."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    fmt = bf.Formatting.preset(preset)
+    page = _open(viewer, bf.deck.Cover("Q4 review", subtitle="Sales analytics", by="A. Martin"),
+                 bf.deck.Agenda(current=1), bf.deck.Section("Where we are", number=1),
+                 bf.deck.Slide("Text.", title="A slide"), bf.deck.Closing("Questions?", note="Thank you"),
+                 formatting=fmt)
+    style = "(el, p) => getComputedStyle(el)[p]"
+    for slide in (".bf-slide--cover:not(.bf-slide--closing)", ".bf-slide--closing", ".bf-slide--agenda"):
+        assert page.locator(slide).first.evaluate(style, "backgroundColor") in (_rgb(fmt.bg_color),
+                                                                                 "rgba(0, 0, 0, 0)"), slide
+    assert page.locator(".bf-cover__title").first.evaluate(style, "color") == _rgb(fmt.text_color)
+    rule = page.locator(".bf-cover__title").first.evaluate("el => getComputedStyle(el, '::after').backgroundColor")
+    assert rule == _rgb(fmt.accent_color)
+    for part in (".bf-cover__title", ".bf-cover__subtitle", ".bf-cover__by"):
+        fg = page.locator(part).first.evaluate(style, "color")
+        assert float(page.evaluate(CONTRAST_JS, [fg, _rgb(fmt.bg_color)])) >= 4.5, part
+    block = page.locator(".bf-divider__block")
+    assert block.evaluate(style, "backgroundColor") == _rgb(fmt.surface_color)
+    assert page.locator(".bf-divider__number").evaluate(style, "color") == _rgb(fmt.accent_color)
+    assert _contrast(page, ".bf-divider__number", ".bf-divider__block") >= 4.5
+    current = page.locator(".bf-agenda__item--current .bf-agenda__link")
+    assert current.evaluate(style, "borderLeftColor") == _rgb(fmt.accent_color)
+    # What the reader sees: the cover's corner is the page's background, not a block of the accent.
+    shot = Image.open(BytesIO(page.locator(".bf-slide--cover").first.screenshot())).convert("RGB")
+    assert f"rgb{shot.getpixel((8, 8))}" == _rgb(fmt.bg_color)

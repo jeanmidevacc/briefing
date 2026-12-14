@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from briefing._error import BriefingError
-from briefing.renderers.formatting import Formatting, TextAlignment
+from briefing.renderers.formatting import COVERS, PRESET_NAMES, Formatting, TextAlignment
 
-#: The built-in looks besides the default, each a ``Formatting`` class method.
-PRESETS: tuple[str, ...] = ("dark", "corporate", "minimal", "ocean", "warm")
+#: The built-in looks besides the default (#350: sixteen), each ``Formatting.preset(name)``.
+PRESETS: tuple[str, ...] = PRESET_NAMES
 #: The CSS variable each token sets (``Formatting.to_css_vars``).
 CSS_VARIABLES: dict[str, str] = {
     "accent_color": "--bf-accent", "bg_color": "--bf-bg", "text_color": "--bf-text", "muted_color": "--bf-muted",
@@ -32,9 +32,14 @@ CSS_VARIABLES: dict[str, str] = {
     "down_color": "--bf-down", "font": "--bf-font", "radius": "--bf-radius", "width": "--bf-max-width",
     "text_alignment": "--bf-text-align",
 }
+#: The tokens that set no CSS variable: the charts' colours and a deck's covers (#350).
+NOT_CSS: tuple[str, ...] = ("palette", "cover")
+#: A ``bf.color.check`` finding on a theme's palette, as the ``validate`` code it gives (#350).
+PALETTE_CODES: dict[str, str] = {"low-contrast": "palette-low-contrast", "too-close": "palette-too-close",
+                                 "colour-blind": "palette-colour-blind"}
 #: The keys a theme takes besides the tokens.
 SHORTCUTS: dict[str, str] = {
-    "preset": f"starts from a preset ({', '.join(PRESETS)}); the other keys override it",
+    "preset": "starts from a preset (python -m briefing theme --list lists them); the other keys override it",
     "accent": "makes the whole theme from one colour (Formatting.from_accent); the other keys override it",
     "logo": "a picture next to the theme file, on a deck's cover or a report's header when the file names none",
 }
@@ -113,7 +118,8 @@ def problems(value: object, folder: Path | None = None) -> list[Problem]:
         if theme in (*PRESETS, "default"):
             return []
         return [Problem("error", "invalid-value", "", f"there is no preset {theme!r}.",
-                        f"The presets are {', '.join(PRESETS)}; or give a theme file, theme.json.")]
+                        f"The presets are {', '.join(PRESETS)} (python -m briefing theme --list); or give a "
+                        "theme file, theme.json.")]
     if not isinstance(theme, Mapping):
         return [Problem("error", "wrong-type", "", f"a theme is a preset's name, a .json file or an object of "
                                                    f"tokens, not {theme!r}.")]
@@ -124,6 +130,8 @@ def problems(value: object, folder: Path | None = None) -> list[Problem]:
             found.append(Problem("error", "unknown-token", str(key), f"a theme has no token {key!r}.",
                                  f"It takes: {', '.join(allowed)}. A design that needs more is a request for a "
                                  "new token."))
+        elif key == "palette":
+            found += _palette_problems(item)
         elif not isinstance(item, str):
             found.append(Problem("error", "wrong-type", key, f"{key!r} is text, not {item!r}."))
         elif (key in colours() or key == "accent") and not (_HEX.match(item.strip()) or _RGB.match(item.strip())):
@@ -132,13 +140,16 @@ def problems(value: object, folder: Path | None = None) -> list[Problem]:
     if isinstance(theme.get("text_alignment"), str) and theme["text_alignment"] not in _ALIGNMENTS:
         found.append(Problem("error", "invalid-value", "text_alignment",
                              f"'text_alignment' is one of {', '.join(_ALIGNMENTS)}, not {theme['text_alignment']!r}."))
+    if isinstance(theme.get("cover"), str) and theme["cover"] not in COVERS:
+        found.append(Problem("error", "invalid-value", "cover",
+                             f"'cover' is {' or '.join(map(repr, COVERS))}, not {theme['cover']!r}."))
     if "preset" in theme and "accent" in theme:
         found.append(Problem("error", "invalid-value", "accent", "a theme starts from a 'preset' or from an "
                                                                  "'accent', not both.",
                              "Keep the preset and set 'accent_color', or keep 'accent'."))
     if isinstance(theme.get("preset"), str) and theme["preset"] not in (*PRESETS, "default"):
         found.append(Problem("error", "invalid-value", "preset", f"there is no preset {theme['preset']!r}.",
-                             f"The presets are {', '.join(PRESETS)}."))
+                             f"The presets are {', '.join(PRESETS)} (python -m briefing theme --list)."))
     if isinstance(theme.get("logo"), str) and here is not None and not (here / theme["logo"]).is_file():
         found.append(Problem("error", "missing-file", "logo", f"there is no logo file {theme['logo']!r} next to "
                                                               "the theme."))
@@ -148,7 +159,31 @@ def problems(value: object, folder: Path | None = None) -> list[Problem]:
         formatting = _build(theme)
     except BriefingError as exc:
         return [Problem("error", "invalid-value", "", str(exc))]
-    return contrast(formatting, set(theme))
+    return [*contrast(formatting, set(theme)), *(palette_warnings(formatting) if "palette" in theme else [])]
+
+
+def _palette_problems(value: object) -> list[Problem]:
+    """A theme file's ``palette``: a list of colours briefing reads."""
+    if isinstance(value, str) or not isinstance(value, list | tuple) or not value:
+        return [Problem("error", "wrong-type", "palette", f"'palette' is a list of colours, such as "
+                                                          f"[\"#a8452c\", \"#2a9d8f\"], not {value!r}.")]
+    bad = [c for c in value if not (isinstance(c, str) and _HEX.match(c.strip()))]
+    if bad:
+        return [Problem("error", "invalid-color", "palette", f"'palette' holds a colour briefing can't read: "
+                                                             f"{bad[0]!r}.", "Write each as hex, such as '#0f766e'.")]
+    return []
+
+
+def palette_warnings(formatting: Formatting) -> list[Problem]:
+    """What ``bf.color.check`` finds in the theme's palette, on its background (#350): warnings."""
+    from briefing import color
+
+    if not formatting.palette:
+        return []
+    return [Problem("warning", PALETTE_CODES[f.code], "palette", f.message,
+                    "Move the colours apart, in lightness too, or check them with bf.color.check.")
+            for f in color.check(formatting.palette, background=formatting.bg_color)
+            if f.level == "warning" and f.code in PALETTE_CODES]
 
 
 def contrast(formatting: Formatting, given: set[str] | None = None) -> list[Problem]:
@@ -181,10 +216,7 @@ def _build(theme: Mapping[str, t.Any]) -> Formatting:
         dark = "bg_color" in overrides and _HEX.match(overrides["bg_color"]) is not None and \
             _lightness(overrides["bg_color"]) < 0.5
         return Formatting.from_accent(theme["accent"], dark=dark, **overrides)
-    preset = theme.get("preset", "default")
-    if preset == "default":
-        return Formatting(**overrides)
-    return t.cast(Formatting, getattr(Formatting, preset)(**overrides))
+    return Formatting.preset(theme.get("preset", "default"), **overrides)
 
 
 def _lightness(colour: str) -> float:
@@ -207,7 +239,7 @@ def read(value: object, folder: Path | None = None, where: str = "theme") -> The
         raise BriefingError(f"{where}{at}: {first.message}" + (f" {first.hint}" if first.hint else ""))
     theme, here, _ = _source(value, folder)
     if isinstance(theme, str):
-        return Theme(Formatting() if theme == "default" else getattr(Formatting, theme)())
+        return Theme(Formatting.preset(theme))
     mapping = t.cast(Mapping[str, t.Any], theme)
     logo = (here or Path.cwd()) / mapping["logo"] if "logo" in mapping else None
     return Theme(_build(mapping), logo)
@@ -224,17 +256,26 @@ def formatting_of(value: object, where: str) -> Formatting | None:
     return theme.formatting
 
 
-def as_dict(formatting: Formatting, full: bool = False) -> dict[str, str]:
-    """*formatting* as a theme file's keys: every token with *full*, else those that differ from the default."""
+def as_dict(formatting: Formatting, full: bool = False) -> dict[str, t.Any]:
+    """*formatting* as a theme file's keys: every token with *full*, else those that differ from the
+    default. A palette is a list; a theme without one leaves it out, its charts' colours derived."""
     default = Formatting()
-    return {name: str(getattr(formatting, name)) for name in tokens()
-            if full or str(getattr(formatting, name)) != str(getattr(default, name))}
+    found: dict[str, t.Any] = {}
+    for name in tokens():
+        item = getattr(formatting, name)
+        if name == "palette":
+            if item is not None and (full or item != default.palette):
+                found[name] = list(item)
+        elif full or str(item) != str(getattr(default, name)):
+            found[name] = str(item)
+    return found
 
 
 def token_table() -> str:
     """The tokens as a Markdown table, read from Formatting: the reference and the theming page print it."""
     rows = ["| Token | CSS variable | What it sets |", "| --- | --- | --- |"]
-    rows += [f"| `{name}` | `{CSS_VARIABLES[name]}` | {_cell(describe(name))} |" for name in tokens()]
+    rows += [f"| `{name}` | {f'`{CSS_VARIABLES[name]}`' if name in CSS_VARIABLES else '–'} | {_cell(describe(name))} |"
+             for name in tokens()]
     rows += [f"| `{name}` | – | {_cell(what[0].upper() + what[1:])} |" for name, what in SHORTCUTS.items()]
     return "\n".join(rows)
 
@@ -249,8 +290,9 @@ def reference() -> str:
 ## Themes
 
 A theme sets the look with `bf.Formatting`'s tokens and nothing else: no CSS. It is a preset's
-name (`{'`, `'.join(PRESETS)}`), or an object of tokens: a report's or deck's `"formatting"`,
-or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
+name (`{'`, `'.join(PRESETS)}`; `python -m briefing theme --list` gives each one's mood), or an
+object of tokens: a report's or deck's `"formatting"`, or a theme file (`theme.json`) holding
+the same object, plus a `"logo"`:
 
 ```json
 {{"briefing": 1, "formatting": {{"preset": "corporate", "accent_color": "#0f766e", "radius": "0.25rem"}},
@@ -269,7 +311,12 @@ or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
   `python -m briefing validate file --theme theme.json`.
 - `validate` reports a key that isn't a token (`unknown-token`), a colour it can't read
   (`invalid-color`) and text, muted text or the text on the accent under {MIN_CONTRAST}:1 contrast
-  with what it sits on (`low-contrast`). They are errors: the file isn't rendered.
+  with what it sits on (`low-contrast`). They are errors: the file isn't rendered. A `palette`
+  whose colours readers can't tell apart, colour-blind readers too, or that fades into the
+  background, is a warning (`palette-too-close`, `palette-colour-blind`, `palette-low-contrast`).
+- `palette` is a list of colours, the series charts draw in order; without it, they are derived
+  from the accent. `cover: "quiet"` keeps a deck's cover, closing and section slides on the
+  page's background, as the dark presets do; `"accent"` (the default) fills them with the accent.
 - Reports embed no web fonts: `font` names a stack of installed fonts, ending in a generic family,
   such as `"Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"`.
 - `logo` names a picture next to the theme file: a deck's cover, or a report's header, shows it

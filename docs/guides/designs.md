@@ -4,10 +4,12 @@ A design is a theme: `bf.Formatting`'s tokens ({doc}`theming`), as a preset's na
 `theme.json` file. A Markdown file, a report's JSON and a skill can all carry one, so an agent
 that writes the content never writes CSS, and the result looks like the team's other work.
 
-## Six built-in looks
+## Every built-in look
 
 The same deck, written once in Markdown, rendered in each look with
-`python -m briefing render q4.md --theme <look>`:
+`python -m briefing render q4.md --theme <look>` ({doc}`theming` shows each look's card, mood
+and report; `python -m briefing theme --list` lists them). The dark presets open on a quiet
+cover, which keeps the page's background:
 
 ````{briefing-designs}
 ---
@@ -54,7 +56,8 @@ Churn drops 30% after the onboarding redesign
 :::
 ````
 
-Each look's colours, as `python -m briefing theme --preset <look>` prints them:
+Each look's colours (point at a swatch for its hex; `python -m briefing theme --preset <look>`
+prints them, and each look's section in {doc}`theming` lists them):
 
 ```{briefing-swatches}
 ```

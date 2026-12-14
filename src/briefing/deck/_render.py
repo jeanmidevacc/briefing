@@ -272,6 +272,7 @@ def render_deck(
                   for defined, source in runtime_sources(libraries)]
     return _jinja_env.get_template("deck.html.j2").render(
         deck_name=_html.escape(name),
+        deck_class=" bf-deck--quiet" if fmt.cover == "quiet" else "",  # quiet covers (#350)
         css=f"{with_block_styles(_CSS, tree)}\n{_DECK_CSS}\n{fmt.to_css_vars()}"
             f":root {{ --bf-on-accent: {on_accent(fmt)}; }}\n",
         head_scripts=get_runtime_scripts(libraries) + inputs,

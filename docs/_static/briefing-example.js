@@ -93,3 +93,30 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+/* The theming page's filter (#350): all looks, the light ones or the dark ones. */
+(function () {
+  'use strict';
+  function init() {
+    var boxes = document.querySelectorAll('.bf-looks');
+    for (var i = 0; i < boxes.length; i++) {
+      (function (box) {
+        var buttons = box.querySelectorAll('.bf-looks__filter button');
+        var cards = box.querySelectorAll('.bf-look');
+        for (var j = 0; j < buttons.length; j++) {
+          buttons[j].addEventListener('click', function (event) {
+            var ground = event.currentTarget.getAttribute('data-ground');
+            for (var k = 0; k < buttons.length; k++) {
+              buttons[k].setAttribute('aria-pressed', String(buttons[k] === event.currentTarget));
+            }
+            for (var m = 0; m < cards.length; m++) {
+              cards[m].hidden = ground !== 'all' && cards[m].getAttribute('data-ground') !== ground;
+            }
+          });
+        }
+      })(boxes[i]);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
