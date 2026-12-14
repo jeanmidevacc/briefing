@@ -22,6 +22,10 @@ also a good example to point an agent to.
 
 - `--template NAME` starts from another template; `python -m briefing new --list` lists them.
 - `--python-only` writes the template in Python alone: `build_report.py` holds the words too.
+- `--markdown-only` writes the template in Markdown alone: `report.md` holds every number, table
+  and chart's rows, typed in, and `python -m briefing render report.md` draws it (see
+  {doc}`markdown-deck`). Nothing works the numbers out, so it suits a report written by hand or
+  by an agent, not one rebuilt from data each day.
 - `--title` sets the title (by default, the template's name, such as "KPI review"; without
   `--template`, the folder's name), and `--force` replaces the files if they are already there.
 

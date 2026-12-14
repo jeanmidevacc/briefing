@@ -14,10 +14,11 @@ DEFAULT_TEMPLATE = "pipeline-health"
 SOURCE_TEMPLATE = "source-notes"
 
 _TITLE = re.compile(r"^TITLE = .*$", re.M)
+_FRONT_TITLE = re.compile(r"\A(---\n(?:.*\n)*?)title: .*$", re.M)
 
 _README = '''# __TITLE__
 
-A __OUTPUT__ built with [briefing](https://pypi.org/project/briefing/), from its
+__A_OUTPUT__ built with [briefing](https://pypi.org/project/briefing/), from its
 __TEMPLATE__ template: __SUMMARY__
 
 ```bash
@@ -36,6 +37,40 @@ __OPTIONS__
 
 For an agent: `python -m briefing reference` prints every block and option.
 '''
+
+#: The README of the Markdown-only variant (#322): one file, rendered by briefing itself.
+_README_MARKDOWN = '''# __TITLE__
+
+__A_OUTPUT__ written in one Markdown file, from the __TEMPLATE__ template of
+[briefing](https://pypi.org/project/briefing/): __SUMMARY__
+
+```bash
+pip install __INSTALL__
+python -m briefing validate __FILE__
+python -m briefing render __FILE__
+```
+
+| File | What it holds |
+| --- | --- |
+| `__FILE__` | Everything: the words, the numbers, the tables and each chart's rows, typed in. |
+| `__HTML__` | __WRITES__ |
+
+To use your own numbers, change them in `__FILE__`: nothing works them out, so `validate`
+checks the file before `render` draws it. The front matter at the top holds the title, the
+source and the theme (`accent:`).
+
+`python -m briefing reference --markdown --as __OUTPUT__` prints everything the file can hold;
+`python -m briefing skill --markdown --as __OUTPUT__ --install` gives an agent a skill that
+writes one.
+'''
+
+#: What ``render`` writes from the Markdown-only variant, for each kind of output.
+_WRITES_MARKDOWN = {
+    "report": "What `render` writes, next to the Markdown: the report.",
+    "deck": "What `render` writes, next to the Markdown: the deck. Click it, then use the arrow keys; "
+            "F goes full screen.",
+    "email": "What `render` writes, next to the Markdown: the email to look at, and `email.eml`, the message.",
+}
 
 _ROLES = {
     "markdown": {
@@ -72,11 +107,23 @@ _WRITES = {
 }
 
 
+def _a(output: str) -> str:
+    """*output* with its article: ``A report``, ``An email``."""
+    return f"{'An' if output[0] in 'aeiou' else 'A'} {output}"
+
+
 def _readme(template: gallery.Template, variant: str, title: str) -> str:
+    if variant == "markdown_only":
+        replace = {"__TITLE__": title, "__A_OUTPUT__": _a(template.output), "__OUTPUT__": template.output,
+                   "__TEMPLATE__": template.title, "__SUMMARY__": template.summary[0].lower() + template.summary[1:],
+                   "__INSTALL__": template.installs(variant), "__FILE__": template.markdown,
+                   "__HTML__": f"{template.output}.html", "__WRITES__": _WRITES_MARKDOWN[template.output]}
+        return re.sub("|".join(replace), lambda m: replace[m.group(0)], _README_MARKDOWN)
     rows = "".join(f"| `{file}` | {_ROLES[variant]['md' if file.endswith('.md') else 'py']} |\n"
                    for file in template.files(variant))
-    replace = {"__TITLE__": title, "__OUTPUT__": template.output, "__TEMPLATE__": template.title,
-               "__SUMMARY__": template.summary[0].lower() + template.summary[1:], "__INSTALL__": template.install,
+    replace = {"__TITLE__": title, "__A_OUTPUT__": _a(template.output), "__OUTPUT__": template.output,
+               "__TEMPLATE__": template.title, "__SUMMARY__": template.summary[0].lower() + template.summary[1:],
+               "__INSTALL__": template.install,
                "__SCRIPT__": template.script, "__FILES__": rows, "__WRITES__": _WRITES[template.output],
                "__DATA__": f"today it loads the `{template.data}` sample from `bf.datasets`" if template.data
                else "today its rows are written in it"}
@@ -90,6 +137,7 @@ def new_project(
     force: bool = False,
     template: str | None = None,
     python_only: bool = False,
+    markdown_only: bool = False,
 ) -> list[Path]:
     """Write a template of the gallery into *folder*, ready to run; returns the files written.
 
@@ -101,25 +149,33 @@ def new_project(
         template: The template's name, as ``python -m briefing new --list`` lists them; without
             it, ``pipeline-health``.
         python_only: Write the variant in Python alone, without its Markdown.
+        markdown_only: Write the variant in Markdown alone (#322), every number typed in it,
+            without a build script.
     """
+    if python_only and markdown_only:
+        raise BriefingError("--python-only and --markdown-only each pick one way of writing it: pass one of them.")
     if template == SOURCE_TEMPLATE:
         return [_source_notes(Path(folder).expanduser(), title, force, python_only)]
     chosen = gallery.get(template or DEFAULT_TEMPLATE)
-    variant = "python" if python_only else "markdown"
+    variant = "python" if python_only else "markdown_only" if markdown_only else "markdown"
     root = Path(folder).expanduser()
     if not title:  # a template's own name is a better title than a folder's (#311)
         folder_name = root.resolve().name.replace("-", " ").replace("_", " ").strip().capitalize()
         title = chosen.title if template else folder_name
     title = title or "Report"
     plain = title.replace("\n", " ")
-    names = [chosen.script, *(f for f in chosen.files(variant) if f != chosen.script), "README.md"]
+    names = [*chosen.files(variant)[::-1], "README.md"]  # the script first, as before
     there = [name for name in names if (root / name).exists()]
     if there and not force:
         raise BriefingError(f"{root} already holds {', '.join(there)}: choose another folder, or pass --force "
                             "to replace them.")
     contents = {file: chosen.path(variant, file).read_text(encoding="utf-8") for file in chosen.files(variant)}
-    contents[chosen.script] = _TITLE.sub(lambda _: f"TITLE = {_python_string(plain)}", contents[chosen.script],
-                                         count=1)
+    if variant == "markdown_only":
+        contents[chosen.markdown] = _FRONT_TITLE.sub(lambda m: f"{m.group(1)}title: {plain.strip()}",
+                                                     contents[chosen.markdown], count=1)
+    else:
+        contents[chosen.script] = _TITLE.sub(lambda _: f"TITLE = {_python_string(plain)}", contents[chosen.script],
+                                             count=1)
     contents["README.md"] = _readme(chosen, variant, plain)
     root.mkdir(parents=True, exist_ok=True)
     written = []

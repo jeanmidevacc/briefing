@@ -1,16 +1,19 @@
-"""The template gallery (#262, #278): whole reports to copy, each written two ways.
+"""The template gallery (#262, #278, #322): whole reports to copy, each written three ways.
 
-A template is a folder here (``kpi_review``, ``kpi-review`` on the command line) with two
+A template is a folder here (``kpi_review``, ``kpi-review`` on the command line) with three
 variants of the same report:
 
 - ``markdown/``: the words in ``report.md``, with ``{values}`` and ``::: block`` slots, and
   ``build_report.py``, which loads the data, works out the numbers and fills them in;
-- ``python/``: ``build_report.py`` alone, the words written in Python.
+- ``python/``: ``build_report.py`` alone, the words written in Python;
+- ``markdown_only/``: ``report.md`` alone (#322), every number, table and chart's rows typed
+  in it, rendered by ``python -m briefing render report.md``.
 
 Each ``build_report.py`` defines ``TITLE``, ``THEME``, ``load()`` and ``build(df)`` and ends
 with ``bf.run(...)`` under ``if __name__ == "__main__":``. The documentation, the tests and
-``python -m briefing new --template`` all read these files, and a test checks that both
-variants of a template render the same HTML, byte for byte.
+``python -m briefing new --template`` all read these files. A test checks that the first two
+variants of a template render the same HTML, byte for byte; the Markdown-only one, its numbers
+typed rather than worked out, is held by the contract and ``validate``.
 
 The ``__init__.py`` files only make each script a module of its own, so mypy and ruff check
 the templates like the rest of the package; ``new`` doesn't copy them.
@@ -25,8 +28,11 @@ from pathlib import Path
 
 from briefing._error import BriefingError
 
-#: The two ways each template is written, as the docs' tabs name them.
-VARIANTS: Mapping[str, str] = {"markdown": "Markdown + Python", "python": "Python"}
+#: The three ways each template is written, as the docs' tabs name them.
+VARIANTS: Mapping[str, str] = {"markdown": "Markdown + Python", "python": "Python", "markdown_only": "Markdown only"}
+
+#: The variants with a build script: the Markdown-only one is its Markdown file alone.
+SCRIPTED = ("markdown", "python")
 
 #: The families the gallery groups templates in, in the order it shows them.
 FAMILIES = ("business", "data health", "experiment", "model")
@@ -68,7 +74,22 @@ class Template:
     def files(self, variant: str) -> list[str]:
         """A variant's files, in the order the docs show them: the words first."""
         _check_variant(variant)
-        return [self.markdown, self.script] if variant == "markdown" else [self.script]
+        return {"markdown": [self.markdown, self.script], "python": [self.script],
+                "markdown_only": [self.markdown]}[variant]
+
+    def installs(self, variant: str) -> str:
+        """What to install before running a variant, as ``pip install`` takes it.
+
+        The Markdown-only variant draws its charts itself, so it needs ``briefing[charts]`` when
+        it has one, and nothing else.
+        """
+        _check_variant(variant)
+        if variant != "markdown_only":
+            return self.install
+        from briefing._mdfile import chart_fences
+
+        lines = self.path(variant, self.markdown).read_text(encoding="utf-8").splitlines()
+        return '"briefing[charts]"' if chart_fences(lines) else "briefing"
 
     def path(self, variant: str, file: str) -> Path:
         """Where one of a variant's files is, in the installed package."""
@@ -130,7 +151,7 @@ TEMPLATES: tuple[Template, ...] = (
 
 def _check_variant(variant: str) -> None:
     if variant not in VARIANTS:
-        raise BriefingError(f"A template's variant is 'markdown' or 'python', not {variant!r}.")
+        raise BriefingError(f"A template's variant is one of {', '.join(map(repr, VARIANTS))}, not {variant!r}.")
 
 
 def get(name: str) -> Template:
@@ -144,8 +165,12 @@ def get(name: str) -> Template:
 def run(template: Template, variant: str) -> tuple[t.Any, dict[str, t.Any]]:
     """Run a variant's build script as the docs do: ``build(load())``, without its ``__main__`` part.
 
-    Returns what ``build`` returns and the script's names (its ``TITLE`` and ``THEME``).
+    Returns what ``build`` returns and the script's names (its ``TITLE`` and ``THEME``). The
+    Markdown-only variant is read as ``python -m briefing render`` reads it, with no names: its
+    title and theme are in its front matter.
     """
+    if variant == "markdown_only":
+        return _from_markdown(template), {}
     script = template.path(variant, template.script)
     namespace: dict[str, t.Any] = {"__name__": "__example__", "__file__": str(script)}
     exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), namespace)  # noqa: S102 - our own files
@@ -161,12 +186,25 @@ def render(template: Template, variant: str, **options: t.Any) -> str:
     from briefing import deck, email, stringify
 
     built, names = run(template, variant)
+    title, theme = names.get("TITLE"), names.get("THEME")
     if isinstance(built, deck.Deck):
         options.pop("now", None)
-        return deck.to_html(built, name=names["TITLE"], formatting=names["THEME"], **options)
+        return deck.to_html(built, name=title, formatting=theme, **options)
     if isinstance(built, email.Digest):
-        return email.to_preview(built, name=names["TITLE"], formatting=names["THEME"])
-    return stringify(built, name=names["TITLE"], formatting=names["THEME"], **options)
+        return email.to_preview(built, name=title, formatting=theme)
+    return stringify(built, name=title, formatting=theme, **options)
 
 
-__all__ = ["FAMILIES", "TEMPLATES", "VARIANTS", "Template", "get", "render", "run"]
+def _from_markdown(template: Template) -> t.Any:
+    """The Markdown-only variant's deck, report or email, as its ``output:`` says."""
+    from briefing import deck, email, from_markdown
+
+    path = template.path("markdown_only", template.markdown)
+    if template.output == "deck":
+        return deck.from_markdown(path)
+    if template.output == "email":
+        return email.from_markdown(path)
+    return from_markdown(path)
+
+
+__all__ = ["FAMILIES", "SCRIPTED", "TEMPLATES", "VARIANTS", "Template", "get", "render", "run"]

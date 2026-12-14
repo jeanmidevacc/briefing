@@ -16,8 +16,8 @@ A fragment (saved with ``full_html=False``, #122) goes into the page itself, so
 the docs show it on a real host page. An exception or a warning while running an
 example stops the build.
 
-The ``briefing-template`` directive shows a template of the gallery (#278): its two
-variants as tabs, "Markdown + Python" and "Python", each file in a code block, the
+The ``briefing-template`` directive shows a template of the gallery (#278): its three
+variants as tabs, "Markdown + Python", "Python" and "Markdown only" (#322), each file in a code block, the
 command that writes them and a zip to download, then one live preview. It runs the
 template's own files from the package, as ``python -m briefing new`` writes them.
 ``briefing-gallery`` lists the templates as cards, by what they make and their family.
@@ -106,7 +106,7 @@ def _frame(src: str, title: str, height: int) -> nodes.raw:
 
 
 class BriefingTemplate(SphinxDirective):
-    """A template's two variants as tabs over one live preview (#278); ``:preview:`` shows only the preview."""
+    """A template's three variants as tabs over one live preview (#278); ``:preview:`` shows only the preview."""
 
     required_arguments = 1
     option_spec = {"height": directives.positive_int, "preview": directives.flag}
@@ -138,7 +138,7 @@ class BriefingTemplate(SphinxDirective):
             hidden = "" if i == 0 else " hidden"
             result.append(_raw(f'<div class="bf-template__panel" role="tabpanel" data-variant="{variant}"{hidden}>'))
             command = f"python -m briefing new my-{template.output} --template {template.name}"
-            command += " --python-only" if variant == "python" else ""
+            command += {"python": " --python-only", "markdown_only": " --markdown-only"}.get(variant, "")
             result.append(_raw('<p class="bf-template__file">Write these files into a new folder:</p>'))
             block = nodes.literal_block(command, command)
             block["language"] = "bash"

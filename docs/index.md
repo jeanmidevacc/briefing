@@ -34,12 +34,12 @@ bf.save(
 
 {doc}`concepts` explains how the pieces fit: blocks, names and links, the theme, and the
 three outputs. To start from a whole report, pick one in the {doc}`gallery/index`: each
-template runs as it is, written in Markdown and Python or in Python alone.
+template runs as it is, written in Markdown and Python, in Python alone, or in Markdown alone.
 
 ## Find your way
 
 - **Get started:** install, a first report, how briefing works, a report project.
-- **Templates:** whole reports to copy, each written two ways, with a live preview.
+- **Templates:** whole reports to copy, each written three ways, with a live preview.
 - **Blocks:** every block, shared by the three outputs: text and numbers, tables, charts,
   images and files, banners, layout, links, inputs for your own HTML, and the lab's custom
   views.
