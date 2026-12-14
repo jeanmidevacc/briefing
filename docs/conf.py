@@ -23,10 +23,11 @@ extensions = [
     "sphinx_copybutton",  # a copy button on code blocks, for the agent prompt (#234)
     "briefing_example",  # docs/_ext: live report examples
     "llms",  # docs/_ext: llms.txt and llms-full.txt, the reference for agents (#32)
+    "briefing_skills",  # docs/_ext: the skills python -m briefing skill --markdown writes (#321)
 ]
 
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
-exclude_patterns = ["_build", "_ext"]
+exclude_patterns = ["_build", "_ext", "skills"]  # skills/: example SKILL.md files, shown by literalinclude
 
 # Autodoc: document what each page lists, in source order, with base classes.
 autodoc_member_order = "bysource"

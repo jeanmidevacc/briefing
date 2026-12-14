@@ -123,6 +123,7 @@ guides/notebooks
 guides/json
 guides/agents
 guides/agent-prompt
+guides/build-a-skill
 ```
 
 ```{toctree}

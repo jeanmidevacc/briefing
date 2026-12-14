@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Skills on the Markdown format (#321). `python -m briefing reference --markdown --as deck`
+  (or `report`, or `email`) prints the format alone, as that output makes it: its front matter,
+  structure, directives and charts, its rules as `validate` gives them, and a complete example,
+  in about 200 lines. `python -m briefing skill --markdown --install` writes three skills that
+  follow the Agent Skills standard and name no agent, `briefing-deck`, `briefing-report` and
+  `briefing-email`, into `.claude/skills/`; `--as deck` writes one. Each reads the reference,
+  checks the source and never invents a number, a comparison or a source, outlines by its
+  output's rules, then validates and renders with briefing. A new page, "Build a skill on
+  briefing", shows three skills built on them: `notes-to-deck`, `weekly-email` and
+  `report-to-deck`.
+
 ## [0.18.0] - 2026-12-13
 
 ### Added

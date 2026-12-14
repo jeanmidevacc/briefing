@@ -84,8 +84,13 @@ def _parser() -> argparse.ArgumentParser:
     reference = commands.add_parser("reference", help="print the reference for agents: the JSON format, every "
                                     "block and option", description="Print briefing's reference for agents, for "
                                     "the version installed here.")
-    reference.add_argument("--theme", action="store_true", help="print only the themes: the tokens and the theme "
-                                                                "file's rules")
+    what = reference.add_mutually_exclusive_group()
+    what.add_argument("--theme", action="store_true", help="print only the themes: the tokens and the theme "
+                                                           "file's rules")
+    what.add_argument("--markdown", action="store_true", help="print the Markdown format alone, as one output "
+                                                              "makes it (see --as), with a complete example")
+    reference.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None,
+                           help="with --markdown: the output, deck, report or email (default: deck)")
 
     theme = commands.add_parser("theme", help="print a theme file to start from: a theme from one colour, or a preset",
                                 description="Print a theme file (every token, as JSON) to save as theme.json and "
@@ -128,10 +133,15 @@ def _parser() -> argparse.ArgumentParser:
     render.add_argument("--theme", metavar="THEME", help=theme_help)
     render.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None, help=as_help)
 
-    skill = commands.add_parser("skill", help="print, or install, a Claude Code skill that points to the reference",
-                                description="Print a Claude Code skill for briefing, or install it into "
-                                "a project's .claude/skills/briefing/.")
-    skill.add_argument("--install", action="store_true", help="write it to .claude/skills/briefing/SKILL.md")
+    skill = commands.add_parser("skill", help="print, or install, the skills that point to the reference",
+                                description="Print briefing's skill for its JSON and Python, or install it into "
+                                "a project's .claude/skills/briefing/. With --markdown, the three skills that "
+                                "make a deck, a report and an email from one Markdown file: briefing-deck, "
+                                "briefing-report and briefing-email.")
+    skill.add_argument("--markdown", action="store_true", help="the skills for Markdown files, one per output")
+    skill.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None,
+                       help="with --markdown: only the skill for this output")
+    skill.add_argument("--install", action="store_true", help="write it to .claude/skills/<name>/SKILL.md")
     skill.add_argument("--dir", type=Path, default=None, help="the project to install it in (default: here)")
     skill.add_argument("--force", action="store_true", help="replace a SKILL.md that differs")
 
@@ -214,6 +224,13 @@ def _export_deck(args: argparse.Namespace) -> int:
 
 
 def _reference(args: argparse.Namespace) -> int:
+    if args.made_as and not args.markdown:
+        raise BriefingError("--as goes with --markdown: python -m briefing reference --markdown --as report")
+    if args.markdown:
+        from briefing._mdreference import reference as markdown_reference
+
+        sys.stdout.write(markdown_reference(args.made_as or "deck"))
+        return 0
     if args.theme:
         from briefing._theme import reference
 
@@ -404,18 +421,33 @@ def _read_theme(value: str) -> t.Any:
     return _theme.read(value, Path.cwd(), where="--theme")
 
 
-def _skill(args: argparse.Namespace) -> int:
-    from briefing.spec._reference import SKILL
+def _skills(args: argparse.Namespace) -> dict[str, str]:
+    """The skills the command writes, by name: briefing's own, or with --markdown one per output."""
+    if args.made_as and not args.markdown:
+        raise BriefingError("--as goes with --markdown: python -m briefing skill --markdown --as deck")
+    if not args.markdown:
+        from briefing.spec._reference import SKILL
 
+        return {"briefing": SKILL}
+    from briefing._mdreference import skill, skill_name
+
+    return {skill_name(output): skill(output) for output in ([args.made_as] if args.made_as else OUTPUTS)}
+
+
+def _skill(args: argparse.Namespace) -> int:
+    skills = _skills(args)
     if not args.install:
-        sys.stdout.write(SKILL)
+        sys.stdout.write("\n".join(skills.values()))
         return 0
-    target = (args.dir or Path.cwd()) / ".claude" / "skills" / "briefing" / "SKILL.md"
-    if target.is_file() and target.read_text(encoding="utf-8") != SKILL and not args.force:
-        raise BriefingError(f"{target} exists and differs from briefing's; pass --force to replace it.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(SKILL, encoding="utf-8")
-    print(target)
+    folder = (args.dir or Path.cwd()) / ".claude" / "skills"
+    targets = {folder / name / "SKILL.md": text for name, text in skills.items()}
+    for target, text in targets.items():  # all or nothing: check every file before writing one
+        if target.is_file() and target.read_text(encoding="utf-8") != text and not args.force:
+            raise BriefingError(f"{target} exists and differs from briefing's; pass --force to replace it.")
+    for target, text in targets.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        print(target)
     return 0
 
 
