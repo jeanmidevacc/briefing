@@ -63,6 +63,7 @@ def test_a_skill_never_invents_and_lists_what_is_missing(output: str) -> None:
 def test_a_skill_reads_its_output_s_reference_and_renders_with_briefing(output: str) -> None:
     commands = _commands(skill(output))
     assert f"python -m briefing reference --markdown --as {output}" in commands
+    assert "python -m briefing reference --source" in commands  # the source checked before outlining (#324)
     assert "python -m briefing validate FILE.md" in commands
     assert "python -m briefing render FILE.md" in commands
     assert f"output: {output}" in skill(output)

@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   output's rules, then validates and renders with briefing. A new page, "Build a skill on
   briefing", shows three skills built on them: `notes-to-deck`, `weekly-email` and
   `report-to-deck`.
+- Guidelines for the source a skill transforms (#324). `python -m briefing reference --source`
+  prints what makes a report or notes easy to turn into a deck, a report or an email (the
+  purpose first, findings as headings, numbers with their comparison, period and unit, data as
+  tables with their source, named parts such as `## Decision`), and what a skill checks before
+  outlining. Each briefing skill now checks its source against it and lists what's missing.
+  `python -m briefing new my-notes --template source-notes` writes a `notes.md` with those
+  parts, and a new page, "Writing a source briefing can transform", explains each.
 
 ## [0.18.0] - 2026-12-13
 

@@ -89,6 +89,8 @@ def _parser() -> argparse.ArgumentParser:
                                                            "file's rules")
     what.add_argument("--markdown", action="store_true", help="print the Markdown format alone, as one output "
                                                               "makes it (see --as), with a complete example")
+    what.add_argument("--source", action="store_true", help="print the guidelines for a source a skill turns "
+                                                            "into a deck, a report or an email")
     reference.add_argument("--as", dest="made_as", choices=OUTPUTS, default=None,
                            help="with --markdown: the output, deck, report or email (default: deck)")
 
@@ -226,6 +228,11 @@ def _export_deck(args: argparse.Namespace) -> int:
 def _reference(args: argparse.Namespace) -> int:
     if args.made_as and not args.markdown:
         raise BriefingError("--as goes with --markdown: python -m briefing reference --markdown --as report")
+    if args.source:
+        from briefing._sources import reference as source_reference
+
+        sys.stdout.write(source_reference())
+        return 0
     if args.markdown:
         from briefing._mdreference import reference as markdown_reference
 
@@ -453,7 +460,7 @@ def _skill(args: argparse.Namespace) -> int:
 
 def _new(args: argparse.Namespace) -> int:
     from briefing import gallery
-    from briefing._scaffold import DEFAULT_TEMPLATE, list_templates, new_project
+    from briefing._scaffold import DEFAULT_TEMPLATE, SOURCE_TEMPLATE, list_templates, new_project
 
     if args.list:
         print(list_templates())
@@ -465,6 +472,10 @@ def _new(args: argparse.Namespace) -> int:
                           python_only=args.python_only)
     for path in written:
         print(f"wrote {path}")
+    if args.template == SOURCE_TEMPLATE:
+        print(f"next: write your notes in {written[0]}; python -m briefing reference --source says what a "
+              "skill needs in them")
+        return 0
     template = gallery.get(args.template or DEFAULT_TEMPLATE)
     print(f"next: pip install {template.install}, then cd {args.folder} && python {template.script} --open")
     return 0

@@ -124,6 +124,7 @@ guides/json
 guides/agents
 guides/agent-prompt
 guides/build-a-skill
+guides/sources
 ```
 
 ```{toctree}

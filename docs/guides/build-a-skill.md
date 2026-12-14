@@ -54,6 +54,9 @@ last step:
 ```{briefing-skill} email
 ```
 
+A source that says who the result is for, states its findings and gives each number with its
+comparison makes a better result: {doc}`sources` says what to put in one.
+
 ## Your own skill on top
 
 A skill of your own says what the briefing skill can't know: which source to read, who the
