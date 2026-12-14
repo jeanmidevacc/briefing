@@ -78,3 +78,15 @@ def slug(text: str) -> str:
 
 
 __all__ = ["escape_markdown", "fill", "slug"]
+
+
+_WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
+_TAG = re.compile(r"<[^>]*>")
+_LINK_TARGET = re.compile(r"\]\([^)]*\)")
+_ANCHOR = re.compile(r"\{#[\w-]+\}")
+
+
+def count_words(text: str) -> int:
+    """The words a reader sees in Markdown *text* (#358): HTML tags, link targets and ``{#anchor}``
+    names left out, the text between tags and a link's words kept."""
+    return len(_WORD.findall(_TAG.sub(" ", _LINK_TARGET.sub("] ", _ANCHOR.sub("", text)))))
