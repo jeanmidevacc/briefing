@@ -10,6 +10,9 @@ from briefing._error import BriefingError
 #: The template ``new`` writes when it isn't given one: the project it wrote before the gallery.
 DEFAULT_TEMPLATE = "pipeline-health"
 
+#: Not a report but its source (#324): ``notes.md`` alone, with the parts a skill recognises.
+SOURCE_TEMPLATE = "source-notes"
+
 _TITLE = re.compile(r"^TITLE = .*$", re.M)
 
 _README = '''# __TITLE__
@@ -99,6 +102,8 @@ def new_project(
             it, ``pipeline-health``.
         python_only: Write the variant in Python alone, without its Markdown.
     """
+    if template == SOURCE_TEMPLATE:
+        return [_source_notes(Path(folder).expanduser(), title, force, python_only)]
     chosen = gallery.get(template or DEFAULT_TEMPLATE)
     variant = "python" if python_only else "markdown"
     root = Path(folder).expanduser()
@@ -125,6 +130,23 @@ def new_project(
     return written
 
 
+def _source_notes(root: Path, title: str | None, force: bool, python_only: bool) -> Path:
+    """Write ``notes.md``, the source-notes skeleton, its first heading the title when one is given."""
+    from briefing._sources import SKELETON, skeleton
+
+    if python_only:
+        raise BriefingError(f"{SOURCE_TEMPLATE} is notes in Markdown, with no Python: leave out --python-only.")
+    path = root / SKELETON
+    if path.exists() and not force:
+        raise BriefingError(f"{root} already holds {SKELETON}: choose another folder, or pass --force to replace it.")
+    text = skeleton()
+    if title:
+        text = re.sub(r"^# .*$", lambda _: f"# {title.strip()}", text, count=1, flags=re.M)
+    root.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 def list_templates() -> str:
     """The gallery's templates, one per line, grouped by what they make: what ``new --list`` prints."""
     lines = []
@@ -135,6 +157,8 @@ def list_templates() -> str:
         lines.append(f"{output.capitalize()}s:")
         width = max(len(t.name) for t in chosen)
         lines += [f"  {t.name:<{width}}  {t.title}: {t.summary}" for t in chosen]
+    lines += ["Sources:", f"  {SOURCE_TEMPLATE}  Source notes: notes.md with the parts a skill turns into a deck, "
+                          "a report or an email (python -m briefing reference --source)"]
     return "\n".join(lines)
 
 

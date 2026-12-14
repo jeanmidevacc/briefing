@@ -499,10 +499,12 @@ compatibility: {COMPATIBILITY}
 
 1. Install once, if `python -m briefing --version` fails: `pip install "briefing[charts]"`.
 2. Read the reference for {_an(output)}: `python -m briefing reference --markdown --as {output}`.
-3. Read the whole source. Note every number with its period, unit and comparison, and where it
-   comes from. List what's missing: a number without its period, a claim without its number,
-   data without a source. **Never invent a number, a comparison or a source**: what the source
-   doesn't say stays out, or is asked for.
+3. Read the whole source, and check it against `python -m briefing reference --source`. Note
+   every number with its period, unit and comparison, and where it comes from.
+   List what's missing: the purpose, audience or length; a number without its period; a claim
+   without its number; data without a source.
+   **Never invent a number, a comparison or a source**: what the source doesn't say stays out,
+   or is asked for.
 4. Outline before writing:
 {_OUTLINE[output]}
 5. Write the Markdown file, with `output: {output}` and `source:` in its front matter. Copy
