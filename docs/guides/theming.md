@@ -91,7 +91,7 @@ prints it too.
 | `text_alignment` | `--bf-text-align` | Paragraph alignment in `Text` blocks (a TextAlignment). |
 | `preset` | – | Starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it |
 | `accent` | – | Makes the whole theme from one colour (Formatting.from_accent); the other keys override it |
-| `logo` | – | A picture next to the theme file, on a deck's cover when the front matter names none |
+| `logo` | – | A picture next to the theme file, on a deck's cover or a report's header when the file names none |
 <!-- tokens: end -->
 
 The last three are for theme files, below. briefing's CSS class names aren't part of its API, and

@@ -617,7 +617,7 @@ or a theme file (`theme.json`) holding the same object, plus a `"logo"`:
 | `text_alignment` | `--bf-text-align` | Paragraph alignment in `Text` blocks (a TextAlignment). |
 | `preset` | – | Starts from a preset (dark, corporate, minimal, ocean, warm); the other keys override it |
 | `accent` | – | Makes the whole theme from one colour (Formatting.from_accent); the other keys override it |
-| `logo` | – | A picture next to the theme file, on a deck's cover when the front matter names none |
+| `logo` | – | A picture next to the theme file, on a deck's cover or a report's header when the file names none |
 
 - Where a theme comes from, the first one found winning: `render file --theme brand.json` (or
   `--theme corporate`); then the file's own: `theme:` in a Markdown file's front matter (a preset,

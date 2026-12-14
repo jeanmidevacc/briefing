@@ -93,8 +93,11 @@ know is an error that names it and its line.
 | `footer` | Every slide's footer |
 | `source` | The source line of every slide that doesn't give its own |
 | `accent` | The theme colour, a hex colour such as `#0f766e`, as {meth}`~briefing.Formatting.from_accent` takes it |
+| `theme` | The theme: a preset (`dark`, `corporate`, `minimal`, `ocean`, `warm`), a theme file next to the Markdown file (`theme: brand.json`), or its keys inline (`theme: {"preset": "dark", "radius": "0"}`); not with `accent` ({doc}`designs`) |
 
-`footer=` and `source=` given to `from_markdown` win over the front matter.
+`footer=` and `source=` given to `from_markdown` win over the front matter, and so does
+`formatting=` (`render --theme`) over `theme:` and `accent:`. A theme file's `logo` goes on the
+title slide when the front matter names none.
 
 ## Slides
 

@@ -125,7 +125,7 @@ def test_python_options_win_over_the_front_matter() -> None:
 
 
 @pytest.mark.parametrize(("markdown", "match"), [
-    ("---\ntitle: Q4\ncolours: dark\n---\n## A\n\nx", r"<markdown>:3: the front matter has no key 'colours'\..*It takes:"),
+    ("---\ntitle: Q4\nlook: dark\n---\n## A\n\nx", r"<markdown>:3: the front matter has no key 'look'\..*It takes:"),
     ("---\ntitel: Q4\n---\n## A\n\nx", r"<markdown>:2: .*'titel'.*Did you mean 'title'"),
     ("---\ntitle: Q4\ntitle: Q5\n---\n## A", r"<markdown>:3: 'title' is given twice .*line 2"),
     ("---\ntitle Q4\n---\n## A", r"<markdown>:2: the front matter holds 'key: value' lines"),
@@ -264,7 +264,7 @@ def _problems(tmp_path: Path, markdown: str) -> list[tuple[str, str, str]]:
 
 
 @pytest.mark.parametrize(("markdown", "expected"), [
-    ("---\ncolours: dark\n---\n## A\n\nx", ("error", "unknown-key", "q4.md:2")),
+    ("---\nlook: dark\n---\n## A\n\nx", ("error", "unknown-key", "q4.md:2")),
     ("---\ntheme: bright\n---\n## A\n\nx", ("error", "invalid-value", "q4.md:2")),
     ("---\naccent: teal\n---\n## A\n\nx", ("error", "invalid-color", "q4.md:2")),
     ("## A\n\n::: kpi\n:::", ("error", "unknown-directive", "q4.md:3")),

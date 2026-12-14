@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Themes outside Python (#320): a theme is a preset's name or a `theme.json` file of
+  `bf.Formatting`'s tokens, with `preset`, `accent` (a whole theme from one colour) and `logo`
+  as shortcuts, and no CSS. A Markdown deck takes `theme:` in its front matter; a report's or
+  deck's JSON takes `"formatting"` (`bf.from_spec`, `bf.to_spec`, `validate` and `render` read and
+  write it); `bf.Briefing(formatting=...)` and `bf.deck.Deck(formatting=...)` take the same forms.
+  `render --theme brand.json` (or `--theme warm`) wins over the file's own theme, and
+  `validate --theme` checks it. `validate` reports unknown tokens, unreadable colours and text
+  under 4.5:1 contrast, with the new codes `unknown-token`, `invalid-color` and `low-contrast`.
+  `python -m briefing theme --accent "#0f766e"` (or `--preset warm`) prints a theme file to start
+  from, and `python -m briefing reference --theme` the tokens and the rules. The token table in the
+  reference and on the theming page is generated from `bf.Formatting`; a new "Designs" page shows
+  the same deck in every built-in look.
+
 ## [0.17.0] - 2026-12-13
 
 ### Added
