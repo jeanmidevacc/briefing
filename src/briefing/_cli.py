@@ -377,7 +377,14 @@ def _render_markdown(args: argparse.Namespace, output: Path) -> int:
         report = from_markdown(Path(args.spec), data=data, formatting=args.theme)
         save(report, str(output), name=args.name, max_size=args.max_size)
     else:
-        raise BriefingError("output: email comes with #319.")
+        from briefing import email
+
+        digest = email.from_markdown(Path(args.spec), data=data, formatting=args.theme)
+        output.write_text(email.to_preview(digest, name=args.name), encoding="utf-8")
+        message = email.to_eml(digest, output.with_suffix(".eml"), subject=args.name or digest.subject or "Email")
+        print(output)
+        print(message)
+        return 0
     print(output)
     return 0
 

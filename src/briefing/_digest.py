@@ -16,7 +16,7 @@ from pathlib import Path
 
 from briefing._error import BriefingError
 from briefing._experimental import experimental
-from briefing._markdown_first import items, read
+from briefing._markdown_first import items
 from briefing.blocks.asset import DataTable, Plot, Table
 from briefing.blocks.banner import Banner
 from briefing.blocks.base import Block, wrap_block
@@ -196,25 +196,43 @@ def from_markdown(
     *,
     link: str | None = None,
     footer: str | None = None,
+    data: Mapping[str, t.Any] | None = None,
+    formatting: t.Any = None,
 ) -> Digest:
-    """An email digest written in Markdown, with Python supplying its values and its blocks.
+    """An email digest written in Markdown, with no Python needed (#319), or with Python
+    supplying its values and its blocks.
 
-    The Markdown is read as :func:`briefing.from_markdown` reads a report: prose filled
-    from ``values``, and a slot, a ``::: block <name>`` line closed by ``:::``, filled with
-    ``blocks[name]``. A slot holds only what an email shows: ``Text``, ``BigNumber``,
-    ``Alert``, ``Group``, ``Plot``, and a ``Table`` of up to 30 rows (a dataframe becomes
-    one). Any other block is an error that names the slot, since the author chose it.
+    The file is the one a deck is written in (the guide "One Markdown file"), mapped onto an
+    email; ``python -m briefing render file.md --as email`` (or ``output: email`` in its front
+    matter) writes the same email as a preview and an ``.eml`` file:
+
+    - the front matter's ``title`` is the email's first heading and its subject, ``link`` the
+      full report's address, ``footer`` its footer, ``theme`` or ``accent`` its theme;
+    - prose, headings and ``---`` lines are text, a pipe table a ``Table`` (its first 30 rows),
+      a ``chart`` fence a Matplotlib chart, drawn as a PNG (``pip install "briefing[charts]"``);
+    - ``::: kpis`` and ``::: number`` make numbers, ``::: message`` a short paragraph;
+      ``::: takeaway``, ``::: columns`` and ``::: compare`` set their parts one after another;
+      pictures, ``::: steps``, ``::: timeline``, ``::: agenda`` and ``::: closing`` are left
+      out, since mail apps can't show them;
+    - a slot, a ``::: block <name>`` line closed by ``:::``, takes ``blocks[name]``, which
+      holds only what an email shows: ``Text``, ``BigNumber``, ``Alert``, ``Group``, ``Plot``,
+      and a ``Table`` of up to 30 rows (a dataframe becomes one). Any other block is an error
+      that names the slot, since the author chose it.
 
     Args:
         markdown: The path of a ``.md`` file, or the Markdown itself.
         values: Fills ``{name}`` and ``{name:spec}`` in the prose; each value shows as written.
         blocks: What each slot holds: a block, a list of blocks, a string (``Text``) or a
             dataframe of up to 30 rows (``Table``).
-        link: The full report's address: the digest's "Open the full report" button.
-        footer: The line at the foot of the email.
+        link: The full report's address: the digest's "Open the full report" button. The
+            front matter's ``link:`` by default.
+        footer: The line at the foot of the email; the front matter's ``footer:`` by default.
+        data: The tables a chart's ``data: <name>`` names, as ``{name: dataframe}``; a name
+            not given here is read as a file next to the Markdown file.
+        formatting: The theme, which wins over the front matter's ``theme:`` and ``accent:``.
 
     Returns:
-        The digest.
+        The digest, its ``subject`` the front matter's ``title``.
 
     Raises:
         BriefingError: With the file and line, for a block an email can't show, a missing
@@ -226,13 +244,12 @@ def from_markdown(
                                         blocks={"kpis": kpis}, link="https://example.com/report.html")
         bf.email.to_eml(digest, "digest.eml", subject="Daily collection")
     """
-    from briefing.email import Digest
+    from briefing._mdfile import DECK_KEYS
+    from briefing._mdfile import read as read_file
+    from briefing._mdreport import build_email
 
-    sections, where = read(markdown, values, blocks, who="bf.email.from_markdown", take=_slot)
-    content = sections[0][2]
-    if not content:
-        raise BriefingError(f"{where}: the email is empty.")
-    return Digest(*content, link=link, footer=footer)
+    document = read_file(markdown, DECK_KEYS, who="bf.email.from_markdown")
+    return build_email(document, values, blocks, data=data, theme=formatting, link=link, footer=footer).digest
 
 
 __all__ = ["ROWS", "convert", "from_markdown", "from_report"]

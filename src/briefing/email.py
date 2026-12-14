@@ -57,13 +57,20 @@ class Digest:
         link: The full report's address. Adds an "Open the full report" button, and
             ``#anchor`` links in Text lead into that report.
         footer: A line before "Made with briefing", such as a team name.
+        subject: The email's subject, used when :func:`to_message` or :func:`to_eml` is given
+            none. A Markdown file's ``title:`` sets it.
+        formatting: The theme, used when :func:`to_html` and the others are given none: a
+            :class:`~briefing.Formatting`, a preset's name, a theme file or its keys.
 
     Example::
 
         bf.email.Digest(bf.Text("**2 sources** below target."), link="https://example.com/report.html")
     """
 
-    def __init__(self, *blocks: t.Any, link: str | None = None, footer: str | None = None) -> None:
+    def __init__(self, *blocks: t.Any, link: str | None = None, footer: str | None = None,
+                 subject: str | None = None, formatting: t.Any = None) -> None:
+        from briefing._theme import formatting_of
+
         if not blocks:
             raise BriefingError("Digest: give it at least one block.")
         self.blocks = [wrap_block(b) for b in blocks]
@@ -74,6 +81,10 @@ class Digest:
                                 f"not {link!r}.")
         self.link = link
         self.footer = footer
+        if subject is not None and (not isinstance(subject, str) or "\n" in subject or not subject.strip()):
+            raise BriefingError(f"Digest: subject is one line of text, not {subject!r}.")
+        self.subject = subject.strip() if subject else None
+        self.formatting = formatting_of(formatting, "Digest formatting=")
 
 
 def _check(block: Block) -> None:
@@ -338,11 +349,11 @@ def to_html(digest: Digest, formatting: Formatting | None = None) -> tuple[str, 
 
         body, pictures = bf.email.to_html(digest)
     """
-    writer = _Writer(digest, formatting or Formatting())
+    writer = _Writer(digest, formatting or digest.formatting or Formatting())
     return writer.document(), writer.pictures
 
 
-def to_preview(digest: Digest, name: str = "Email", formatting: Formatting | None = None) -> str:
+def to_preview(digest: Digest, name: str | None = None, formatting: Formatting | None = None) -> str:
     """The digest's HTML to look at in a browser: its images written in, and *name* as its title.
 
     It is the email as a mail app shows it, in one file, to check or to share. Send the
@@ -350,7 +361,7 @@ def to_preview(digest: Digest, name: str = "Email", formatting: Formatting | Non
 
     Args:
         digest: The :class:`Digest`.
-        name: The page's title, such as the message's subject.
+        name: The page's title; the digest's ``subject`` by default, else "Email".
         formatting: The theme's colours and font; the default theme without it.
 
     Example::
@@ -363,7 +374,8 @@ def to_preview(digest: Digest, name: str = "Email", formatting: Formatting | Non
     for picture in pictures:
         body = body.replace(f'src="cid:{picture.cid}"',
                             f'src="data:image/png;base64,{base64.b64encode(picture.png).decode("ascii")}"')
-    return body.replace("<head>", f"<head><title>{_html.escape(name)}</title>", 1)
+    title = name or digest.subject or "Email"
+    return body.replace("<head>", f"<head><title>{_html.escape(title)}</title>", 1)
 
 
 # ── plain text ────────────────────────────────────────────────────────────────
@@ -416,15 +428,15 @@ def to_text(digest: Digest) -> str:
 # ── the message ───────────────────────────────────────────────────────────────
 
 
-def to_message(digest: Digest, subject: str, sender: str | None = None, to: str | Sequence[str] | None = None,
-               formatting: Formatting | None = None) -> EmailMessage:
+def to_message(digest: Digest, subject: str | None = None, sender: str | None = None,
+               to: str | Sequence[str] | None = None, formatting: Formatting | None = None) -> EmailMessage:
     """The digest as an email: plain text and HTML alternatives, charts attached as PNG images.
 
     Sending stays yours (SMTP, the Gmail API, SES…).
 
     Args:
         digest: The :class:`Digest`.
-        subject: The email's subject.
+        subject: The email's subject; the digest's ``subject`` by default.
         sender: The ``From`` address, if you set it here.
         to: The ``To`` address, or a list of them.
         formatting: The theme's colours and font.
@@ -435,6 +447,9 @@ def to_message(digest: Digest, subject: str, sender: str | None = None, to: str 
         with smtplib.SMTP("localhost") as smtp:
             smtp.send_message(message)
     """
+    subject = subject or digest.subject
+    if not subject:
+        raise BriefingError("to_message needs a subject: pass subject='…', or give the Digest one.")
     body, pictures = to_html(digest, formatting)
     message = EmailMessage()
     message["Subject"] = subject
@@ -450,13 +465,13 @@ def to_message(digest: Digest, subject: str, sender: str | None = None, to: str 
     return message
 
 
-def to_eml(digest: Digest, path: str | Path, subject: str, **options: t.Any) -> Path:
+def to_eml(digest: Digest, path: str | Path, subject: str | None = None, **options: t.Any) -> Path:
     """Write the digest as a ``.eml`` file, to open in a mail app before sending.
 
     Args:
         digest: The :class:`Digest`.
         path: Where to write it.
-        subject: The email's subject.
+        subject: The email's subject; the digest's ``subject`` by default.
         **options: ``sender``, ``to`` and ``formatting``, as for :func:`to_message`.
 
     Example::

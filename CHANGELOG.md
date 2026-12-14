@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The same Markdown file as an email (#319): `output: email`, or `render q4.md --as email`, writes
+  an email digest from the file a deck is written in, as a preview (`q4.html`) and a message to
+  send (`q4.eml`), its subject the front matter's `title` and its button the front matter's
+  `link:`. Numbers stay numbers, `::: message` is a short paragraph, layouts set their parts one
+  after another, tables keep their first 30 rows, and charts are drawn with Matplotlib as
+  pictures; pictures, steps, timelines and the deck's agenda and closing are left out with a
+  `left-out` note. `bf.email.from_markdown` reads the whole format too, and gives the same email
+  for a file of prose and slots as before. `validate --as email` checks the email's rules:
+  `long-email`, `missing-link`, `long-subject`, `long-table` and `left-out`.
+- `bf.email.Digest(subject=..., formatting=...)`: the subject `to_message`, `to_eml` and
+  `to_preview` use when given none, and the theme `to_html` uses (#319).
 - The same Markdown file as a report (#318): `output: report` in the front matter, or
   `python -m briefing render q4.md --as report` (which wins over it), makes a report from the
   file a deck is written in, with no Python. The front matter makes the report's title, header,

@@ -60,8 +60,8 @@ def test_it_gives_no_experimental_warning() -> None:
 @pytest.mark.parametrize(("markdown", "options", "match"), [
     ("{missing}", {}, r"<markdown>:1: no value for \{missing\}"),
     ("::: block kpis\n:::", {}, r"<markdown>:1: no block for the slot 'kpis'"),
-    ("Hi.", {"blocks": {"kpis": bf.Text("x")}}, r"bf.email.from_markdown: blocks \['kpis'\] have no slot"),
-    ("\n", {}, r"<markdown>: the email is empty"),
+    ("Hi.", {"blocks": {"kpis": bf.Text("x")}}, r"<markdown>:1: blocks \['kpis'\] have no slot"),
+    ("\n", {}, r"<markdown>:1: the email is empty"),
     ("Hi.", {"link": "report.html"}, r"Digest: link is the full report's address"),
 ])
 def test_errors_say_where(markdown: str, options: dict[str, object], match: str) -> None:
