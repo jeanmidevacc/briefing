@@ -94,6 +94,8 @@ know is an error that names it and its line.
 | `source` | The source line of every slide that doesn't give its own |
 | `accent` | The theme colour, a hex colour such as `#0f766e`, as {meth}`~briefing.Formatting.from_accent` takes it |
 | `theme` | The theme: a preset (`dark`, `corporate`, `minimal`, `ocean`, `warm`), a theme file next to the Markdown file (`theme: brand.json`), or its keys inline (`theme: {"preset": "dark", "radius": "0"}`); not with `accent` ({doc}`designs`) |
+| `output` | What `render` makes: `deck` (the default), `report` or `email`; `render --as report` wins over it (see {ref}`markdown-as-report`) |
+| `pages` | A report's `#` sections as pages, each a tab: `true` or `false` (the default) |
 
 `footer=` and `source=` given to `from_markdown` win over the front matter, and so does
 `formatting=` (`render --theme`) over `theme:` and `accent:`. A theme file's `logo` goes on the
@@ -256,6 +258,88 @@ now: Oct
 bf.deck.save(bf.deck.from_markdown(slides), "layouts.html", name="Layouts")
 ```
 
+(markdown-as-report)=
+## As a report
+
+The same file makes a report: `output: report` in the front matter, or `--as report` on the
+command line, which wins over it. From Python, {func}`bf.from_markdown <briefing.from_markdown>`
+reads it as a report, as {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` reads it
+as a deck.
+
+```bash
+python -m briefing validate q4.md --as report   # the report's rules, below
+python -m briefing render q4.md --as report     # writes q4.html, a report
+```
+
+| Markdown | In a deck | In a report |
+| --- | --- | --- |
+| Front matter | The title slide | The report's title and header (`subtitle`, `by`, `date`, `logo`), its footer and theme |
+| `#` | A section slide | A heading; with `pages: true`, a page |
+| `##` | A slide | A heading, and the blocks under it |
+| `---` | A new slide, with the same title | A rule |
+| `Source: …`, `source:` | The slide's source line | The caption of the section's charts and tables |
+| `::: message` | A key message slide | A callout (an `Alert`) |
+| `::: number`, `::: kpis` | Numbers on the slide | The same numbers |
+| `::: agenda`, `::: closing` | Their slides | Left out, with a note from `validate` (`left-out`) |
+| `::: takeaway`, `columns`, `compare` | Side by side | Side by side |
+| `::: steps`, `::: timeline` | Drawn | Drawn |
+| Charts, tables, pictures | On the slide | In the report |
+
+````{briefing-example}
+:title: The same file as a report
+:height: 700
+
+import briefing as bf
+
+q4 = """---
+title: Q4 review
+subtitle: Revenue and what's next
+by: Data team · 12 Dec 2026
+source: Sales sample, 2025
+---
+
+## Revenue fell 11% in December
+
+::: kpis
+Revenue   | $6,600 | -11.4%
+Orders    | 130    | -10.3%
+Customers | 95     | -13.6%
+:::
+
+## November was the year's best month
+
+```chart bar
+month, revenue
+Oct, 5020
+Nov, 7380
+Dec, 6600
+highlight: Nov
+```
+
+::: takeaway
+- Every region fell in December
+- January usually recovers
+:::
+
+::: message
+Churn drops 30% after the onboarding redesign
+12 weeks, 48,000 users
+:::
+"""
+bf.save(bf.from_markdown(q4), "q4-report.html")
+````
+
+A report is read, not presented, so `validate` checks it against rules of its own, as
+warnings pointed at their line:
+
+| Code | The report… | What to do |
+| --- | --- | --- |
+| `answer-first` | opens with something other than its answer | Open with a heading that states what was found, or with `::: kpis`, `::: number` or `::: message` |
+| `label-heading` | has a `##` heading that names a topic ("Overview", "Revenue") | Say what was found: "Revenue fell 11% in December" |
+| `missing-source` | shows a chart or a table with no source from its section (`Source: …`) or the front matter (`source:`) | Give its source |
+| `long-table` | holds a table of more than 20 rows | Give it as a `DataTable` (sortable and paged), or keep the rows that make the point |
+| `left-out` | holds `::: agenda` or `::: closing`, which only a deck shows | Leave it, for the deck; or drop it |
+
 ## Escaping
 
 Titles, numbers, table cells and the front matter are shown as text: `<b>` in them is shown,
@@ -283,4 +367,5 @@ warning missing-source at q4.md:18: Slide 4 ('Numbers') shows numbers but cites 
 ```
 
 `render` stops on the first error and writes nothing; it renders a deck with warnings. The
-same rules apply to any deck `validate` checks, written in Python or JSON.
+same rules apply to any deck `validate` checks, written in Python or JSON. A report has its
+rules too: see {ref}`markdown-as-report`.

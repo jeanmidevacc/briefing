@@ -45,7 +45,21 @@ DECK_KEYS: dict[str, str] = {
     "source": "the source line of every slide with data, unless the slide gives its own",
     "accent": "the theme's colour, as hex: the whole theme is made from it",
     "theme": "the theme: a preset's name, a theme file next to the Markdown file, or its keys as inline JSON",
+    "output": "what render makes: deck (the default), report or email; render --as overrides it",
+    "pages": "a report's '#' sections as pages, each a tab: true or false (the default)",
 }
+
+#: What one Markdown file can make (#318, #319); ``output:`` picks one, ``render --as`` overrides it.
+OUTPUTS: tuple[str, ...] = ("deck", "report", "email")
+
+
+def output_of(document: Document, chosen: str | None = None) -> str:
+    """What *document* makes: *chosen* (``--as``), else its ``output:``, else a deck."""
+    value = chosen or document.front.get("output") or "deck"
+    if value not in OUTPUTS:
+        line = 1 if chosen else document.front.lines.get("output", 1)
+        raise MarkdownError(document.where, line, "invalid-value", f"output is {', '.join(OUTPUTS)}, not {value!r}.")
+    return value
 
 _KEY = re.compile(r"^([A-Za-z][\w-]*)[ \t]*:[ \t]*(.*?)[ \t]*$")
 _FENCE_LINE = re.compile(r"^(?:---|\.\.\.)[ \t]*$")
@@ -113,6 +127,7 @@ class Heading:
     level: int
     title: str
     name: str | None
+    auto: bool = False  # written {#auto}: a report's Text makes its name from the filled title
 
 
 @dataclass
@@ -295,7 +310,8 @@ def parse(lines: list[str], first: int, where: str) -> list[Node]:
             flush()
             name = heading.group(3)
             title = heading.group(2).strip()
-            nodes.append(Heading(number, len(heading.group(1)), title, slug(title) if name == "auto" else name))
+            nodes.append(Heading(number, len(heading.group(1)), title, slug(title) if name == "auto" else name,
+                                 auto=name == "auto"))
             continue
         if _BREAK.match(line):
             flush()
@@ -1032,7 +1048,7 @@ _SLIDE_PATH = re.compile(r"^/slides/(\d+)")
 
 
 def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
-                  max_size: int | str | None = None, theme: object = None) -> list[t.Any]:
+                  max_size: int | str | None = None, theme: object = None, output: str | None = None) -> list[t.Any]:
     """Every problem in a Markdown file, each at its line (``q4.md:12``): ``validate`` for
     ``.md`` files. A problem in the file itself stops there; then the deck is checked as any
     deck is, each problem pointing at the line its slide starts on."""
@@ -1041,6 +1057,8 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
 
     try:
         document = read(markdown, DECK_KEYS, who="validate")
+        if output_of(document, output) == "report":
+            return _validate_report(document, data, max_size, theme)
         built = build_deck(document, record=True, data=data, theme=theme)
     except MarkdownError as exc:
         return [Diagnostic("error", exc.code, f"{exc.where}:{exc.line}", exc.detail, exc.hint)]
@@ -1055,11 +1073,33 @@ def validate_file(markdown: str | Path, data: Mapping[str, t.Any] | None = None,
     return found
 
 
+def _validate_report(document: Document, data: Mapping[str, t.Any] | None, max_size: int | str | None,
+                     theme: object) -> list[t.Any]:
+    """``validate`` for a Markdown file made into a report: the report rules, then the report's own checks."""
+    from briefing._mdreport import build_report
+    from briefing.spec._diagnostic import Diagnostic
+    from briefing.spec._validate import validate
+
+    built = build_report(document, record=True, data=data, theme=theme)
+    where = built.where
+    found = [Diagnostic("warning", "block-warning", f"{where}:{line}", message) for line, message in built.warnings]
+    found += [Diagnostic("warning", code, f"{where}:{line}", message) for line, code, message in built.rules]
+
+    def line_of(path: str) -> int:
+        hits = [p for p in built.paths if path == p or path.startswith(p + "/")]
+        return built.paths[max(hits, key=len)] if hits else 1
+
+    for problem in validate(built.report, data, max_size=max_size):
+        found.append(Diagnostic(problem.severity, problem.code, f"{where}:{line_of(problem.path)}", problem.message,
+                                problem.hint))
+    return found
+
+
 def is_markdown_path(value: object) -> bool:
     """Whether *value* names a Markdown file (``.md``, ``.markdown``)."""
     return isinstance(value, str | Path) and "\n" not in str(value) and \
         str(value).strip().lower().endswith((".md", ".markdown"))
 
 
-__all__ = ["DECK_KEYS", "DIRECTIVES", "Built", "Document", "MarkdownError", "build_deck", "is_markdown_path",
-           "parse", "read", "validate_file"]
+__all__ = ["DECK_KEYS", "DIRECTIVES", "OUTPUTS", "Built", "Document", "MarkdownError", "build_deck",
+           "is_markdown_path", "output_of", "parse", "read", "validate_file"]

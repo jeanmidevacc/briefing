@@ -120,9 +120,12 @@ renders its blocks to be sure.
 | `missing-file` | error | A file a Markdown file names (a logo, a picture, a CSV) isn't next to it |
 | `missing-library` | error | A Markdown file has a chart, and the library that draws it isn't installed; the hint gives the install line |
 | `long-slide` | warning | A slide with more than about 120 words of text: shorten it, or split it over two |
-| `missing-source` | warning | A slide with a chart, a table or numbers, and no source from the slide or the deck |
-| `long-table` | warning | A table of more than 7 rows on a slide: keep the rows that make the point, the whole table in the appendix |
+| `missing-source` | warning | A slide with a chart, a table or numbers, or a report's chart or table, with no source from its slide or section, or from the front matter |
+| `long-table` | warning | A table of more than 7 rows on a slide (keep the rows that make the point, the whole table in the appendix), or of more than 20 in a report (give it as a `DataTable`) |
 | `long-title` | warning | A slide title of more than 12 words: say the point in fewer, the rest on the slide |
+| `answer-first` | warning | A report from a Markdown file opens with something other than its answer: open with a heading that states what was found, or a number or a message |
+| `label-heading` | warning | A report's heading names a topic ("Overview", "Revenue") rather than saying what was found |
+| `left-out` | warning | A Markdown file holds something its output doesn't show (a deck's agenda or closing slide in a report); it is left out |
 | `unknown-token` | error | A theme names a key that isn't one of `bf.Formatting`'s tokens (or `preset`, `accent`, `logo`); the hint lists them. Themes take tokens only, never CSS |
 | `invalid-color` | error | A theme's colour that briefing can't read: write it as hex, such as `#0f766e` |
 | `low-contrast` | error | A theme's text, muted text or text on the accent has less than 4.5:1 contrast with what it sits on |

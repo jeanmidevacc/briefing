@@ -35,8 +35,11 @@ bf.save(report, "report.html", name="Daily collection")
 - **Errors say where:** `report.md:3: no value for {calls}`,
   `report.md:5: no block for the slot 'kpis'`; a block given but never used is an error
   too, so a renamed slot isn't missed.
-- The report's own options (`footer`, `header`, `export`, `tabs`) go to `from_markdown`
-  as they would to `Briefing`.
+- The report's own options (`footer`, `header`, `export`, `tabs`, `title`) go to
+  `from_markdown` as they would to `Briefing`, and win over the front matter's.
+- **Everything a deck's Markdown holds** works here too: front matter, `::: kpis` and the other
+  directives, pipe tables, pictures and charts, so a report can be one file with no Python at
+  all: `python -m briefing render report.md --as report`. See {ref}`markdown-as-report`.
 - **Decks and emails** are written the same way:
   {func}`bf.deck.from_markdown <briefing.deck.from_markdown>` makes slides from the headings
   (see {doc}`decks`), and {func}`bf.email.from_markdown <briefing.email.from_markdown>` an email

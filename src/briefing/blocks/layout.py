@@ -424,6 +424,8 @@ class Briefing(ContainerBlock):
             :class:`Formatting`, a preset's name (``"dark"``, ``"corporate"``, ``"minimal"``,
             ``"ocean"``, ``"warm"``), the path of a theme file (``"theme.json"``) or its keys
             as a dict, such as ``{"preset": "corporate", "accent_color": "#0f766e"}``.
+        title: The report's title, in its header and the browser tab when :func:`~briefing.save`
+            is given no ``name=``. A Markdown file's front matter sets it.
 
     Example::
 
@@ -449,6 +451,7 @@ class Briefing(ContainerBlock):
     tabs: TabStyle | None
     header: Header | None
     formatting: Formatting | None
+    title: str | None
 
     def __init__(
         self,
@@ -459,6 +462,7 @@ class Briefing(ContainerBlock):
         tabs: TabStyle | Mapping[str, t.Any] | None = None,
         header: Header | Mapping[str, t.Any] | None = None,
         formatting: Formatting | str | Mapping[str, t.Any] | None = None,
+        title: str | None = None,
     ) -> None:
         # Unwrap if a single Briefing is passed directly (avoids double-wrapping).
         if len(arg_blocks) == 1 and isinstance(arg_blocks[0], Briefing):
@@ -467,9 +471,12 @@ class Briefing(ContainerBlock):
             tabs = tabs or arg_blocks[0].tabs
             header = header or arg_blocks[0].header
             formatting = formatting or arg_blocks[0].formatting
+            title = title or arg_blocks[0].title
             arg_blocks = tuple(arg_blocks[0].blocks)
         if footer is not None and not isinstance(footer, str):
             raise BriefingError(f"Briefing 'footer' must be text such as 'Analytics team', not {footer!r}.")
+        if title is not None and (not isinstance(title, str) or "\n" in title or not title.strip()):
+            raise BriefingError(f"Briefing 'title' is one line of text such as 'Q4 review', not {title!r}.")
         super().__init__(*arg_blocks, blocks=blocks)
         self.export = self._check_export(export)
         self.footer = _truncate(footer, _MAX_CAPTION_LEN) if footer else None
@@ -478,6 +485,7 @@ class Briefing(ContainerBlock):
         from briefing._theme import formatting_of  # renderers import the blocks
 
         self.formatting = formatting_of(formatting, "Briefing formatting=")
+        self.title = title.strip() if title else None
         if self.tabs is not None and not any(isinstance(b, Page) for b in self.blocks):
             raise BriefingError("Briefing: tabs= styles the page tabs, and this report has no Page. "
                                 "Put its blocks in bf.Page(...)s, or style a Select with Select(style=...).")
